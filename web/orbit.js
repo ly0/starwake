@@ -1,3 +1,4 @@
+import { commandTier } from './galleryframe.js'
 import { bridgeGlass } from './bridgeglass.js'
 import { infrastructure } from './fieldtypes.js'
 import { hasDock } from './berthspec.js'
@@ -346,7 +347,15 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     indicate(on)
   }
-  let seat, cockpit
+  let seat, cockpit, deckTier
+  function readyDeck(tier, saver) {
+    if (deckTier !== tier) {
+      cockpit?.dispose()
+      deckTier = tier
+      cockpit = bridgeGlass(tier, sky.grain)
+      cockpit.prepare(renderer, saver)
+    }
+  }
   function leaveSeat() {
     if (!seat) return
     seat = null
@@ -365,7 +374,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     s.rangeDial?.close(true)
     if (follow || afterglow || aimed || paired.active() || watchLane || quarry.current() || (manual && !localLook))
       reset()
-    seat = helmCamera(vehicle)
+    seat = helmCamera(vehicle, commandTier(length))
     onSeatChange(seat)
     return true
   }
@@ -2842,10 +2851,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver, keyLight.position)
+    // The exercise starts behind a cover, leaving time to upload the
+    // current bridge before the first camera cut. Never fetch other decks.
     if (seat) {
-      cockpit ??= bridgeGlass()
+      readyDeck(seat.deck, s.saver)
       cockpit.collect(scene, cam, seat.head)
-    }
+    } else if (battle && vehicle >= 0 && !inside && !m.docked) readyDeck(commandTier(length), s.saver)
     drawPulses(s, actors, ship, t, active, mountPixels,
       crossing || inside || plate || guideLens?.active?.() ? null : cam)
     if (plate || guideLens?.active?.()) hullDamage.clear()

@@ -297,11 +297,11 @@ function storeModel(src,dest,transform,raw=readFileSync(source(src))){
   put(dest,file)
   return file.length
 }
-// Three large game collections also supply a few handbook galleries. Match
+// Keep texture collections out of the handbook unless an exhibit uses them. Match
 // literal paths in the finished exhibits, including slide data inside scripts.
 // The facility viewer also builds portrait URLs from its catalogue at runtime.
 export function galleryImage(name){
-  return /^web\/(?:art\/mill|media\/(?:sections|plan))\/[\w.-]+\.(?:webp|png|jpg|svg)$/.test(name)
+  return /^web\/(?:art\/mill|media\/(?:sections|plan|bridge))\/[\w.-]+\.(?:webp|png|jpg|svg)$/.test(name)
 }
 export function galleryImages(){
   const images=new Set()
@@ -309,7 +309,7 @@ export function galleryImages(){
   for(const file of list(out)){
     if(!/\.(?:html|js|json|css|svg)$/.test(file))continue
     const text=readFileSync(file,'utf8')
-    for(const [name] of text.matchAll(/\b(?:art\/mill|media\/(?:sections|plan))\/[\w.-]+\.(?:webp|png|jpg|svg)\b/g)){
+    for(const [name] of text.matchAll(/\b(?:art\/mill|media\/(?:sections|plan|bridge))\/[\w.-]+\.(?:webp|png|jpg|svg)\b/g)){
       images.add('web/'+name)
     }
   }

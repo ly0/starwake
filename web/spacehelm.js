@@ -49,7 +49,7 @@ function eyePoint(model) {
   return eye
 }
 
-export function helmCamera(model) {
+export function helmCamera(model, deck = 0) {
   const eye = eyePoint(model)
   // Ships use local +X as the bow, +Y as up. Three cameras face -Z.
   const bow = new T.Quaternion(0, -Math.SQRT1_2, 0, Math.SQRT1_2)
@@ -58,7 +58,12 @@ export function helmCamera(model) {
   const head = new T.Quaternion()
   const axis = new T.Vector3()
   let panel
+  // Half of the largest screen-corner slope, with a small bezel margin.
+  // The gallery podium is further down and forward than the pressure cabin.
+  const vertical = deck ? 0.275 : 0.209
+  const lateral = deck ? 0.22 : 0.249
   const seat = {
+    deck,
     axis,
     head,
     power: 1,
@@ -100,12 +105,11 @@ export function helmCamera(model) {
       const room = seat.room
       let aperture = 0.58 * clamp(h / w, 1, 1.75)
       if (room?.bottom) {
-        // The outer corners of the tilted screens extend 0.498 sideways
-        // and 0.418 below the bore per unit depth. Leave a window above
-        // them and widen the lens only where the HUD needs the clearance.
+        // Leave a window above the instruments and widen the lens only
+        // where the HUD needs the clearance.
         const aim = Math.max(room.top + 12, h * 0.325)
-        const below = (0.209 * h) / Math.max(1, room.bottom - aim)
-        const across = (0.249 * h) / Math.max(1, room.edge)
+        const below = (vertical * h) / Math.max(1, room.bottom - aim)
+        const across = (lateral * h) / Math.max(1, room.edge)
         aperture = clamp(Math.max(below, across), aperture, 0.92)
       }
       if (panel) {
@@ -114,14 +118,12 @@ export function helmCamera(model) {
         let power = Math.min(3, (1.55 * aperture * (w / h) * distance) / panel.width)
         // Reduce magnification only if a sidebar reaches the display.
         // Leave space for its bezel without moving the pilot's sightline.
-        if (room && power * panel.width > 4 * span * room.edge)
-          power = (3.7 * span * room.edge) / panel.width
-        if (room?.bottom)
-          power = Math.min(power, (1.73 * span * (room.bottom - room.top)) / panel.height)
+        if (room && power * panel.width > 4 * span * room.edge) power = (3.7 * span * room.edge) / panel.width
+        if (room?.bottom) power = Math.min(power, (1.73 * span * (room.bottom - room.top)) / panel.height)
         seat.power = Math.max(power, 0.8)
       }
       if (room?.bottom) {
-        const ahead = Math.max(h * 0.22, room.bottom - (0.209 * h) / aperture)
+        const ahead = Math.max(h * 0.22, room.bottom - (vertical * h) / aperture)
         const focus = (room.top + room.bottom) * 0.5
         const y = T.MathUtils.lerp(ahead, focus, panel ? 1 : clamp((seat.power - 1) * 1.5, 0, 1))
         shift = Math.min(shift, y - h * 0.5)

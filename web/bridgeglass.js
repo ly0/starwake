@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { watchFloor } from './watchfloor.js'
 import { bridgeFire } from './battlelight.js'
 import { instrumentSheet } from './instrumentsheet.js'
 import { dialGlass, refitBridge } from './bridgeinlay.js'
@@ -8,10 +9,11 @@ import { bridgeDials, radarContact } from './bridgedials.js'
 // The grid uses kilometres. Build the interior in metres, sharing the
 // pilot's exact projection and rotating around the same optical centre.
 // Keep it out of world picks, contact shadows and the depth of field pass.
-export function bridgeGlass() {
+export function bridgeGlass(tier = 0, grain = null) {
   const scene = new T.Scene()
   scene.name = 'Flight bridge'
-  const camera = new T.PerspectiveCamera(60, 1, 0.025, 6)
+  const camera = new T.PerspectiveCamera(60, 1, 0.025, tier ? 90 : 6)
+  const podium = tier ? new T.Vector3(0, -0.201, -0.141) : new T.Vector3()
   const casing = { data: [], rgb: [] }
   const lamps = { data: [], rgb: [] }
   const screens = { data: [], uv: [] }
@@ -67,7 +69,7 @@ export function bridgeGlass() {
   function display(x, y, z, w, h, u, v0, du, dv) {
     // One pair of triangles per display. The small duplicate readouts
     // below each instrument bring up their parent display.
-    const center = new T.Vector3(x, y, z + 0.002).applyMatrix4(basis)
+    const center = new T.Vector3(x, y, z + 0.002).applyMatrix4(basis).add(podium)
     panels.push(w < 0.06 ? panels.at(-1) : { center, width: w, height: h })
     if (w < 0.06) {
       plate(x, y, z - 0.008, w + 0.014, h + 0.014, 0.017, enamel)
@@ -100,68 +102,70 @@ export function bridgeGlass() {
   // deliberately wider than the forward sight and its direction marker.
   for (const side of [-1, 1]) {
     basis.identity()
-    const crown = point(0.76 * side, 0.844, -1.58)
-    const shoulder = point(1.354 * side, 0.48, -1.53)
-    const base = point(1.21 * side, -0.4, -1.43)
-    const pillar = point(0.82 * side, -0.574, -1.38)
-    const front = [point(0, 0.887, -1.58), crown, shoulder, base, pillar, point(0, -0.613, -1.38)]
-    for (let i = 1; i < front.length; i++) {
-      const a = front[i - 1],
-        b = front[i]
-      const thick = i === 3 ? 0.076 : 0.064
-      bar(a, b, thick + 0.046, 0.084, rubber)
-      const c = a.clone(),
-        d = b.clone()
-      c.z += 0.035
-      d.z += 0.035
-      bar(c, d, thick + 0.017, 0.044, trim)
-      c.z += 0.025
-      d.z += 0.025
-      bar(c, d, thick, 0.029, enamel)
-      c.z += 0.016
-      d.z += 0.016
-      bar(c, d, 0.014, 0.005, alloy)
-      for (let j = 0; j < 5; j++) {
-        const start = 0.055 + j * 0.22
-        bar(c.clone().lerp(d, start), c.clone().lerp(d, start + 0.036), thick * 0.82, 0.012, alloy)
-        const bolt = c.clone().lerp(d, start + 0.018)
-        dial(bolt.x, bolt.y, bolt.z + 0.008, 0.014, 0.009, rim)
-        dial(bolt.x, bolt.y, bolt.z + 0.014, 0.008, 0.005, rubber)
-      }
-      bar(c.clone().lerp(d, 0.128), c.clone().lerp(d, 0.251), 0.009, 0.006, i === 2 ? amber : ice, true)
-      if (i === 2 || i === 4)
-        for (let j = 0; j < 4; j++) {
-          bar(
-            c.clone().lerp(d, 0.71 + j * 0.039),
-            c.clone().lerp(d, 0.725 + j * 0.039),
-            0.033,
-            0.009,
-            copper,
-          )
+    if (!tier) {
+      const crown = point(0.76 * side, 0.844, -1.58)
+      const shoulder = point(1.354 * side, 0.48, -1.53)
+      const base = point(1.21 * side, -0.4, -1.43)
+      const pillar = point(0.82 * side, -0.574, -1.38)
+      const front = [point(0, 0.887, -1.58), crown, shoulder, base, pillar, point(0, -0.613, -1.38)]
+      for (let i = 1; i < front.length; i++) {
+        const a = front[i - 1],
+          b = front[i]
+        const thick = i === 3 ? 0.076 : 0.064
+        bar(a, b, thick + 0.046, 0.084, rubber)
+        const c = a.clone(),
+          d = b.clone()
+        c.z += 0.035
+        d.z += 0.035
+        bar(c, d, thick + 0.017, 0.044, trim)
+        c.z += 0.025
+        d.z += 0.025
+        bar(c, d, thick, 0.029, enamel)
+        c.z += 0.016
+        d.z += 0.016
+        bar(c, d, 0.014, 0.005, alloy)
+        for (let j = 0; j < 5; j++) {
+          const start = 0.055 + j * 0.22
+          bar(c.clone().lerp(d, start), c.clone().lerp(d, start + 0.036), thick * 0.82, 0.012, alloy)
+          const bolt = c.clone().lerp(d, start + 0.018)
+          dial(bolt.x, bolt.y, bolt.z + 0.008, 0.014, 0.009, rim)
+          dial(bolt.x, bolt.y, bolt.z + 0.014, 0.008, 0.005, rubber)
         }
+        bar(c.clone().lerp(d, 0.128), c.clone().lerp(d, 0.251), 0.009, 0.006, i === 2 ? amber : ice, true)
+        if (i === 2 || i === 4)
+          for (let j = 0; j < 4; j++) {
+            bar(
+              c.clone().lerp(d, 0.71 + j * 0.039),
+              c.clone().lerp(d, 0.725 + j * 0.039),
+              0.033,
+              0.009,
+              copper,
+            )
+          }
+      }
+      // Roof ribs, side ports and the rails of the side consoles.
+      const rack = point(0.59 * side, 0.778, 0.52)
+      const hoop = point(1.04 * side, 0.44, 0.52)
+      const sill = point(0.93 * side, -0.3, 0.52)
+      for (const [a, b] of [
+        [crown, rack],
+        [shoulder, hoop],
+        [base, sill],
+        [hoop, sill],
+        [hoop, rack],
+      ]) {
+        bar(a, b, 0.059, 0.063, rubber)
+        const step = point(-side * 0.016, -0.019, 0.015)
+        bar(a.clone().add(step), b.clone().add(step), 0.031, 0.032, trim)
+      }
+      const r = base.clone().lerp(sill, 0.575)
+      const top = shoulder.clone().lerp(hoop, 0.575)
+      bar(r, top, 0.065, 0.077, enamel)
+      bar(r.clone().lerp(top, 0.13), r.clone().lerp(top, 0.33), 0.025, 0.085, copper)
+      const rib = point(0, 0.964, -0.54)
+      bar(rib, crown.clone().lerp(rack, 0.5), 0.059, 0.042, alloy)
+      bar(point(0, 0.895, -1.58), rib, 0.045, 0.035, alloy)
     }
-    // Roof ribs, side ports and the rails of the side consoles.
-    const rack = point(0.59 * side, 0.778, 0.52)
-    const hoop = point(1.04 * side, 0.44, 0.52)
-    const sill = point(0.93 * side, -0.3, 0.52)
-    for (const [a, b] of [
-      [crown, rack],
-      [shoulder, hoop],
-      [base, sill],
-      [hoop, sill],
-      [hoop, rack],
-    ]) {
-      bar(a, b, 0.059, 0.063, rubber)
-      const step = point(-side * 0.016, -0.019, 0.015)
-      bar(a.clone().add(step), b.clone().add(step), 0.031, 0.032, trim)
-    }
-    const r = base.clone().lerp(sill, 0.575)
-    const top = shoulder.clone().lerp(hoop, 0.575)
-    bar(r, top, 0.065, 0.077, enamel)
-    bar(r.clone().lerp(top, 0.13), r.clone().lerp(top, 0.33), 0.025, 0.085, copper)
-    const rib = point(0, 0.964, -0.54)
-    bar(rib, crown.clone().lerp(rack, 0.5), 0.059, 0.042, alloy)
-    bar(point(0, 0.895, -1.58), rib, 0.045, 0.035, alloy)
     place(0.84 * side, -0.452, -0.414, -1.31, -side * 0.52)
     plate(0, 0, -0.073, 0.553, 1.13, 0.124, enamel)
     for (let j = 0; j < 4; j++) {
@@ -274,6 +278,7 @@ export function bridgeGlass() {
   )
   const bulbs = assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
   const displayMesh = assemble(screens, dialGlass(atlas))
+  for (const mesh of [shell, bulbs, displayMesh]) mesh.position.copy(podium)
   const guard = panelGuard(displayMesh)
   const ambient = new T.HemisphereLight(0xbed4ec, 0x6999b0, 1.27)
   const glow = new T.DirectionalLight(0xcbeeff, 1.2)
@@ -300,11 +305,44 @@ export function bridgeGlass() {
     }
   }
   const fire = bridgeFire()
-  let fixtures
+  const watch = tier && watchFloor(scene, tier, fire.uniforms, grain)
+  let fixtures,
+    loading,
+    retired = false
+  function prepare(renderer, saver = false) {
+    if (retired || !renderer.isWebGLRenderer) return
+    if (loading) return loading
+    fixtures = refitBridge(shell, bulbs, fire.uniforms, renderer, camera, !!tier)
+    const small =
+      watch &&
+      (saver || renderer.capabilities.maxTextureSize < 6144 || matchMedia('(pointer: coarse)').matches)
+    loading = Promise.all([fixtures.ready, watch?.tools, watch && watch.diffuse(small, renderer)])
+      .then(async ([, , map]) => {
+        if (retired) return
+        if (map) renderer.initTexture(map)
+        await renderer.compileAsync(scene, camera)
+      })
+      .catch(() => {}) // A first draw can still upload a cold material.
+    return loading
+  }
+  function dispose() {
+    if (retired) return
+    retired = true
+    if (watch) watch.dispose()
+    const resources = new Set()
+    scene.traverse((part) => {
+      if (part.isInstancedMesh) resources.add(part)
+      if (part.geometry) resources.add(part.geometry)
+      if (part.material) resources.add(part.material)
+    })
+    scene.clear()
+    for (const resource of resources) resource.dispose()
+    atlas.dispose()
+  }
   function draw(renderer, cam, seat, s, ship, actors, t, light) {
-    if (renderer.isWebGLRenderer)
-      fixtures ??= refitBridge(shell, bulbs, fire.uniforms, renderer, camera)
+    if (!fixtures) prepare(renderer, s.saver)
     fixtures?.(cam, seat, s, light, t)
+    if (watch) watch.update(renderer, cam, seat, s, ship, actors, t, light)
     const reset = refocus(renderer.domElement?.height || 0, cam.fov, cam.zoom, s.saver, t)
     if (reset || pilot !== seat || t < last || t - last >= 1 / 20) {
       pilot = seat
@@ -330,5 +368,5 @@ export function bridgeGlass() {
       renderer.autoClear = clear
     }
   }
-  return { draw, hit, collect: fire.collect }
+  return { draw, hit, collect: fire.collect, prepare, dispose }
 }

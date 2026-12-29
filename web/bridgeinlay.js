@@ -25,8 +25,11 @@ const bridgeParts = {
 // Keep the bridge at three draws, including the existing readout atlas.
 // A component can have both light bulbs and their cast metal sockets.
 // Split by finish without duplicating the whole bridge in both batches.
-export function bridgePartsFrom(data) {
+export function bridgePartsFrom(data, podium = false) {
   const stock = unpackCastings(data, bridgeParts)
+  if (podium) {
+    for (const section of ['navlights', 'portseal', 'starseal', 'footwell', 'airlock']) stock.delete(section)
+  }
   const batches = [0, 1].map(() => ({ vertices: 0, faces: 0 }))
   for (const part of stock.values()) {
     const { code, index } = part
@@ -351,7 +354,7 @@ function throttle(geometry, load) {
   range.needsUpdate = true
 }
 
-export function refitBridge(casing, lamps, fire, renderer, camera) {
+export function refitBridge(casing, lamps, fire, renderer, camera, podium = false) {
   const sun = { ...fire, solar: { value: new T.Vector3() }, radiance: { value: new T.Color() } }
   const rotation = new T.Quaternion()
   const warning = { value: 0 },
@@ -366,10 +369,15 @@ export function refitBridge(casing, lamps, fire, renderer, camera) {
     mesh.material = material
     mesh.name = name
   }
-  modelRequest(new URL('./media/bridgeinlay.bin', import.meta.url), async (response) =>
-    bridgePartsFrom(await response.arrayBuffer()),
+  const ready = modelRequest(new URL('./media/bridgeinlay.bin', import.meta.url), async (response) =>
+    bridgePartsFrom(await response.arrayBuffer(), podium),
   )
     .then(async ([frame, bulbs]) => {
+      if (!casing.parent) {
+        frame.dispose()
+        bulbs.dispose()
+        return
+      }
       const metal = panelling(sun),
         lights = indicators(engine, warning)
       // Keep the working low-detail instruments until both programs
@@ -388,12 +396,16 @@ export function refitBridge(casing, lamps, fire, renderer, camera) {
           // The renderer can still compile the usual way on first draw.
         }
       }
+      if (!casing.parent) {
+        for (const part of [frame, bulbs, metal, lights]) part.dispose()
+        return
+      }
       replace(casing, frame, metal, 'Bridge castings')
       replace(lamps, bulbs, lights, 'Power and reserve lamps')
       fitted = true
     })
     .catch(() => {}) // The existing functional deck is still mounted.
-  return (camera, seat, state, light, t) => {
+  function update(camera, seat, state, light, t) {
     if (!fitted) return
     // camera = ship * head. Turning in the seat leaves highlights and
     // window shadows fixed, steering the ship moves them across the deck.
@@ -418,6 +430,8 @@ export function refitBridge(casing, lamps, fire, renderer, camera) {
     engine.value = self.boost > 0 ? 1 : 0.17
     warning.value = self.energy < 22 ? 1 : 0
   }
+  update.ready=ready
+  return update
 }
 
 // Recessed anti-glare glass. The original live texture, triangles and
