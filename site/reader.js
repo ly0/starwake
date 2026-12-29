@@ -288,7 +288,10 @@
     const status=$('#media-state'),button=$('.poster-play')
     const failed=()=>{
       button.hidden=true
-      status.textContent='当前网络无法直接播放，可点“下载原片”保存到本机。'
+      if(!quality)status.textContent='当前网络无法直接播放，可点“下载原片”保存到本机。'
+      else if(quality.querySelector('[data-quality="4k"][aria-pressed=true]'))
+        status.textContent='4K 加载失败。可以切换到高清重试，或下载 4K 原片。'
+      else status.textContent='高清版加载失败。可以下载影片，或切换到 4K 重试。'
     }
     button.hidden=!player.paused
     const play=async()=>{
@@ -337,6 +340,31 @@
       follow(player.currentTime)
     }
     player.addEventListener('loadedmetadata',place)
+    const quality=$('.film-quality')
+    if(quality){
+      const picks=all('[data-quality]')
+      function choose(pick){
+        const mode=pick.dataset.quality
+        const src=$('[data-download="'+mode+'"]').href
+        if(player.src===src)return
+        // A selected chapter can precede the first media request. Keep it
+        // across source changes and resume only if the film was running.
+        const resume=!player.paused&&!player.ended
+        pending=pending??(player.ended?0:player.currentTime)
+        for(const el of picks)el.setAttribute('aria-pressed',String(el===pick))
+        const url=new URL(location.href)
+        if(mode==='4k')url.searchParams.set('quality',mode)
+        else url.searchParams.delete('quality')
+        history.replaceState(history.state,'',url)
+        player.src=src
+        button.hidden=resume
+        if(resume)play()
+        else status.textContent=pending?'从第 '+Number(pending.toFixed(2))+' 秒继续。点击播放后加载。':'已切换画质。点击播放后加载。'
+      }
+      quality.hidden=false
+      for(const pick of picks)pick.addEventListener('click',()=>choose(pick))
+      if(new URL(location.href).searchParams.get('quality')==='4k')choose(picks[1])
+    }
     const seek=()=>{
       const mark=/^#t=(\d+(?:\.\d+)?)$/.exec(location.hash)
       if(!mark){pending=undefined;return}
@@ -365,7 +393,7 @@
     player.addEventListener('error',failed)
     player.addEventListener('play',()=>{
       button.hidden=true
-      status.textContent='正在从 GitHub Releases 加载原片…'
+      status.textContent='正在从 GitHub Releases 加载影片…'
     })
     player.addEventListener('waiting',()=>{if(!player.paused)status.textContent='正在缓冲实飞记录…'})
     player.addEventListener('pause',()=>{if(!player.ended&&!player.error)status.textContent='已暂停。按空格键继续。'})

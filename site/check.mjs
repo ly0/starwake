@@ -13,6 +13,12 @@ import {archives,articles,exhibits,rootURL,repo} from './catalog.mjs'
 import assert from 'node:assert/strict'
 
 const files=new Map(list(out).map(f=>[relative(out,f),statSync(f).size]))
+// A film can expose both links yet ship without the controls for switching sources.
+const readerCode=readFileSync(join(out,'reader.js'),'utf8')
+const playerStyle=readFileSync(join(out,'theme.css'),'utf8')
+assert.match(readerCode,/quality\.hidden\s*=\s*false/,'Enable the quality picker in the published player')
+assert.match(playerStyle,/\.film-quality\s+button\[aria-pressed=true\]/,'Highlight the current film quality')
+
 const siteSize=[...files.values()].reduce((sum,n)=>sum+n)
 assert(siteSize<980000000,'The Pages artifact is approaching the 1 GB limit')
 // A missing relative import silently sends the 3D viewers to their

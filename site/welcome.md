@@ -33,6 +33,8 @@ node output/作战训练/start.mjs --source --terminal
 3. 抵达后等第一波敌舰出现。在[左侧或底部的行动卡](../docs/watch-179.md)选近处的巡游艇，点「攻击」。等锁定完成，把指针停在武器上，[确认它正在攻击哪一艘船](../docs/pointer-182.md)，从[炮组读数](../docs/racks-180.md)核对射程和剩余时间。需要改变间距时，右键选中对象下方的[环绕或保持](../docs/subject-181.md)。
 4. 击败两波共三艘敌舰，留在中心 **45 km** 内直到收到个人回执。点「换场」可重新选择。
 
+**0.513.7**　[会战实录](https://ly0.github.io/starwake/films/armada-5136-volley/)可以在高清和 4K 之间切换，换画质时保留进度。
+
 **0.513.6**　[从弹群到舰桥](https://ly0.github.io/starwake/films/armada-5136-volley/)。跟随重型导弹突防，登上永昼王座，看一艘巡洋舰与敌方旗舰先后解体。
 
 **0.513.5**　[登上永昼王座](../docs/armada-512.md#登上永昼王座)，越过三层值班席看导弹绕过前窗。

@@ -27,6 +27,10 @@ node output/作战训练/start.mjs --source --terminal
 
 演习使用临时角色，预配舰、战损和收益仅在本场有效。[用自己的舰船出击](http://127.0.0.1:8791/?pilots=1&pve=patrol) 时可保留所得，也可能损失舰船。已经登录的驾驶员可按 **Shift + Y** 打开「作战行动」。
 
+## 0.513.7　从同一处切换画质
+
+[在会战实录中试试](https://ly0.github.io/starwake/films/armada-5136-volley/)。在影片上方点「高清」或「4K」即可保留进度切换画质。网络较慢时建议先播高清。
+
 ## 0.513.6　从弹群到舰桥
 
 [日冕会战实录 · 88 秒](https://ly0.github.io/starwake/films/armada-5136-volley/)　·　[下载 4K 原片](https://github.com/ly0/starwake/releases/tag/v0.513.6)　·　[在本机参战](http://127.0.0.1:8793/?yard=armada)
