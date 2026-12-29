@@ -17,10 +17,10 @@ const web=join(base,'web')
 const stock=join(base,'.build/starwake')
 const label='u0000000000009051'
 const digest=data=>createHash('sha256').update(data).digest('hex')
-const releases='d541ff1511b54cdf126f799097973e327bd8d754887b9c3bc0e0b003ce410063'
+const releases='a0b24fa984e93a9f80f1fe80dafa9d38b918fd676fee4a1801284f807727dd37'
 async function checked(path,hash){
   const bytes=await readFile(path)
-  if(digest(bytes)!==hash)throw Error('试飞需要与星潮 0.512.11 对应的 '+basename(path))
+  if(digest(bytes)!==hash)throw Error('试飞需要与星潮 0.512.12 对应的 '+basename(path))
   return bytes
 }
 function replaceOnce(bytes,from,to){

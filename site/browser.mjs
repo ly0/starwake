@@ -25,6 +25,13 @@ try{
     await page.waitForFunction(()=>document.body.innerText.length>40)
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path)
   }
+  await open('web/flightline.html#PX')
+  await page.waitForFunction(()=>/三维模型|舰型图模式/.test(document.querySelector('#state').textContent))
+  assert.match(await page.locator('#state').textContent(),/三维模型\s+4 \/ 4/)
+  await page.locator('[data-angle=bow]').click()
+  await page.waitForSelector('[data-angle=bow][aria-pressed=true]')
+  assert(await page.locator('#layer').evaluate(c=>c.width>0&&c.height>0&&!c.getContext('webgl2').isContextLost()))
+  console.log('Four 3D hulls and bow camera OK')
   await open('')
   await page.keyboard.press('/')
   await page.fill('#query','母舰')

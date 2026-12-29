@@ -378,7 +378,7 @@ export async function assets(){
     'vendor/three.core.js','vendor/three.module.js','vendor/three.LICENSE'])copy('web/'+f)
   // Keep the game's 3D comparison view at a relative URL. The public
   // archive reorders only bytes and restores the exact SWF1 geometry.
-  for(const f of ['ship.js','torch.js','keelscale.js','keel.js','steel.js','modelrequest.js','profilemesh.js',
+  for(const f of ['ship.js','torch.js','keelscale.js','keel.js','battlelight.js','steel.js','modelrequest.js','profilemesh.js',
     'flightgroups.js','flightline.js','flightline.choice.js','flightline.css','flightline.json','flightline.studio.js']) copy('web/'+f)
   const page='web/flightline.html'
   put(page,pageHTML(page,get(page).replace('data-mesh="raw"','data-mesh="gzip"')))

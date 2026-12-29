@@ -10,19 +10,28 @@ const arrows=icon('arrow')
 const logo=`<img src="${href('web/logo.svg')}" width="33" height="30" alt=""><span>星潮 <b>STARWAKE</b></span>`
 export const group=id=>sections.find(s=>s.key===id)||{name:'版本记录',entries:[chapters.changes]}
 export const routes=[['首页',''],['航行手册','library/'],['互动图鉴','atlas/'],['实飞影像','films/'],['版本记录','read/changes/']]
-const icons=`<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true"><defs>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/></symbol>
-<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
-<symbol id="i-up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20Z"/></symbol>
-<symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5 19 19M5 19 19 5"/></symbol>
-<symbol id="i-trail" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
-<symbol id="i-menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
-<symbol id="i-link" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 3-3a4 4 0 0 1 6 6l-3 3m-12-2-3 3a4 4 0 0 0 6 6l3-3"/></symbol>
-<symbol id="i-guide" viewBox="0 0 24 24"><path d="M12 6v15C8 18 4 18 2 18V3q6 0 10 3 4-3 10-3v15c-2 0-6 0-10 3Z"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/></symbol>
-</defs></svg>`
+// Share the menu and search controls on every page. Include the other
+// symbols only on pages that use them, leaving room for 3D assets.
+const paths={
+  search:'<circle cx="10.5" cy="10.5" r="7.25"/><path d="m16 16 5 5"/>',
+  arrow:'<path d="M3 12h17m-7-7 7 7-7 7"/>',
+  up:'<path d="M5 19 19 5M6 5h13v13"/>',
+  play:'<path fill="currentColor" d="M6 4 20 12 6 20Z"/>',
+  cross:'<path d="M5 5 19 19M5 19 19 5"/>',
+  trail:'<path d="m8 5 7 7-7 7"/>',
+  menu:'<path d="M2 6h20M2 12h20M2 18h20"/>',
+  link:'<path d="m9 15 6-6m-3-2 3-3a4 4 0 0 1 6 6l-3 3m-12-2-3 3a4 4 0 0 0 6 6l3-3"/>',
+  guide:'<path d="M12 6v15C8 18 4 18 2 18V3q6 0 10 3 4-3 10-3v15c-2 0-6 0-10 3Z"/>',
+  check:'<path d="m4 13 5 5L20 6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>'
+}
+function icons(content){
+  const fixed=['search','menu','cross','up']
+  const symbols=Object.keys(paths).filter(id=>fixed.includes(id)||content.includes('#i-'+id+'"'))
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true"><defs>${symbols.map(id=>
+    `<symbol id="i-${id}" viewBox="0 0 24 24">${paths[id]}</symbol>`
+  ).join('')}</defs></svg>`
+}
 export function shell({title,route='',summary,content,section=0,mode='',image='web/media/regatta.webp'}){
   const description=summary||'星潮中文航行手册。查阅作战行动、星图、配装、制造、舰队与星港，观看游戏实录。'
   const url=rootURL+route
@@ -37,7 +46,7 @@ export function shell({title,route='',summary,content,section=0,mode='',image='w
 <link rel="stylesheet" href="${resource('theme.css')}">
 <script src="${resource('reader.js')}" defer></script>
 <script src="${resource('bridge.js')}" defer></script></head>
-<body class="${mode}">${icons}<a href="#main" class="skip">跳到正文</a>
+<body class="${mode}">${icons(content)}<a href="#main" class="skip">跳到正文</a>
 <header class="top"><div class="wrap top-row">
 ${anchor(href(''),logo,'brand')}
 <nav id="nav" aria-label="站点目录">${routes.map(([name,key],i)=>`<a ${section===i?'aria-current="page"':''} href="${href(key)}">${name}</a>`).join('')}</nav>

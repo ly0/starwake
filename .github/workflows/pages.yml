@@ -66,6 +66,7 @@ jobs:
             /web/torch.js
             /web/keelscale.js
             /web/keel.js
+            /web/battlelight.js
             /web/steel.js
             /web/modelrequest.js
             /web/profilemesh.js

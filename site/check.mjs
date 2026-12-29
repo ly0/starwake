@@ -15,6 +15,15 @@ import assert from 'node:assert/strict'
 const files=new Map(list(out).map(f=>[relative(out,f),statSync(f).size]))
 const siteSize=[...files.values()].reduce((sum,n)=>sum+n)
 assert(siteSize<980000000,'The Pages artifact is approaching the 1 GB limit')
+// A missing relative import silently sends the 3D viewers to their
+// illustration fallback. Check both static imports and lazy studios.
+for(const name of files.keys()){
+  if(!/^web\/[^/]+\.js$/.test(name))continue
+  const js=readFileSync(join(out,name),'utf8')
+  for(const [,file] of js.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?)['"](\.\.?\/[^'"]+)['"]/g)){
+    assert(files.has(join(dirname(name),file)),name+' imports '+file)
+  }
+}
 // Check each online resource against its offline counterpart in order.
 // A count alone cannot detect swapping the detailed and distant meshes.
 const referenced=new Set()
