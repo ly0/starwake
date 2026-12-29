@@ -193,14 +193,14 @@ export function landing(films){
     ['装配图鉴','装好第一件装备','从技能门槛到槽位选择','stowage',href('docs/fitting-139.html')],
     ['深空探索','穿过虫洞以后','探针、信号与返程航标','field-145-plates-back',guide('field-145')]
   ]
-  const spotlight=films.find(v=>v.file==='gallery-mothership.mp4')
-  const content=`<section class="hero"><img src="${href('web/media/regatta.webp')}" alt="" width="2060" height="763" fetchpriority="high">
+  const spotlight=films.find(v=>v.file==='armada-512.mp4')
+  const content=`<section class="hero"><img src="${href('docs/armada-512/capital.avif')}" alt="" width="2160" height="1215" fetchpriority="high">
   <div class="wrap hero-stage"><div class="intro">
   <div class="version"><i></i> STARWAKE　/　v${edition}</div>
   <h1>星潮<span>航行手册</span></h1>
-  <p>从岚港的首次离港，到率领十六艘战舰迎战母舰。<br>在这里查舰型、选泊位，或跟着实机回放学习操作。</p>
+  <p>从岚港第一次离港，到在曙光 I 接管无畏舰。<br>在这里查舰型、选泊位，或跟着实机回放学习操作。</p>
   ${launch}</div>
-  <a href="${movie(spotlight)}" class="hero-film"><span>${icon('play')}</span><div><small>实飞影像　·　${time(spotlight.duration)}</small><strong>白鹿径 · 决战黯星母舰</strong></div></a></div>
+  <a href="${movie(spotlight)}" class="hero-film"><span>${icon('play')}</span><div><small>实飞影像　·　${time(spotlight.duration)}</small><strong>日冕会战 · 两军交锋</strong></div></a></div>
   </section>
   <div class="wrap home-flow">
     <section>${headline('FLIGHT DECK','从这里开始',linkArrow(href('atlas/'),'全部互动图鉴'))}
@@ -210,9 +210,9 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>穿越行星工业带</h2><p>压低机头，穿过铸造桥下两道熔流间的空隙。一口气飞遍三座工厂，或回到开拓之初，亲手复工第一座巨构。</p></div>${linkArrow(guide('monuments-511'),'看航线和复工步骤')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>日冕会战</h2><p>白昼与蚀日各有 56 艘战舰。第 113 艘交给你。跟着巡洋舰穿过炮火，或接管恒火级无畏舰，率先击毁敌方旗舰。</p></div>${linkArrow(guide('armada-512'),'查看观战与驾驶图解')}</section>
   </div>`
-  return shell({title:'航行手册',content,mode:'home'})
+  return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/capital.avif'})
 }
 export function library(){
   const content=intro('PILOT LIBRARY','航行手册',`${entries.length-1} 篇手册 · 从新手操作到服务端验证，按主题查找。`)+`<div class="wrap library-grid"><aside>
@@ -235,10 +235,10 @@ export function atlas(){
 }
 export function movieData(){
   const data=Object.entries(clips).map(([file,clip])=>{
-    const family=file.startsWith('output/')?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
+    const family=file.startsWith('output/')||file==='docs/armada-512.mp4'?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
     return {...clip,source:file,family}
   })
-  const featured=['gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
+  const featured=['armada-512.mp4','gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
   const rank=v=>featured.includes(v.file)?featured.indexOf(v.file):v.file.endsWith('-stroke.mp4')?100:50
   return data.sort((a,b)=>rank(a)-rank(b))
 }
@@ -303,6 +303,24 @@ function industrialFlight(){
   </section>`
 }
 
+function fleetBattle(){
+  const cuts=[
+    [0, '开火', 'horizon'],
+    [6.888, '舰尾', 'salvo'],
+    [19.738, '穿阵', 'escort'],
+    [30.937, '侧舷', 'capital'],
+    [46.437, '合围', 'formation'],
+    [84.335, '决胜', 'break']
+  ]
+  return `<section class="fly-index" aria-label="日冕会战片段" hidden>
+    <div class="fly-band"><b>会战时刻</b><a class="trail" href="http://127.0.0.1:8793/?yard=armada" title="需要启动本机训练大厅">本机参战 · 日冕会战${icon('up')}</a></div>
+    <div class="fly-worlds" role="group" aria-label="跳转会战片段">${cuts.map(([at,label,art])=>`<button type="button" data-jump="${at}">
+      <img loading="lazy" src="${href('docs/armada-512/'+art+'.avif')}" alt="">
+      <span>${label}</span><small>${time(at)}</small>
+    </button>`).join('')}</div>
+  </section>`
+}
+
 export function player(v,films,links){
   const chapters=links.get(movie(v))||[]
   const section=chapters.filter(x=>x.key!=='changes').slice(0,4)
@@ -316,7 +334,7 @@ export function player(v,films,links){
     <div class="player-frame">
     <video controls playsinline preload="none" poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
-    ${v.file==='monuments-511.mp4'?industrialFlight():''}
+    ${v.file==='armada-512.mp4'?fleetBattle():v.file==='monuments-511.mp4'?industrialFlight():''}
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${anchor(src,'下载原片 · '+(v.bytes/1e6).toFixed(1)+' MB '+icon('up'),'trail')}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary><p>${h(v.source)}</p><p>SHA-256　<code>${v.sha256}</code></p></details>

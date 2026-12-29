@@ -281,7 +281,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "tidal", "picket", "charter", "quarry", "frontier", "cast", "contract", "relay":
-	case "dew", "cordon":
+	case "dew", "cordon", "armada":
 	case "cask":
 		lead = labLead
 	case "salvage", "furnace", "slipway", "retort":
@@ -304,6 +304,12 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	r := &harborClass{World: New(), now: time.Now().Unix() - anchorWeek - 10*sovDay - lead - 3, syllabus: Rehearsal{Course: course}}
 	r.World.now = func() int64 { return r.now }
 	r.World.millis = func() int64 { return r.now * 1000 }
+	if course == "armada" {
+		if err := r.enterBattle(); err != nil {
+			return Rehearsal{}, err
+		}
+		return r.packClass()
+	}
 	if course == "frontier" || course == "quarry" || course == "charter" || course == "picket" || course == "tidal" {
 		if err := r.pioneer(); err != nil {
 			return Rehearsal{}, err
@@ -392,6 +398,10 @@ func (r *harborClass) packClass() (Rehearsal, error) {
 	course := chapter.Course
 	for range 6 {
 		r.Tick(nil)
+	}
+	// Deploy the lines only once a seat occupies the exercise grid.
+	if course == "armada" {
+		r.hub.BattleSchool = true
 	}
 	data, shared := r.Checkpoint()
 	for _, pilot := range r.passengers {

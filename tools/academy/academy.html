@@ -103,7 +103,14 @@
         <small id="metrics"></small>
         <button type="button" id="guide" aria-expanded="false">步骤</button>
         <button type="button" id="panel" disabled>任务面板</button>
+        <button type="button" id="watch-battle" hidden>会战镜头</button>
         <button type="button" id="next" class="primary" hidden>下一场 →</button>
+      </div>
+      <div id="battle-bar" role="group" aria-label="会战观礼">
+        <span id="battle-result" role="status"></span>
+        <button type="button" id="take-helm">接管舰桥 <kbd>Esc</kbd></button>
+        <button type="button" id="again" hidden>再战</button>
+        <button type="button" id="quit-battle">离场</button>
       </div>
       <section id="receiver-link" hidden aria-label="陪练舰实时遥测">
         <span id="relay-caption">演习回传</span>

@@ -206,6 +206,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 		z.traceMiners(frame)
 	}
 	z.flyCrew(frame)
+	if z.world.hub.BattleSchool && z.world.hub.SurveySchool && z.info.ID == 0 && z.info.Orbit == armadaOrbit {
+		z.fleetExercise()
+	}
 	z.advanceDecks()
 	z.flyStation(frame)
 	z.advanceOrdnance()
@@ -222,6 +225,9 @@ func (z *sector) advance(frame uint64, jumps *[]*pilot) {
 	}
 	if frame%5 == 0 {
 		z.runBorder()
+	}
+	if z.armada != nil {
+		z.armada.finish(z)
 	}
 	// Movement, depletion and dock transitions can invalidate a fix
 	// after this pilot's turn, before the shared snapshot is emitted.

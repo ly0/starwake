@@ -103,7 +103,7 @@ const fragmentShader = `
       level*=1.-smoothstep(.53,.96,d);
     }else{
       float blade=pow(1.-min(1.,abs(uv0.y)),2.);
-      level=blade*(.85+.69*uv0.x)*data.x*(1.67-.52*data.z);
+      level=blade*(.85+.69*clamp(uv0.x,-1.,1.))*data.x*(1.67-.52*data.z);
       color=mix(amber,white,clamp(.7-.94*data.y+.22*uv0.x,.0,1.));
     }
     gl_FragColor=vec4(color,level*mix(1.,.36,hush));

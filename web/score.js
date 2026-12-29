@@ -1,4 +1,5 @@
 import { driveLoad, topSpeed } from './propulsion.js'
+import { ordnance } from './concussion.js'
 // 星潮 · 远岸 / The Far Shore
 // An original 16-bar cycle, 8 beats per bar at 50 bpm. Bass, inner strings,
 // two sung notes and a sparse felt-key melody. Pitches use MIDI note numbers.
@@ -210,7 +211,11 @@ export function synth(ctx, withScore = true) {
   echo.connect(filter('lowpass', 1600, -3, pan(-0.46, mix)))
   echo.connect(gain(0.18, echo))
   const fx = gain(0.9, mix)
+  const blast = ordnance(ctx, fx)
   fx.connect(gain(0.43, hall))
+  // A long stereo return masks which side a passing engine exits.
+  const flybys = gain(0.9, mix)
+  flybys.connect(gain(0.082, hall))
   // Alerts come from the console. Limit cabin reflections so even the
   // third frame pulse remains intelligible over the longer effects tails.
   const warnings = gain(0.9, mix)
@@ -424,6 +429,7 @@ export function synth(ctx, withScore = true) {
 
   const last = new Map()
   function cue(name, sample) {
+    if (name === 'barrage' && sample?.weapon === 'drive') name = 'flypast'
     const time = now()
     const cooldown = name === 'rupture' ? 0.33 : name === 'glance' ? 0.28 : ['incoming','plateHit','keelHit','restored'].includes(name) ? 0.32 : name === 'reward' ? 0.55 : 0.055
     if (time - (last.get(name) ?? -100) < cooldown) return
@@ -639,6 +645,47 @@ export function synth(ctx, withScore = true) {
         for (const [i,r] of [685,1170,907].entries())
           note(fx,'sine',t+.018*i,r,.012,.003,.38-i*.061,r*.76,(i-1)*.37)
         break
+      case 'flypast': {
+        const {from, to, level} = sample
+        const sweep = ctx.createStereoPanner?.()
+        if (sweep) {
+          sweep.connect(flybys)
+          sweep.pan.setValueAtTime(from,t)
+          sweep.pan.linearRampToValueAtTime(to,t+.86)
+        }
+        const bus=sweep || flybys
+        // Induction whine crosses the engine's low roar at closest approach.
+        wind(bus, t, 271,1120,.16*level,.38,.94,0,.79)
+        wind(bus, t+.265,1054,81,.28*level,.143,1.44,0,1.27)
+        wind(bus, t+.1,2170,452,.046*level,.41,1.29,0,1.63)
+        for (const band of [311,336,584]) {
+          const env=swell(bus,t,.014*level,.294,1.18,.14)
+          const turbine=oscillator(env,'sine',band)
+          turbine.frequency.setValueAtTime(band,t)
+          turbine.frequency.linearRampToValueAtTime(band*1.083,t+.291)
+          turbine.frequency.exponentialRampToValueAtTime(band*.64,t+.57)
+          turbine.frequency.linearRampToValueAtTime(band*.48,t+1.19)
+          turbine.start(t)
+          turbine.stop(t+1.22)
+        }
+        break
+      }
+      case 'barrage': {
+        const { weapon, from, to, skim, level, range = 0 } = sample
+        const rack = weapon === 'tide'
+        const beam = weapon === 'prism'
+        // Remote fire has a short high-frequency leading edge. A nearby
+        // transit crosses between the muzzle and strike bearings.
+        const power = (rack ? .176 : beam ? .153 : .103)*level
+        const onset = t + Math.min(.119, range*.0039)
+        blast(rack ? 'blast' : beam ? 'ray' : 'crack', onset, power, from, rack?.91:beam?1.04:1.5, range)
+        if (beam) wind(fx,onset+.043,421,2060,.052*level,.064,.44,to,3.4)
+        if (skim) {
+          wind(fx,t+.016,431,3260,.109*level,.12,.236,from,1.64)
+          wind(fx,t+.141,2450,121,.115*level,.018,.65,to,1.38)
+        }
+        break
+      }
       case 'rupture': {
         // One cue for a cluster of synchronous kills. Retain some of the
         // attack on small speakers and keep the tail off the warning bus.
@@ -648,13 +695,20 @@ export function synth(ctx, withScore = true) {
         const amp = level * (light ? 0.38 : 1)
         const decay = light ? 0.42 : 1.04 + mass * 1.16
         wind(fx, t, 3260, 480, 0.087 * amp, 0.007, 0.32, pan, 0.83)
-        note(fx, 'engine', t + 0.018, 168 - 61 * mass, amp * 0.094, 0.013, decay, 39, pan * 0.55)
+        blast(light ? 'crack' : 'break', t+.012, amp * (.189 + .196 * mass), pan, 1.56 - .76 * mass)
         wind(fx, t + 0.065, 580, 72, 0.156 * amp, 0.06, decay, pan * 0.6, 1.25)
         if (type === 'node') {
           note(fx, 'sine', t + 0.022, 1308, amp * 0.043, 0.011, 0.48, 132, pan)
           wind(fx, t + 0.127, 2840, 245, 0.059 * amp, 0.011, 0.83, pan * 0.7, 4)
         } else if (!light) {
           wind(fx, t + 0.16 + mass * 0.12, 962, 184, 0.09 * amp, 0.018, 0.84, pan * 0.87)
+          if (type === 'ship' && size >= 2 && sample.vents) {
+            for (const beat of [.16,.31]) {
+              const at = t + sample.vents * beat
+              wind(fx, at, 1620, 154, .081 * amp, .011, .71, pan, 1.17)
+              blast('blast', at+.015, .239 * amp, pan*.69, .88)
+            }
+          }
         }
         break
       }
@@ -714,7 +768,11 @@ export function synth(ctx, withScore = true) {
           note(fx, 'felt', t+i*.125, 216-i*38, .028,.018,.35,135-i*30,.14)
         break
       case 'shot':
-        note(fx, 'felt', t, 520, 0.031, 0.015, 0.35, 105, 0.22)
+        if (sample?.capital) {
+          blast('blast', t, .146, .085, .84)
+          wind(fx, t+.091, 3735, 841, .04, .007, .31, -.36, 2.8)
+          wind(fx, t+.171, 754, 263, .068, .013, .47, .21, 1.6)
+        } else blast('crack', t, .104, .22, 1.36)
         wind(fx, t, 3200, 260, 0.065, 0.032, 0.52, -0.18)
         break
       case 'mine': {
@@ -869,7 +927,9 @@ export function synth(ctx, withScore = true) {
     // Only an authoritative cycle can start a tone. Energy can fall
     // during boost, repairs or interference without any emission.
     const voices=['shot','prism','tide','shard','kite','hush']
-    if (ship.channels) {
+    // An external fleet camera listens at its eye. The same receipt
+    // then competes with nearby fire instead of a second cockpit cue.
+    if (!ship.external && ship.channels) {
       // A grouped salvo has a single acoustic onset. An independent slot
       // keeps its own timbre even when it isn't the designated primary.
       if(old.channels && ship.setup===old.setup){
@@ -880,7 +940,7 @@ export function synth(ctx, withScore = true) {
         }
         for(const head of fired)cue(voices[head],ship)
       }
-    } else {
+    } else if (!ship.external) {
       if(ship.firing && ship.cooldown>old.cooldown && (ship.head!==4||!old.flying))
         cue(voices[ship.head]||'shot',ship)
       if(ship.head===2 && ship.hitAt && ship.hitAt!==old.hitAt)cue('tideReturn')
@@ -895,11 +955,12 @@ export function synth(ctx, withScore = true) {
       [strings, 0.86 * music],
       [keys, 0.82 * music],
       [fx, 0.9 * effects],
+      [flybys, 0.9 * effects],
       [warnings, 0.9 * effects],
       [drives, effects],
       [canopy, effects],
     ])
-      if ((channel === warnings || channel === canopy) && !effects) {
+      if (n === 0) {
         channel.gain.cancelScheduledValues(t)
         channel.gain.setValueAtTime(0,t)
       } else channel.gain.setTargetAtTime(n, t, 0.065)
@@ -1067,6 +1128,8 @@ export function createAudio() {
         cargo: p.cargo + (p.freight || 0),
         mining: p.mining,
         head: p.rack?.head?.[p.class || 0] || 0,
+        capital: !!s.catalog?.hulls?.[p.class]?.capital,
+        external: !!s.scene?.armada && document.body.classList.contains('cinema'),
         channels: plan ? [...plan.slots.slice(0,8),plan.slots[27]].map(n=>(n&127)-21) : null,
         setup: plan?.hull,
         cycles: p.rack?.switches?.cycles,

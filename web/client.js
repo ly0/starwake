@@ -276,6 +276,7 @@ let socket,
 const audio = createAudio()
 s.levels = audio.levels
 s.breakSound = (sample) => audio.cue('rupture', sample)
+s.fieldSound = (sample) => audio.cue('barrage', sample)
 const channels = { chat: [], log: [], team: [], union: [], coalition: [] }
 const mods = [
   ['attack', '攻击', '自动接近至当前主回路射程'],

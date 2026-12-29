@@ -89,6 +89,9 @@ func (z *sector) unmarkedSize(e *Entity) int {
 	if e.Kind == probeKind && sphereRound(e.Variant) {
 		return product(e.Variant).n("signature")
 	}
+	if fleetContact(e) && e.Class >= 0 && e.Class < hullCount {
+		return codex.Hulls[e.Class].Receiver.Signature
+	}
 	if e.Livery == opLivery && (e.Kind == "raider" || e.Kind == "warden" || e.Kind == "trader") {
 		if e.Variant == opPostVariant+9 {
 			return 400
@@ -236,6 +239,9 @@ func (z *sector) scannable(p *pilot, e *Entity) bool {
 // sensor lock. Only a visible ship on a departure lane can receive this
 // reply through its guard. Attack and aid orders still need a normal fix.
 func (z *sector) canAddress(p *pilot, e *Entity, reply bool) bool {
+	if z.armada != nil && z.armada.over && fleetContact(e) {
+		return false
+	}
 	if e == nil || e.Kind == catchKind || e.Action == "slip" || e == &p.ship || p.Docked || p.veiled() || (p.Optics.Calibrate != 0 && p.Optics.Calibrate > z.world.gateTime()) || p.crossing() || p.Action == "slip" {
 		return false
 	}

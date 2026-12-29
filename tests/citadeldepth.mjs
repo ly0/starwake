@@ -69,11 +69,20 @@ await game(async (pilot, errors) => {
           samples,
           depthTexture: new T.DepthTexture(80, 80, rev ? T.FloatType : T.UnsignedIntType),
         })
+        r.setRenderTarget(dst)
+        const compiled = test.compile(closer, s, view, rev)
+        if (r.state.buffers.depth.getReversed() || ctx.getParameter(ctx.DEPTH_CLEAR_VALUE) !== 1)
+          throw Error('compile leaked depth')
+        await compiled
+        const prepared = r.properties.get(closer.material).currentProgram
+        r.setRenderTarget(null)
         const run = (empty, world = s) => {
           closer.visible = behind.visible = !empty
           r.setRenderTarget(dst)
           lens.prepare(world, view, sun, dst)
           const active = test.draw(world, view, rev)
+          if (!empty && r.properties.get(closer.material).currentProgram !== prepared)
+            throw Error('first draw missed the prepared depth variant')
           r.setRenderTarget(null)
           const out = new Uint8Array(4)
           r.readRenderTargetPixels(dst, 40, 40, 1, 1, out)

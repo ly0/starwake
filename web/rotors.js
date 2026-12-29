@@ -20,16 +20,28 @@ export function cutTail(source, first) {
 }
 export function submesh(source, start, count, pivot) {
   const indices = source.index.array.subarray(start, start + count)
-  const map = new Map()
-  const remap = Uint32Array.from(indices, (i) => {
-    if (!map.has(i)) map.set(i, map.size)
-    return map.get(i)
-  })
+  // Keep vertices in first-use order. The zero sentinel avoids a Map
+  // entry and repeated iterator allocations per index on large rotors.
+  const vertices = source.attributes.position.count
+  const ids = new Uint32Array(vertices)
+  const original = new Uint32Array(Math.min(vertices, indices.length))
+  const remap = new Uint32Array(indices.length)
+  let size = 0
+  for (let k = 0; k < indices.length; k++) {
+    const i = indices[k]
+    if (i >= vertices) throw Error('Invalid part vertex')
+    if (!ids[i]) {
+      original[size] = i
+      ids[i] = ++size
+    }
+    remap[k] = ids[i] - 1
+  }
   const mesh = new T.BufferGeometry()
   for (const [name, attribute] of Object.entries(source.attributes)) {
     const { array, itemSize, normalized } = attribute
-    const local = new array.constructor(map.size * itemSize)
-    for (const [i, j] of map) {
+    const local = new array.constructor(size * itemSize)
+    for (let j = 0; j < size; j++) {
+      const i = original[j]
       for (let k = 0; k < itemSize; k++) local[j * itemSize + k] = array[i * itemSize + k]
     }
     mesh.setAttribute(name, new T.BufferAttribute(local, itemSize, normalized))

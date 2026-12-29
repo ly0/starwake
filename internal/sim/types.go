@@ -95,6 +95,7 @@ type SectorInfo struct {
 }
 
 type Impact struct {
+	Wreck  string      `json:"wreck,omitempty"`
 	Ring   int         `json:"ring,omitempty"`
 	Burst  *fireZone   `json:"burst,omitempty"`
 	Parts  healthBands `json:"parts,omitzero"`
@@ -121,6 +122,7 @@ type hullField struct {
 	Radius int    `json:"radius,omitempty"` // actual projected radius in m
 }
 type Scene struct {
+	Armada        *fleetReport         `json:"armada,omitempty"`
 	Nodes         []nodeSignal         `json:"nodes,omitempty"`
 	Fields        []hullField          `json:"fields,omitempty"`
 	Hazards       []fireZone           `json:"hazards,omitempty"`

@@ -7,6 +7,7 @@ import { shipModel, pilotHull, npcHull } from './shipkeys.js'
 export const isLaunch = (e) => e?.kind === 'trader' && e.variant === 3
 export function vesselID(e) {
   if (!e) return -1
+  if (e.livery === 73 && (e.kind === 'guard' || e.kind === 'pirate')) return shipModel(e.class || 0)
   if (e.livery === 72 && ['trader', 'warden', 'raider'].includes(e.kind))
     return operationModel(e) ? -1 : shipModel(e.class || 0)
   switch (e.kind) {

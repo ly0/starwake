@@ -12,6 +12,7 @@ import { labModel, operationModel } from './sortietags.js'
 import { installation } from './sortieyard.js'
 import { skyTerminal, liftLookout } from './skyterminal.js'
 import { operationEffects } from './operationeffects.js'
+import { fleetCamera } from './fleetview.js'
 import { engagementView } from './engageview.js'
 import { cameraTurn } from './engagement.js'
 import { shoals } from './shoals.js'
@@ -428,6 +429,9 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const keyLight = sun(0xffdbaf, 3.72, -1, 1.34, -2.3)
   const bounce = sun(0x9edcff, 1.2, 2, 0.42, -1)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const fleetView = fleetCamera(canvas, reduced, (future, h) => {
+    resolveDetails(actors, future, h, follow, canvas.dataset.lead, false, true)
+  })
   const engagement = engagementView(canvas, reduced, (mode) => {
     if (inside || lastAction === 'cross') return false
     reel.set(false)
@@ -1270,6 +1274,20 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
         scene.add(obj)
       }
       const { obj, goal, fixed } = actor
+      // The reverse shot looks past the fleet to the port. Prepare the
+      // programs against the live target and upload just one plate per
+      // simulation step. Pending sheets leave the scene with the actor.
+      if (fixed && !s.saver && (e.kind === 'station' || e.kind === 'ferry') && s.scene?.armada?.tick >= 54) {
+        const tick = s.scene.armada.tick
+        if (!actor.sheets) {
+          actor.sheets = []
+          if (e.kind === 'station') preparePlates((map) => actor.sheets.push(map))
+          prepare(obj)
+        } else if (actor.sheets.length && actor.uploadTick !== tick) {
+          renderer.initTexture(actor.sheets.shift())
+          actor.uploadTick = tick
+        }
+      }
       if (fixed && (e.variant === 5349 || e.variant === 5346 || e.variant === 5347) && e.kind === 'habitat') {
         const axis = faceAngles(e.face)
         // Local north is scene -Z. The facility's forward face is model +Z.
@@ -1476,7 +1494,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     drawShoals(s, t, id, orbit, plate || m.docked || m.action === 'cross', reduced.matches, s.saver)
     if (m.docked) breakup.clear()
-    else if (s.ruptures?.length) breakup.snapshot(s, actors, ship, vehicle)
+    else if (s.ruptures?.length) breakup.snapshot(s, actors, ship, vehicle, reduced.matches || s.saver)
     board(shipModel(m.class || 0), s.catalog)
     if (m.docked && !s.exterior) {
       clearSkin(active)
@@ -2240,11 +2258,12 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       !busy&&!plate&&!instrument&&!pair&&!quarryFrame&&!berthView&&!exitView&&!watched&&!tracking&&!levelTarget&&
       !s.rangeDial?.active()&&!s.lightDesk?.active?.()&&!reel.active()&&!s.wayGlass?.active?.()&&!s.quay?.active()&&!s.tactical)
     const plotPrior = plot && [wantYaw, wantPitch, wantRange]
-    const battleView = plot || engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t,
-      !seat && !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
+    const available = !seat && !busy && !plate && !instrument && !pair && !quarryFrame && !berthView && !exitView &&
       !levelTarget && !tracking && !s.rangeDial?.active() && !s.lightDesk?.active?.() &&
-      !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical,
-      manual || userZoom || watched || watchLane || aimed)
+      !reel.active() && !s.wayGlass?.active?.() && !s.quay?.active() && !s.tactical
+    const adjusted = manual || userZoom || watched || watchLane || aimed
+    const battleView = plot || engagement.frame(s, actors, ship, vehicle, length, yaw, w, h, t, available, adjusted)
+      || fleetView(s, actors, ship, aim, w, h, t, available, adjusted, cx, cy)
     if (quarryFrame || berthView || exitView || battleView) frameShoulder = 0
     const pairView = pair || quarryFrame || berthView || exitView || battleView
     // Compensate the continuous change of the camera basis, as we do
@@ -2413,7 +2432,14 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       framing = 1
       shiftX = shiftY = railX = railY = 0
     }
-    if (pairView && reduced.matches) {
+    if (battleView?.lock) {
+      sweep = null
+      shiftX = pairX
+      shiftY = pairY
+      railX = railY = 0
+      overShoulder = 0
+    }
+    if (pairView && (reduced.matches || battleView?.lock)) {
       yaw = wantYaw
       pitch = wantPitch
       range = pairView.range
@@ -2425,6 +2451,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (watched && watchLane?.deckUp && !pairView && !plate && !instrument) cam.up.copy(watchLane.deckUp)
     else cam.up.set(0, 1, 0)
     cam.lookAt(pivot)
+    if (battleView?.roll) cam.rotateZ(battleView.roll)
     if (Math.abs(railX) + Math.abs(railY) > 1e-7) {
       cam.translateX(-range * railX)
       cam.translateY(-range * railY)
@@ -2432,7 +2459,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     framing = damp(framing, watched ? 1 : 0, 5.4, dt)
     const zoom = pairView?.fov ? Math.log(baseFov / pairView.fov) : 0
     opticalZoom =
-      instant || action === 'cross' || action === 'slip'
+      instant || battleView?.lock || action === 'cross' || action === 'slip'
         ? zoom
         : damp(opticalZoom, zoom, double ? 3.5 : 6.3, dt)
     if (Math.abs(opticalZoom - zoom) < 1e-6) opticalZoom = zoom
@@ -2789,7 +2816,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver)
-    drawPulses(s, actors, ship, t, active, mountPixels)
+    drawPulses(s, actors, ship, t, active, mountPixels,
+      crossing || inside || plate || guideLens?.active?.() ? null : cam)
     if (plate || guideLens?.active?.()) hullDamage.clear()
     else hullDamage.draw(s, actors, ship, active, cam, h, t, keyLight.position, follow, reduced.matches || s.saver)
     drawKeels(s, t, actors, ship, crossing || inside || plate || reduced.matches || s.saver)

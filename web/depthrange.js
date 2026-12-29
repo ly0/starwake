@@ -19,8 +19,30 @@ export function orbitalDepth(renderer, world) {
   function supports(samples) {
     return active && (!samples || levels?.includes(samples))
   }
+  function reversed(scene, view, enabled) {
+    return enabled && scene === world && view.isPerspectiveCamera && !view.parent && active
+  }
+  // Three bakes the current depth convention into its program key,
+  // including the programs submitted by compileAsync.
+  function submit(scene, view, object) {
+    const previous = depth.getReversed()
+    try {
+      depth.setReversed(true)
+      depth.setClear(1)
+      if (object) return renderer.compileAsync(object, view, scene)
+      renderer.render(scene, view)
+      return true
+    } finally {
+      depth.setReversed(previous)
+      depth.setClear(1)
+    }
+  }
+  function compile(object, scene, view, enabled) {
+    if (reversed(scene, view, enabled)) return submit(scene, view, object)
+    return renderer.compileAsync(object, view, scene)
+  }
   function draw(scene, view, enabled) {
-    if (!enabled || scene !== world || !view.isPerspectiveCamera || view.parent || !active) {
+    if (!reversed(scene, view, enabled)) {
       renderer.render(scene, view)
       return false
     }
@@ -29,18 +51,9 @@ export function orbitalDepth(renderer, world) {
     // draw, even if a different lens was used on the last frame.
     camera.copy(view, false)
     if (camera.reversedDepth) camera.updateProjectionMatrix()
-    const previous = depth.getReversed()
-    try {
-      depth.setReversed(true)
-      depth.setClear(1)
-      renderer.render(scene, camera)
-    } finally {
-      depth.setReversed(previous)
-      depth.setClear(1)
-    }
-    return true
+    return submit(scene, camera)
   }
-  return { supports, draw }
+  return { supports, draw, compile }
 }
 
 // Direct / power-saving output uses the canvas' native 24 bit depth.

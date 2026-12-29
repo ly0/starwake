@@ -808,3 +808,63 @@ form {
     min-width: 100px;
   }
 }
+
+/* The film controls occupy no part of the projection. Pointer movement,
+   a tap or keyboard focus brings them back without resizing the frame. */
+#battle-bar {
+  display: none;
+  position: fixed;
+  z-index: 2;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  right: max(20px, env(safe-area-inset-right));
+  align-items: center;
+  justify-content: end;
+  gap: 7px;
+  opacity: 0;
+  pointer-events: none;
+}
+#stage.armada.scenic #battle-bar {
+  display: flex;
+}
+#stage.ended #battle-bar,
+#stage.show-battle #battle-bar,
+#battle-bar:hover,
+#battle-bar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+#battle-bar button {
+  background: #07131ed9;
+  border-color: #95bdd083;
+  min-height: 38px;
+  padding: 6px 15px;
+}
+#battle-bar button:hover,
+#battle-bar button:focus-visible {
+  background: #16465c;
+  border-color: #c1e9ff;
+}
+#battle-bar kbd {
+  margin-left: 8px;
+  color: #9dbbca;
+}
+#battle-result {
+  color: #edfcff;
+  text-shadow: 0 1px 6px black;
+  font-size: 15px;
+  letter-spacing: .08em;
+}
+#battle-result:not(:empty) {
+  padding-right: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #battle-bar { transition: opacity .3s; }
+}
+@media (max-width: 540px) {
+  #stage.armada .strip { gap: 5px; }
+  #stage.armada .strip button { padding: 3px 6px; }
+  #stage.armada #metrics { display: none; }
+  #battle-bar { right: 10px; bottom: 12px; }
+  #battle-bar button { padding: 6px 10px; }
+  #battle-result { font-size: 13px; }
+}

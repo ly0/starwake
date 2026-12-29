@@ -208,6 +208,15 @@ try{
   }
 
   await page.setViewportSize({width:390,height:840})
+  await open('films/armada-512/#t=19.738')
+  const chapters=page.locator('.fly-worlds [data-jump]')
+  assert.equal(await chapters.count(),6)
+  await page.waitForSelector('.fly-worlds [data-jump="19.738"][aria-pressed=true]')
+  assert.equal(await page.locator('.fly-band a').getAttribute('href'),'http://127.0.0.1:8793/?yard=armada')
+  await page.evaluate(()=>{location.hash='t=84.335'})
+  await page.waitForSelector('.fly-worlds [data-jump="84.335"][aria-pressed=true]')
+  assert.equal(await page.locator('.fly-worlds [aria-pressed=true]').count(),1)
+  assert(await page.locator('video').evaluate(v=>v.paused&&v.preload==='none'))
   const clip=Object.values(clips).sort((a,b)=>a.bytes-b.bytes)[0]
   await open('films/'+clip.file.slice(0,-4)+'/#t=1')
   const button=page.locator('.poster-play')

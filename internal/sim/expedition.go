@@ -56,7 +56,6 @@ func (z *sector) retire(s *site) {
 	}
 }
 func (z *sector) wreck(e *Entity) {
-	z.impact(e, e, "shatter", 0)
 	count := 0
 	var oldest *site
 	for _, s := range z.space.finds {
@@ -78,7 +77,12 @@ func (z *sector) wreck(e *Entity) {
 	if e.Kind == "warden" {
 		tier = 3
 	}
-	z.location("wreck", e.Name+"残骸", tier, e.X, e.Y, 150).Z = e.Z
+	lot := z.location("wreck", e.Name+"残骸", tier, e.X, e.Y, 150)
+	lot.Z = e.Z
+	// Associate the public loss with this exact salvage contact. Nearby
+	// ships may go down in the same tick and in the same 10 m cell.
+	z.impact(e, e, "shatter", 0)
+	z.effects[len(z.effects)-1].Wreck = lot.ID
 }
 
 // Discoveries belong to the physical sector. A second scan only replenishes

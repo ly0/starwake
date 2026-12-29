@@ -187,6 +187,22 @@ export function shieldField() {
           alpha=zone*(1.77*touch+glow*.8+pulse*falloff+rimLight);
           emission=mix(tint,vec3(.91,.98,1.),min(1.,touch+.46*narrow+.15*glow));
           emission+=vec3(.12,.23,.38)*echo*falloff;
+          // Local filaments race along an existing shield. Sample the
+          // analytic folds only where the projected period is resolved.
+          float detailGain=(1.-hush)*(1.-smoothstep(.006,.026,pixel));
+          if(detailGain>.001 && zone>.001) {
+            vec3 q=field*1.2+delay*vec3(-1.4,3.6,-2.9);
+            float fold=sin(q.x+q.y*.77+sin(q.z+detail))+cos(q.z-q.y+sin(q.x));
+            float lane=sin(3.1*q.z+q.y+fold*3.7+.6*cos(q.x*2.9));
+            float arc=gaussian((wave+.023*fold+.005*lane)/(.0028+pixel));
+            float lace=gaussian((fold+.13*lane)/(.068+pixel*16.));
+            float pocket=gaussian((wave+.043)/(.08+pixel));
+            float arcs=arc*.94+pocket*lace*.79;
+            float flame=arcs*falloff*detailGain;
+            alpha=alpha*(1.-.21*detailGain)+zone*(flame+.14*pocket*falloff*(1.+lane)*detailGain);
+            emission=mix(emission,vec3(.84,.97,1.23),min(1.,flame*.85));
+            emission+=tint*(.69*flame);
+          }
         }
         gl_FragColor=vec4(emission,clamp(alpha*level*side*flux,0.,1.));
       }`,

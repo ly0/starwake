@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { broadside } from './broadside.js'
+import { gunEcho } from './gunecho.js'
 import { pulseColour } from './projectors.js'
 import { item } from './chartkit.js'
 import { contactDelay, tracer, setTracer, passBy } from './salvolight.js'
@@ -109,6 +111,8 @@ const dir = new T.Vector3(),
   source = new T.Vector3()
 export function pulses(scene, prepare, canvas) {
   const support = aidSignals(scene, canvas)
+  const guns = broadside(scene)
+  const echo = gunEcho()
   const mounts = batteries(scene)
   const scars = breaches(scene)
   const launches = new Map()
@@ -121,6 +125,7 @@ export function pulses(scene, prepare, canvas) {
     struck = new T.Vector3(),
     through = new T.Vector3()
   const quiet = matchMedia('(prefers-reduced-motion: reduce)')
+  const shieldHits = new Map()
   const surges = [],
     sparks = []
   let warm = false
@@ -132,7 +137,7 @@ export function pulses(scene, prepare, canvas) {
     mesh.visible = true
     return mesh
   }
-  return (s, actors, ship, t, active, mountPixels) => {
+  return (s, actors, ship, t, active, mountPixels, camera) => {
     let i = 0,
       j = 0
     let k = 0,
@@ -175,13 +180,17 @@ export function pulses(scene, prepare, canvas) {
     const model = (id) => (id === s.id ? shipModel(s.self.class ?? 0) : actors.get(id)?.model)
     const skinSize = (id) => (model(id) >= 0 ? length(id) : 2 * radius(id))
     const calm = quiet.matches || s.saver
+    const lit = camera && !calm && !s.tactical && !self?.docked
+    guns.start(lit ? camera : null)
+    echo.start()
     mounts.draw(s, ship, lookup, t, calm, active, null, mountPixels)
     support.start()
     scars.start()
-    const line = (a, b, tint, age, feed = 0) => {
+    const line = (a, b, tint, age, feed = 0, calibre = 0) => {
       if (i >= 28) return
-      setTracer(pick(rays, i++, tracer), a, b, tint, age, feed, canvas?.height || 900, calm)
+      setTracer(pick(rays, i++, tracer), a, b, tint, age, feed, canvas?.height || 900, calm, calibre)
     }
+    shieldHits.clear()
     const lightShield = (id, age, n, tint, steady = false) => {
       if (j >= 18) return
       const body = lookup(id)
@@ -193,7 +202,11 @@ export function pulses(scene, prepare, canvas) {
       mesh.quaternion.copy(body.quaternion)
       const u = mesh.material.uniforms
       u.age.value = age
-      u.level.value = n
+      // Several guns may strike one panel in the same fleet volley.
+      // Keep the leading front legible under the overlapping decays.
+      const overlap = lit && !steady ? shieldHits.get(id) || 0 : 0
+      if (lit && !steady) shieldHits.set(id,overlap+1)
+      u.level.value = n/(1+.82*overlap)
       u.tint.value.setHex(tint)
       u.continuous.value = steady ? 1 : 0
       u.hush.value = calm ? 1 : 0
@@ -276,7 +289,13 @@ export function pulses(scene, prepare, canvas) {
         linked = b.effect === 'link' || supply,
         prism = b.effect === 'prism',
         jam = b.effect === 'null'
-      const tint = b.ring ? pulseColour(item(s,b.ring)) : linked
+      const wing = actors.get(b.source)?.prior
+      const lineTint = wing?.livery === 73 && (b.effect === 'pulse' || b.effect === 'shard' || prism)
+        ? wing.kind === 'guard'
+          ? prism ? 0x29baff : b.effect === 'shard' ? 0x67faff : 0x419eff
+          : prism ? 0xff4321 : b.effect === 'shard' ? 0xff9a38 : 0xff4a20
+        : null
+      const tint = lineTint ?? (b.ring ? pulseColour(item(s,b.ring)) : linked
         ? supply
           ? pigments.supply
           : 0x41ffc1
@@ -288,8 +307,9 @@ export function pulses(scene, prepare, canvas) {
               : 0x68cfff
             : b.victim === s.id
               ? 0xff3d43
-              : 0x9ae3ff
+              : 0x9ae3ff)
       const delay = b.bloom ?? contactDelay(b.effect)
+      echo.listen(s, camera, b, src, end, age)
       if (
         src &&
         src !== target &&
@@ -312,10 +332,12 @@ export function pulses(scene, prepare, canvas) {
         }
         for (const tip of tips) {
           source.copy(tip)
+          if (lit && (prism || b.effect === 'pulse' || b.effect === 'shard'))
+            guns.fire(b, source, end, length(b.source), tint, age, delay)
           if (missed) {
             if (target && passBy(source, end, radius(b.victim), b.seq, pos))
               line(source, pos, tint, age, 4)
-          } else if (prism) line(source, end, tint, age, 3)
+          } else if (prism) line(source, end, tint, age, 3, lit ? length(b.source) : 0)
           else if (jam || b.effect === 'echo') {
             for (let i = 0; i < 3; i++) if (age >= 0.091 * i) line(source, end, tint, age - 0.091 * i, 5)
           } else line(source, end, tint, age, b.effect === 'shard' ? 4 : 0)
@@ -330,6 +352,8 @@ export function pulses(scene, prepare, canvas) {
       }
       if (age >= delay && (spentMetal || skin)) {
         const elapsed = age - delay
+        if (lit && !linked && !protectedHull && !missed && (spentShield || spentMetal))
+          guns.hit(b, end, skin || !target ? dir : normal, length(b.victim), tint, elapsed, skin)
         if (!linked && !protectedHull)
           spark(
             end,
@@ -367,6 +391,7 @@ export function pulses(scene, prepare, canvas) {
         pos.set(x, z, -y)
         source.set(tx, tz, -ty)
         if (source.distanceToSquared(pos) > 0.000001) line(source, pos, pigments.tide, t, 2)
+        if (lit) guns.rocket(pos, source)
         spark(pos, pigments.tide, 1.06)
         // Explicit launch flash, separate from the server's moving pulse.
         const launch = (s.scene.frame - signal.start) * 0.2 + Math.max(0, t - s.received)
@@ -412,6 +437,12 @@ export function pulses(scene, prepare, canvas) {
         intercept(shieldSkin(model(signal.mark)), target, skinSize(signal.mark), axis, struck, contact)
       else
         pointOnHull(signal, target, art(signal.mark), axis, length(signal.mark), false, contact, normal)
+      const battery = actors.get(signal.ship)?.prior
+      if (lit) {
+        const fleet = battery?.livery === 73
+        guns.torpedo(signal, origin, contact, phase, fleet && battery.kind === 'guard', pos, fleet ? null : curve)
+        continue
+      }
       const point = (q, u) => {
         q.copy(origin).lerp(contact, u)
         q.y += curve * 4 * u * (1 - u)
@@ -445,6 +476,9 @@ export function pulses(scene, prepare, canvas) {
         line(source, pos, tint, t, 1)
       }
     }
+    echo.pass(s,camera,actors,t)
+    echo.finish(s,t)
+    guns.finish(t, lit ? s.ruptures : null, lit && s.features?.wakes ? actors : null)
     support.finish()
   }
 }

@@ -58,6 +58,7 @@ export function destruction(state, effect, previous, start) {
     seq,
     victim,
     contact: lostContact(state, e, seq, start),
+    wreck: effect.wreck,
     model,
     type,
     size,

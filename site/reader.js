@@ -310,9 +310,13 @@
     let selected, pending
     function follow(second){
       if(!index)return
-      const pos=cuts.findLastIndex(el=>Number(el.dataset.jump)<=second)
+      const pos=(cuts.length?cuts:lands).findLastIndex(el=>Number(el.dataset.jump)<=second)
       if(pos<0||pos===selected)return
       selected=pos
+      if(!cuts.length){
+        for(const [i,button] of lands.entries())button.setAttribute('aria-pressed',String(i===pos))
+        return
+      }
       const group=cuts[pos].parentElement
       for(const [i,row] of all('.fly-cuts').entries()){
         row.hidden=row!==group

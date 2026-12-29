@@ -88,6 +88,7 @@ const paths = [
   'M16 2 28 7 27 19 23 25 16 30 9 25 5 19 4 7zM12 21V9l9 3-9 3M9 21h14',
   'M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6Z M5 12H9 M15 12H19 M12 5V9 M12 15V19 M15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12Z',
   'M16 1v9m-3 0h6l2 6H11zM8 28l5-12m11 12-5-12M1 23h30M4 14q12-9 24 0M3 29h26',
+  'M16 2l3 13-3-2-3 2zM4 12l4 7-4-1-2 3zM28 12l2 9-2-3-4 1zM5 30l8-12m14 12-8-12m-3 3v7',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -179,9 +180,8 @@ function pick(card) {
     else b.removeAttribute('aria-current')
   }
   revealCourse()
-  one('#location').textContent =
-    (surveys.get(course)?.body ?? (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰')) +
-    ' · 北辰航路署'
+  const body = surveys.get(course)?.body ?? (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰')
+  one('#location').textContent = course === 'armada' ? '曙光星系 I · 白昼舰队' : body + ' · 北辰航路署'
   instructions(one('#walk ol'), plan.steps)
 }
 function guide(visible) {
@@ -192,6 +192,19 @@ function guide(visible) {
 }
 function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
+  const battle = selected.course === 'armada'
+  const over = battle && (route === 15 || route === 16)
+  if (battle) {
+    one('#battle-result').textContent = over ? (route === 15 ? '蚀日旗舰沉没 · 航线保全' : '白昼旗舰沉没') : ''
+    if (ready && !over) {
+      steps[0] = innerWidth < 900 ? '点「选敌旗舰」，在总览里点「锁定」。' : '按 L 锁定「初始奇点」。如已切换目标，先点「选敌旗舰」。'
+      if (innerWidth < 900) steps[1] = '点「攻击」启动主炮，等待首次命中。'
+    }
+    one('#again').hidden = !over
+    one('#take-helm').hidden = over
+    stage.classList.toggle('ended', over)
+    if (over) steps[step] = route === 15 ? '敌方旗舰沉没，航线已保全。' : '白昼旗舰沉没。再战时尽早集火敌方旗舰。'
+  }
   const flight = surveys.get(selected.course)
   if (flight?.orbital && step < 3) {
     const signal = flight.target === 4 && step === 1 ? '高层粒子带' : '晨侧磁尾'
@@ -271,6 +284,8 @@ function progress(step, detail, ready, route = 0) {
   }
   one('#next').hidden = step < 3
   one('#panel').disabled = !ready
+  one('#panel').textContent = battle ? over ? '再战' : '选敌旗舰' : '任务面板'
+  one('#watch-battle').hidden = !battle || over || !ready
   stage.dataset.progress = String(step)
   stage.dataset.ready = String(ready)
 }
@@ -364,7 +379,8 @@ setInterval(() => {
   if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
 }, 175)
 function show(value) {
-  stage.classList.remove('scenic')
+  stage.classList.remove('scenic', 'ended', 'show-battle')
+  stage.classList.toggle('armada', catalog[value?.plan - 1]?.course === 'armada')
   active = value
   readout.hidden = !active || !circuits.has(catalog[active?.plan - 1]?.course)
   runButton.hidden = true
@@ -400,13 +416,16 @@ async function switchTo(n) {
       ticket = hello.ticket
       sessionStorage.yardSeat = ticket
     }
+    // The departing iframe must release its socket before the old
+    // temporary server goes away, including a same-course restart.
+    if (active && selected.course === 'armada') frame.removeAttribute('src')
     const { active: seat } = await api('/course', { plan: n })
     show(seat)
   } catch (e) {
     if (ticket) {
       try {
         const r = await api('/session')
-        if (r.active?.id !== active?.id) show(r.active)
+        if (r.active?.id !== active?.id || (active && !frame.hasAttribute('src'))) show(r.active)
       } catch {}
     }
     message(e)
@@ -441,11 +460,19 @@ addEventListener('message', (e) => {
       active.origin,
     )
   } else if (
+    m?.type === 'yard-controls' && selected.course === 'armada' && m.exercise === active.id
+  ) {
+    revealBattle()
+  } else if (
     m?.type === 'yard-scenic' &&
     m.exercise === active.id &&
     typeof m.clear === 'boolean'
   ) {
     stage.classList.toggle('scenic', m.clear)
+    if (m.clear && selected.course === 'armada') {
+      guide(false)
+      revealBattle()
+    }
   } else if (
     m?.type === 'yard-preload' &&
     m.exercise === active.id &&
@@ -476,8 +503,25 @@ one('#here').onclick = (e) => {
   e.preventDefault()
   one('#courses button[aria-current]').focus()
 }
+let fadeBattle
+function revealBattle() {
+  stage.classList.add('show-battle')
+  clearTimeout(fadeBattle)
+  fadeBattle = setTimeout(() => stage.classList.remove('show-battle'), 3400)
+}
+function watchBattle(watch) {
+  if (active && selected.course === 'armada') {
+    guide(false)
+    frame.contentWindow.postMessage({ type: 'yard-watch', exercise: active.id, watch }, active.origin)
+  }
+}
+one('#watch-battle').onclick = () => watchBattle(true)
+one('#take-helm').onclick = () => watchBattle(false)
+one('#quit-battle').onclick = () => leave(0)
+one('#again').onclick = () => active && switchTo(active.plan)
 one('#panel').onclick = () => {
   guide(false)
+  if (stage.classList.contains('ended') && active) return switchTo(active.plan)
   if (active) frame.contentWindow.postMessage({ type: 'yard-panel', exercise: active.id }, active.origin)
 }
 button.onclick = () => switchTo(selected.plan.id)

@@ -1,0 +1,191 @@
+// Use the public course, its actual iframe and an independent decoder.
+// The exercise coach can aim the camera and select, never lock or attack.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { openLobby } from '../output/作战训练/lobby.mjs'
+import { sceneDecoder } from '../web/stream.js'
+
+const opts = new Set(process.argv.slice(2))
+const idle = opts.has('--watch'),
+  full = idle || opts.has('--outcome'),
+  touch = opts.has('--touch')
+const calm = opts.has('--calm'),
+  saver = opts.has('--saver')
+const folder = process.env.SW_TEST_ARTIFACTS
+if (folder) await mkdir(folder, { recursive: true })
+const hall = await openLobby(0)
+let browser
+try {
+  browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--enable-gpu', '--enable-unsafe-swiftshader'],
+  })
+  const context = await browser.newContext({
+    locale: 'zh-CN',
+    hasTouch: touch,
+    viewport: touch ? { width: 390, height: 844 } : { width: 1600, height: 900 },
+    reducedMotion: calm ? 'reduce' : 'no-preference',
+  })
+  if (saver)
+    await context.addInitScript(() => {
+      localStorage.swSaver = 'true'
+    })
+  const p = await context.newPage()
+  const errors = [],
+    commands = [],
+    runs = []
+  const order = () => commands.filter((op) => ['attack', 'cycle', 'lock'].includes(op))
+  p.on('pageerror', (e) => errors.push(e.name))
+  p.on('console', (m) => {
+    if (m.type() === 'error' || m.text().includes('Shader Error')) errors.push('console error')
+  })
+  p.on('response', (r) => {
+    if (r.status() >= 400) errors.push('response ' + r.status())
+  })
+  p.on('websocket', (ws) => {
+    const decode = sceneDecoder()
+    let run, pilot
+    ws.on('framesent', ({ payload }) => {
+      if (typeof payload !== 'string') return
+      const { op } = JSON.parse(payload)
+      if (op) commands.push(op)
+    })
+    ws.on('framereceived', ({ payload }) => {
+      const m = decode(
+        typeof payload === 'string'
+          ? payload
+          : payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength),
+      )
+      if (!m) return
+      if (m.type === 'self' || m.owner) pilot = m.owner || m
+      if (m.type !== 'scene' || !m.armada) return
+      const { flags, tick, result } = m.armada
+      if (!run) {
+        run = {
+          initial: m.entities.filter((e) => e.livery === 73).length,
+          shield: pilot?.shield,
+          shots: new Set(),
+          salvage: new Set(),
+        }
+        runs.push(run)
+      }
+      run.shield ??= pilot?.shield
+      run.tick = tick
+      run.result = result
+      run.firing ||= pilot?.fire === flags[1]
+      run.hit ||= pilot?.shield < run.shield
+      for (const fx of m.effects || []) {
+        if (fx.amount) run.shots.add(fx.effect)
+        if (fx.effect === 'shatter' && fx.wreck) run.salvage.add(fx.victim)
+      }
+      if (result) run.sunk = run.salvage.has(flags[result === 'held' ? 1 : 0])
+    })
+  })
+  const ready = () =>
+    p.waitForSelector('#stage.armada.scenic[data-ready=true][data-progress="0"]:not(.ended)', {
+      timeout: 20000,
+    })
+  const frame = p.frameLocator('#game')
+  const world = (selector) =>
+    frame.locator('#world' + selector).waitFor({ state: 'attached', timeout: 12000 })
+  const take = (selector) => (touch ? p.locator(selector).tap() : p.locator(selector).click())
+  const still = async (label) => {
+    if (folder) await p.screenshot({ path: join(folder, label + '.jpg'), quality: 94 })
+  }
+  const press = (k) => p.keyboard.press(k)
+  const checkView = () => world(saver || calm ? '[data-armada=wide]' : '[data-armada^="shot-"]')
+  await p.goto(hall.origin + '/?yard=armada')
+  await p.waitForSelector('#embark:enabled')
+  assert.equal(await p.locator('#location').innerText(), '曙光星系 I · 白昼舰队')
+  assert.equal(hall.rooms.size, 0)
+  await take('#embark')
+  await ready()
+  await checkView()
+  assert.equal(runs.length, 1)
+  const battle = runs[0]
+  assert.equal(battle.initial, 112)
+  assert.deepEqual(order(), [])
+  await still('opening')
+  if (!idle) {
+    await take('#take-helm')
+    await world('[data-armada=bridge]')
+    await take('#panel')
+    await frame.locator('#commands [data-act=lock]').waitFor()
+    assert.deepEqual(order(), [])
+    if (touch) await frame.locator('#commands [data-act=lock]').tap()
+    else await press('l')
+    await p.waitForSelector('#stage[data-progress="1"]', { timeout: 16000 })
+    if (touch) await frame.locator('#commands [data-act=attack]').tap()
+    else await press('F1')
+    await p.waitForSelector('#stage[data-progress="2"]', { timeout: 15000 })
+    assert(battle.firing)
+    assert.deepEqual(order(), ['lock', touch ? 'attack' : 'cycle'])
+    if (!touch) {
+      await press('0')
+      await frame.locator('[data-act=helmSeat][aria-pressed=true]').first().waitFor({ state: 'attached' })
+      await world(':not([data-armada])')
+      await still('seat')
+      await press('0')
+      await world('[data-armada=bridge]')
+    }
+    await take('#watch-battle')
+    await p.waitForSelector('#stage.scenic')
+    await checkView()
+    if (!touch && !calm && !saver) {
+      await p.mouse.move(731, 316)
+      await p.mouse.down()
+      await p.mouse.move(800, 289, { steps: 5 })
+      await p.mouse.up()
+      await world(':not([data-armada])')
+      await press('r')
+      await checkView()
+      await press('Escape')
+      await world('[data-armada=bridge]')
+      await take('#watch-battle')
+      await p.waitForSelector('#stage.scenic')
+    }
+    assert.deepEqual(order(), ['lock', touch ? 'attack' : 'cycle'])
+  }
+  if (full) {
+    if (!saver && !calm) {
+      await frame.locator('#world[data-armada=escort]').waitFor({ timeout: 28000 })
+      await still('flyby')
+      await frame.locator('#world[data-armada=loss]').waitFor({ timeout: 121000 })
+      await still('loss')
+      await frame.locator('#world[data-armada=aftermath]').waitFor({ timeout: 12000 })
+    }
+    await p.waitForSelector('#stage.scenic.ended #again:visible', { timeout: 135000 })
+    assert.equal(battle.result, idle ? 'lost' : 'held')
+    assert.equal(!!battle.hit, !idle)
+    assert(battle.sunk && battle.salvage.size > 30, 'actual losses')
+    for (const fx of ['pulse', 'prism', 'tide', 'shard']) assert(battle.shots.has(fx), fx)
+    if (idle) assert.deepEqual(order(), [])
+    await still('end')
+    await take('#again')
+    await ready()
+    await checkView()
+    assert.equal(runs.length, 2)
+    assert(runs[1].initial === 112 && runs[1].tick < 80 && !runs[1].result && !runs[1].firing)
+  }
+  await p.mouse.move(121, 147)
+  await take('#quit-battle')
+  await take('#confirm')
+  await p.waitForSelector('#embark:enabled')
+  assert.deepEqual(errors, [])
+  console.log('PASS Chrome', browser.version(), {
+    touch,
+    calm,
+    saver,
+    initial: battle.initial,
+    tick: battle.tick,
+    result: battle.result || 'underway',
+    runs: runs.length,
+    wrecks: battle.salvage.size,
+    orders: order(),
+  })
+} finally {
+  await browser?.close()
+  await hall.close()
+}

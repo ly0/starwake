@@ -22,7 +22,10 @@ world.prepare = async (p) => {
     watch.drawElementsInstanced = function (mode, count, type, offset, instances) {
       if (count === 6 && instances === 64) stats.ribbons++
       stats.draws++
-      if (instances < 17) stats.counts[instances] = (stats.counts[instances] || 0) + 1
+      // All three castings are larger than a ribbon. The new indexed
+      // flash quads can also have exactly six live instances on either
+      // client. They carry no information about the fitted guns.
+      if (count > 192 && instances < 17) stats.counts[instances] = (stats.counts[instances] || 0) + 1
       return issue.call(this, mode, count, type, offset, instances)
     }
     const seen = new Set()

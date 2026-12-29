@@ -454,6 +454,18 @@ const courses = [
       '回到珊瑚岬，按 U 或 Esc 恢复界面。按 F 着陆。按 5 看环廊和风机，按 9 看货桥和索道。',
     ],
   ],
+  [
+    'armada',
+    '日冕会战',
+    '会战',
+    '约 2 分钟',
+    '曙光 I 的日照边界，白昼与蚀日两支舰队迎头交火。112 艘战舰已经入阵。你指挥第 113 艘，恒火级无畏舰。可以全程观战，也可以接管舰桥，抢在对方之前击毁旗舰。',
+    [
+      '点「接管舰桥」或按 Esc。选中敌方旗舰「初始奇点」，按 L 锁定。',
+      '按 F1 启动主炮，等待首次命中。按 0 可进入驾驶席。',
+      '持续攻击，守住己方旗舰「永昼王座」。点「会战镜头」可回到观战。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

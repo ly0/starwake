@@ -72,6 +72,16 @@
    "title": "同一座星门的两次进场",
    "w": 1920
   },
+  "docs/armada-512.mp4": {
+   "bytes": 291065554,
+   "duration": 92.4,
+   "file": "armada-512.mp4",
+   "h": 1440,
+   "release": "v0.512.0",
+   "sha256": "188f26a68c2132bfd2572cad361d55c99f431378f6b2e3cb29c73fe160879b59",
+   "title": "日冕会战 · 旗舰交锋",
+   "w": 2560
+  },
   "docs/armillary.mp4": {
    "bytes": 17296472,
    "duration": 70.78,

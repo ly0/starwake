@@ -44,12 +44,13 @@ export function separateDoors(layers, panels) {
     const moves = Array.from({ length: tubes }, () => new T.BufferAttribute(new Float32Array(n * 3), 3))
     const used = new Uint8Array(n)
     for (const [j, row] of ranges.entries()) {
+      const [dx, dy, dz] = row.travel
       const [start, count] = row[key]
       for (let k = start - first; k < start - first + count; k++) {
         const p = mesh.index.array[k]
         if (used[p] && used[p] !== 1 + j) throw Error('Shared shutter vertex')
         used[p] = 1 + j
-        moves[row.tube - 1].setXYZ(p, ...row.travel)
+        moves[row.tube - 1].setXYZ(p, dx, dy, dz)
       }
     }
     mesh.morphTargetsRelative = true

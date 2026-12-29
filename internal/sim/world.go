@@ -61,6 +61,7 @@ type sector struct {
 	district          *Entity
 	coldStore         *Entity
 	linkTicket        int64
+	armada            *schoolBattle
 	battle            *operationGrid
 	portShips         *portFleet
 	resuming          *portFleet
@@ -1188,6 +1189,9 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 			show(z.rocks[i].Entity)
 		}
 	}
+	if z.armada != nil {
+		z.armada.show(show)
+	}
 	z.showPortShips(show)
 	for _, a := range z.patrols {
 		show(a.helm.visibleMotion(a.Entity))
@@ -1253,6 +1257,7 @@ func (z *sector) publish(send func(string, []byte), due bool) {
 	home := &z.world.sectors[z.info.ID]
 	hazards, fields := z.activeFields()
 	scene := Scene{Navigation: z.navigation, Nodes: z.nodeContacts(), Fields: fields, Hazards: hazards, Tethers: links, Reef: z.enclaveForm, Watch: post, Local: home.locals, localRevision: home.localRevision, Flashes: z.recentFlashes(z.world.frame), Signals: z.signalsInFlight(), Cuts: cuts, Rescue: z.rescueView(), Lights: z.foldLights(z.world.frame), Pulses: z.recentPulses(z.world.frame), Lines: sailings()[z.info.ID], Weather: z.weather, Traffic: z.traffic(), Convoy: z.convoyView(), Sampled: z.world.sampled, Frame: z.world.frame, Zone: z.sceneTerritory(), Effects: z.effects, Skims: z.skims, Rift: z.state(), Type: "scene", Sector: z.info, Neighbors: z.neighbors, Entities: z.entities, Price: z.price()}
+	scene.Armada = z.armada.report()
 	// Build the public portion first. Docked guests use a shared suffix,
 	// never a separate copy for every guest. The exterior descriptor must
 	// not advertise even a stale ship signature when a pilot enters port.

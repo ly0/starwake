@@ -187,7 +187,8 @@ const cases = [
   [3, 2, 8, 'limb-18'],
   [3, 14, 8, 'limb-47'],
   [10, 16, 5, 'limb-sun'],
-  [1338, 16, 14, 'sliver'],
+  [155, 2, 17, 'sliver'],
+  [1338, 16, 14, 'alternate'],
   [0, 0, 18, 'behind'],
 ]
 if (!process.env.SW_GRAZING) await game((pilot) => run(pilot, true), { states: [{}] })
@@ -207,12 +208,30 @@ if (!process.env.SW_FAR_ONLY)
           site,
         )
         const expected = label === 'behind' ? 'blocked' : 'model'
-        if (expected === 'model') await click('.ob-acquire button')
+        let origin = way
+        // The current chart fully obscures the refinery at 1338/16.
+        // The first click moves the observer. Measure its actual lens
+        // only after the second click has magnified the station.
+        if (label === 'alternate') {
+          await p.locator('.ob-acquire[data-stage=blocked] button[data-opt=elsewhere]').click()
+          await wait((way) => document.querySelector('#observatory').dataset.way !== String(way), way)
+          origin = Number(await p.locator('#observatory').getAttribute('data-way'))
+          assert(Number.isInteger(origin) && origin !== way)
+        }
+        if (label === 'sliver') {
+          const field = fieldAt(id, way)
+          const siteLine = sightline(field, field.byKey.get('w' + site), catalog)
+          assert(!siteLine.dark && siteLine.masks.length, 'missing grazing occluder')
+        }
+        if (expected === 'model') {
+          await click('.ob-acquire button[data-opt=resolve]')
+          await wait(() => document.querySelector('.ob-acquire')?.dataset.focus === 'close')
+        }
         await wait((m) => document.querySelector('.ob-acquire')?.dataset.stage === m, expected)
         await p.mouse.move(3, 5)
         await p.waitForTimeout(460)
         await snapshot('resolution-' + label)
-        if (expected === 'model') await measure(p, id, way, site)
+        if (expected === 'model') await measure(p, id, origin, site)
         console.log(label, await p.locator('.ob-status').textContent())
         assert.equal(await p.evaluate(() => messages.scene.sector.orbit || 0), 0)
         await p.close()

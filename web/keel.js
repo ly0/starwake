@@ -1,3 +1,4 @@
+import { fireUniforms, reflectedFire } from './battlelight.js'
 import { modelRequest } from './modelrequest.js'
 // Optional Blender-made assembly. The stock ship (including drives, fit
 // changes and all controls) stays usable while the fetch is in flight.
@@ -42,13 +43,16 @@ export function plating(material) {
 // 160 m hull. Keep it in proportion at both tactical and inspection scales.
 export function finish(material, base, stripe = null, plates = false, pitch = 1) {
   const detailed = plates && steel(material)
+  const fire = fireUniforms()
   const scale = new T.Vector3()
   material.onBeforeRender = (_renderer, _scene, _camera, _geometry, mesh) => {
+    fire.use(_scene)
     material.bumpScale = 0.005 * scale.setFromMatrixScale(mesh.matrixWorld).x
   }
   material.customProgramCacheKey = () =>
     (base ? 'carrier' : stripe ? 'insignia' : 'ceramic') + (detailed ? '-machined2' : '')
   material.onBeforeCompile = (shader) => {
+    fire.wire(shader)
     if (detailed) machine(shader, pitch)
     if (base)
       shader.vertexShader =
@@ -86,12 +90,20 @@ export function finish(material, base, stripe = null, plates = false, pitch = 1)
       outgoingLight+=foil*sheen*(1.14-roughnessFactor)*vec3(.64,.89,1.05);
       outgoingLight+=reflection*glancing*(.294+.85*diffuseColor.rgb);
       outgoingLight+=diffuseColor.rgb*vec3(.067,.085,.126);
+      ${reflectedFire}
       #include <opaque_fragment>
     `,
     )
   }
   material.needsUpdate = true
 }
+
+// All channels of the packed paint are 8-bit sRGB. Use Three's transfer
+// curve once per code value, including its Float32 rounding at upload.
+const linear = Float32Array.from({ length: 256 }, (_, i) => {
+  const v = i / 255
+  return new T.Color().setRGB(v, v, v, T.SRGBColorSpace).r
+})
 
 // See tools/ship/forge.py. Positions use signed 16-bit coordinates. Hard
 // normals and vertex paint occupy three bytes each. Indices are uint32.
@@ -121,8 +133,7 @@ export function decode(data, baseCount) {
     const position = new Float32Array(v * 3),
       normal = new Int8Array(v * 3),
       color = new Float32Array(v * 3)
-    const uv = new Float32Array(v * 2),
-      tint = new T.Color()
+    const uv = new Float32Array(v * 2)
     for (let j = 0; j < v; j++, offset += 12) {
       const a = j * 3
       const x = (position[a] = view.getInt16(offset, true) / 5700)
@@ -133,13 +144,9 @@ export function decode(data, baseCount) {
       const nz = Math.abs((normal[a + 2] = view.getInt8(offset + 8)))
       uv[2 * j] = (nx > ny && nx > nz ? z : x) / 2.48
       uv[2 * j + 1] = (ny > nx && ny > nz ? z : y) / 2.48
-      tint.setRGB(
-        view.getUint8(offset + 9) / 255,
-        view.getUint8(offset + 10) / 255,
-        view.getUint8(offset + 11) / 255,
-        T.SRGBColorSpace,
-      )
-      tint.toArray(color, a)
+      color[a] = linear[view.getUint8(offset + 9)]
+      color[a + 1] = linear[view.getUint8(offset + 10)]
+      color[a + 2] = linear[view.getUint8(offset + 11)]
     }
     const geo = new T.BufferGeometry()
     geo.setIndex(new T.BufferAttribute(new Uint32Array(data, offset, i), 1))

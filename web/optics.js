@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { fireGlass, lensFront, lightPyramid, radianceFormat } from './flareglass.js'
+import { incidentLight, expandingFront } from './battlelight.js'
 import { orbitalDepth } from './depthrange.js'
 import { diaphragm, opticalScatter, measureSource } from './diaphragm.js'
 
@@ -7,6 +9,8 @@ import { diaphragm, opticalScatter, measureSource } from './diaphragm.js'
 // is composed afterwards, so small ranges and labels stay razor sharp.
 export function optics(renderer,world) {
   const depth = orbitalDepth(renderer,world)
+  const wide = radianceFormat(renderer)
+  const bloom = lightPyramid()
   let target
   const screen = new T.Scene()
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -14,6 +18,13 @@ export function optics(renderer,world) {
   const uniforms = {
     ...aperture.uniforms,
     field: { value: null },
+    glare: { value: null },
+    action: { value: 0 },
+    sphere: { value: new T.Vector4() },
+    lens: { value: new T.Vector4() },
+    limits: { value: new T.Vector3() },
+    strength: { value: 0 },
+    surfaceZ: { value: null },
     smoothEdges: { value: false },
     unit: { value: new T.Vector2() },
   }
@@ -23,14 +34,17 @@ export function optics(renderer,world) {
     depthWrite: false,
     vertexShader: `
       ${measureSource}
-      varying vec2 fieldUV;
-      void main(){transmitted=maskLight(); fieldUV=uv; gl_Position=vec4(position.xy,0.,1.);}`,
+      varying vec2 unbent;
+      void main(){transmitted=maskLight(); unbent=uv; gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `
       uniform sampler2D field;
       uniform bool smoothEdges;
       uniform vec2 unit;
       ${opticalScatter}
-      varying vec2 fieldUV;
+      ${fireGlass}
+      ${lensFront}
+      vec2 fieldUV;
+      varying vec2 unbent;
       vec3 halo(float level){
         vec2 k=unit*exp2(level)*.6;
         return .25*(textureLod(field,fieldUV+k,level).rgb
@@ -60,13 +74,23 @@ export function optics(renderer,world) {
         return mix(base,smoothed,.58*edge);
       }
       void main(){
+        fieldUV=transmit(unbent);
         vec3 base=textureLod(field,fieldUV,0.).rgb;
         if(smoothEdges)base=resolveEdge(base);
         vec3 near=halo(2.);
         vec3 far=halo(5.);
         vec3 scatter=near*.35+far*.65;
+        if (action>0.) {
+          // A single bad half-float texel must never black out an
+          // entire mip footprint in the resolve.
+          if (any(isnan(base)) || any(isinf(base))) base=vec3(0.);
+          if (any(isnan(scatter)) || any(isinf(scatter))) scatter=vec3(0.);
+          base=clamp(base,0.,32.);
+          scatter=clamp(scatter,0.,8.);
+        }
         vec3 c=base*.95+scatter*.12+scatter*scatter*.32;
-        c+=veil(fieldUV);
+        vec3 sun=veil(fieldUV);
+        c+=sun;
         c=mix(vec3(dot(c,vec3(.255,.664,.081))),c,.93);
         c*=vec3(1.,.985,.985);
         // Gentle highlight rolloff, keep dark-side windows visible.
@@ -75,6 +99,10 @@ export function optics(renderer,world) {
         signal*=mix(vec3(.92,.98,1.06),vec3(1.035,1.,.982),smoothstep(.09,.66,signal));
         vec3 knee=max(vec3(0.),signal-.84);
         signal=signal-knee+knee/(1.+4.*knee);
+        if(action>0.) {
+          vec3 lit=base*.94+scatter*.072+sun*1.52+diffuseLight(fieldUV);
+          signal=mix(signal,develop(lit,fieldUV),action);
+        }
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
         gl_FragColor=vec4(signal+.011*(grain-.5),1.);
       }`,
@@ -82,11 +110,12 @@ export function optics(renderer,world) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), shader)
   quad.frustumCulled = false
   screen.add(quad)
-  function resize(enabled) {
+  function resize(enabled, hdr = target?.texture.type === T.HalfFloatType) {
     if (!enabled) {
       target?.dispose()
       target = null
-      uniforms.field.value = null
+      uniforms.field.value = uniforms.glare.value = uniforms.surfaceZ.value = null
+      bloom.clear()
       return
     }
     const width = renderer.domElement.width,
@@ -94,12 +123,14 @@ export function optics(renderer,world) {
     // Avoid multiplying the colour and depth buffers on a 4K display.
     const samples = width * height <= 3932160 && renderer.capabilities.maxSamples >= 4 ? 4 : 0
     uniforms.smoothEdges.value = !samples
-    if (!target || target.samples !== samples) {
+    const type = hdr && wide(samples,width,height) ? T.HalfFloatType : T.UnsignedByteType
+    if (!target || target.samples !== samples || target.texture.type !== type) {
       target?.dispose()
       target = new T.WebGLRenderTarget(width, height, {
         samples,
         generateMipmaps: true,
-        colorSpace: T.SRGBColorSpace,
+        type,
+        colorSpace: type === T.HalfFloatType ? T.LinearSRGBColorSpace : T.SRGBColorSpace,
         minFilter: T.LinearMipmapLinearFilter,
         depthBuffer: true,
         resolveDepthBuffer: false,
@@ -110,9 +141,18 @@ export function optics(renderer,world) {
     uniforms.unit.value.set(1 / width, 1 / height)
   }
   function draw(scene, cam, source = null, glass = null) {
+    const power=target ? incidentLight(scene) : 0
+    if (target) {
+      const hdr=target.texture.type === T.HalfFloatType
+      if (hdr && !power || !hdr && power>.38 && wide(target.samples,target.width,target.height)) resize(true,!hdr)
+    }
+    uniforms.action.value=power
+    const front = power > 0 && !glass && cam.isPerspectiveCamera && expandingFront(scene)
+    uniforms.strength.value = front ? front.strength : 0
+    uniforms.surfaceZ.value = front ? target.depthTexture : null
     aperture.prepare(scene, cam, source, target)
     if (target) {
-      target.resolveDepthBuffer = !!glass
+      target.resolveDepthBuffer = !!glass || !!front
       renderer.setRenderTarget(target)
     }
     const floating = target?.depthTexture?.type === T.FloatType
@@ -122,6 +162,13 @@ export function optics(renderer,world) {
       if (renderer.domElement.dataset.depth !== value) renderer.domElement.dataset.depth = value
     }
     if (target) {
+      if (front) {
+        const m = cam.projectionMatrix.elements
+        uniforms.sphere.value.copy(front.sphere)
+        uniforms.lens.value.set(m[0],m[5],m[8],m[9])
+        uniforms.limits.value.set(cam.near,cam.far,Number(reversed))
+      }
+      uniforms.glare.value = power ? bloom.render(renderer,camera,target) : null
       renderer.setRenderTarget(null)
       renderer.render(screen, camera)
     }
@@ -153,7 +200,7 @@ export function optics(renderer,world) {
     const previous = renderer.getRenderTarget()
     try {
       if (target !== previous) renderer.setRenderTarget(target ?? null)
-      const submitted = renderer.compileAsync(object, cam, scene)
+      const submitted = depth.compile(object, scene, cam, target?.depthTexture?.type === T.FloatType)
       return submitted.then(compiled(object)).catch((error) => {
         // Ordinary drawing remains available when parallel compilation fails.
         console.warn('并行准备材质失败', error.message)

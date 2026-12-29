@@ -69,6 +69,27 @@ for (let i = 0; i < 300; i++) {
   assert.equal(active.length, 6)
   assert.ok(active.includes(i % 127))
 }
+// A future camera may request at most one new asset per call, without
+// displacing the visible actors, their engine state or damage priority.
+const ready = new Set()
+const active = () => Array.from(actors.values(), (a) => [a.id, a.fine, a.inFocus, a.focusRank])
+const old = active()
+for (const [id, actor] of actors) {
+  actor.obj.userData.solid.userData.prefetch = () => {
+    if (ready.has(id)) return false
+    ready.add(id)
+    return true
+  }
+}
+lens.clearViewOffset()
+lens.updateProjectionMatrix()
+pass(actors, lens, h, null, null, true, true)
+assert.equal(ready.size, 0)
+for (let i = 0; i < 8; i++) {
+  pass(actors, lens, h, null, null, false, true)
+  assert.equal(ready.size, Math.min(i + 1, 6))
+  assert.deepEqual(active(), old)
+}
 console.log(
   'PASS 128 hulls, camera translation, hysteresis, view offset, 300 focus changes, offscreen and low power',
 )

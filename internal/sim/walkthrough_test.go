@@ -855,6 +855,9 @@ func TestChartWalkthrough(t *testing.T) {
 		fitNow(t, w, a, v)
 		for _, p := range []*pilot{a, b} {
 			w.Command(p.ID, Command{Op: "undock"})
+			// Both gunners are at their firing stations, beyond departure
+			// protection. Keep the production lock and damage rules intact.
+			p.clearPortClock()
 			p.Law.Suspect = *clock + 800
 			p.ship.X, p.ship.Y, p.ship.Z = -31.6, 43.5, 1.75
 		}

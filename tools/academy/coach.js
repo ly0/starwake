@@ -447,7 +447,58 @@
     if (stage === 1) return watchRing?.ready > watchTime ? '轨位施工 · 等待投运' : 'A 轨防御台 · 请补充弹药'
     return '曙光 III · 在 A 轨位部署防御台'
   }
+  // Enter the same view used by Ctrl+F9. Selection is local. Only
+  // the pilot can acquire a lock or start a firing cycle.
+  let resultAt = 0
+  function selectFlag() {
+    const q = s.scene?.armada
+    if (q && !q.result) select(q.flags[1])
+  }
+  function watchBattle(watch) {
+    if (watch) view.reset()
+    if (document.body.classList.contains('cinema') !== watch) act('hide', 'clean')
+    if (!watch) selectFlag()
+  }
+  if (course === 'armada') {
+    let last = -1000
+    const controls = () => {
+      if (!started || !document.body.classList.contains('cinema') || performance.now() - last < 350) return
+      last = performance.now()
+      report('yard-controls')
+    }
+    window.addEventListener('pointermove', controls, { passive: true })
+    window.addEventListener('pointerdown', controls, { passive: true })
+    window.addEventListener('message', (e) => {
+      if (!started || e.origin !== portal || e.source !== parent || e.data?.exercise !== exercise) return
+      if (e.data.type === 'yard-watch' && typeof e.data.watch === 'boolean') watchBattle(e.data.watch)
+    })
+  }
+  function battleStatus() {
+    const q = s.scene.armada
+    if (!q) return '已离开会战航区'
+    const id = q.flags[1]
+    if (s.self.sensors?.tracks?.some((c) => c.id === id && !c.left)) advance(1)
+    if (s.impacts?.some((b) => b.source === s.id && b.victim === id && b.amount > 0)) advance(2)
+    if (q.result) {
+      if (q.result === 'held') advance(3)
+      resultAt ||= performance.now()
+      return q.result === 'held' ? '蚀日旗舰沉没' : '白昼旗舰沉没'
+    }
+    let allies = 0, enemies = 0
+    for (const e of s.entities) {
+      if (e.livery !== 73) continue
+      if (e.kind === 'guard') allies++
+      else if (e.kind === 'pirate') enemies++
+    }
+    return '白昼 ' + allies + '　蚀日 ' + enemies
+  }
   function openBrief() {
+    if (course === 'armada') {
+      selectFlag()
+      // Open the same tray a pilot would use to lock on a touch screen.
+      if (innerWidth < 900) fold('List', false)
+      return
+    }
     if (document.querySelector('#checkAction [data-do=yes]') || document.querySelector('.ct-veil')) return
     const open = (yardTab, focusPost, extra) =>
       panel.open('industry', { tab: 'estates', yardTab, focusPost, ...extra }, true)
@@ -668,6 +719,7 @@
     }
   }
   function status() {
+    if (course === 'armada') return battleStatus()
     if (course === 'quarry') return quarryStatus()
     if (course === 'charter') return charterStatus()
     if (course === 'picket') return picketStatus()
@@ -875,18 +927,27 @@
   let clear = false
   setInterval(() => {
     const scenic = !!document.querySelector('#sw-landing[open].da-hidden') ||
-      (course === 'tidal' && document.body.matches('.cinema.clean-view'))
+      (course === 'tidal' && document.body.matches('.cinema.clean-view')) ||
+      (course === 'armada' && document.body.classList.contains('cinema'))
     if (scenic !== clear) {
       clear = scenic
       report('yard-scenic', { clear })
     }
     if (!(authenticated && s.scene?.sector && s.self && s.brief && s.id === id && s.catalog)) return
     if (!started) {
+      if (course === 'armada' && !s.scene.armada && s.self.action !== 'slip' && !s.self.docked) return
       started = true
-      if (stage !== 3) openBrief()
+      if (course === 'armada') {
+        if (s.scene.armada && !s.scene.armada.result) {
+          selectFlag()
+          watchBattle(true)
+        }
+      } else if (stage !== 3) openBrief()
     }
     const detail = status()
-    const route = landing
+    const route = course === 'armada'
+      ? resultAt && performance.now() - resultAt > 4990 ? (stage === 3 ? 15 : 16) : 0
+      : landing
       ? flightRoute
       : watch
         ? assayRoute

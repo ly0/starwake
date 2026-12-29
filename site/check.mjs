@@ -190,6 +190,9 @@ function review(file){
       else if(name==='style')cssLinks(file,value)
     }
   }
+  if(file==='films/armada-512/index.html'){
+    assert.deepEqual(jumps.reverse(),[0,6.888,19.738,30.937,46.437,84.335],'Battle chapter timings')
+  }
   if(file==='films/monuments-511/index.html'){
     const starts=[0,5,12,21,29,38,45,53,60,68,75,83,90,100,107,118,126,133,141,151]
     assert.deepEqual(flights.reverse(),starts,'One local exercise per scene')

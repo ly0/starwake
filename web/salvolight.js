@@ -62,7 +62,7 @@ export function tracer() {
       uniform vec3 tint;
       float peak(float x) {return exp2(-1.442695*x*x);}
       void main(){
-        float along=beam.x;
+        float along=clamp(beam.x,0.,1.);
         float d=beam.y*2.-1.;
         float tick=time*(1.-hush);
         float w=max(.015,.48*fwidth(d));
@@ -92,9 +92,11 @@ export function tracer() {
           // A prism holds an unbroken fine core after the leading edge.
           drive=guide*(.79+.13*cos(along*11.-tick*20.))*(1.-smoothstep(.32,.64,time));
           drive+=head*.59;
-          gauge=.053;
-          hot=1.29;
-          diffuse=.53;
+          float crest=peak((fract(along*1.25-tick*3.1)-.5)*5.);
+          float swell=exp(-along*6.8)+.73*exp((along-1.)*8.4);
+          gauge=.056+.039*crest+.061*swell;
+          hot=1.41+1.62*swell+.53*crest;
+          diffuse=.46+.34*swell;
         } else if(type<4.5){
           // Kinetic sliver. Only the orange ablation trail persists.
           drive=guide*(1.45*peak((trail-.039)/(.07+speed))+.34*exp(-trail*4.7));
@@ -112,6 +114,13 @@ export function tracer() {
         float core=peak(d/(gauge+w))*gauge/(gauge+w);
         float light=peak(d/.16)*.77+peak(d/.43)*diffuse+peak(d/.69)*.084;
         vec3 glow=tint*light+mix(vec3(1.),tint,.18)*hot*core;
+        // Subtle, opposing spectral edges read as one hard axial
+        // beam. Fine detail collapses to the original core at distance.
+        if(type>2.5 && type<3.5 && hush<.5){
+          float flow=sin(42.*along-53.*tick)*.032;
+          float flank=peak((abs(d)-.24-flow)/(.038+w));
+          glow+=flank*tint*.37*(1.-smoothstep(.026,.19,w));
+        }
         gl_FragColor=vec4(glow,drive*(1.-smoothstep(.71,1.,abs(d)))*mix(1.,.62,hush));
       }`,
     }),
@@ -122,7 +131,7 @@ export function tracer() {
   return mesh
 }
 
-export function setTracer(mesh, a, b, tint, age, mode, pixels, calm) {
+export function setTracer(mesh, a, b, tint, age, mode, pixels, calm, calibre = 0) {
   const u = mesh.material.uniforms
   u.a.value.copy(a)
   u.b.value.copy(b)
@@ -131,7 +140,8 @@ export function setTracer(mesh, a, b, tint, age, mode, pixels, calm) {
   u.type.value = mode
   u.hush.value = +!!calm
   u.transit.value = contactDelay(mode === 3 ? 'prism' : mode === 4 ? 'shard' : 'pulse')
-  const broad = mode === 3 ? 1.28 : mode === 4 ? 0.85 : mode === 0 ? 1 : 0.72
+  const aperture = calm ? 0 : T.MathUtils.clamp((calibre - 4) / 9, 0, 1)
+  const broad = mode === 3 ? 1.28 + 1.17 * aperture : mode === 4 ? 0.85 : mode === 0 ? 1 : 0.72
   u.width.value = (2 * broad * T.MathUtils.clamp(0.009 * pixels, 6, 17)) / pixels
 }
 

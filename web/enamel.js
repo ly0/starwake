@@ -91,13 +91,13 @@ function treatment(stock, coat, small) {
     finishes.set(stock, map)
   }
   if (map.has(coat)) return map.get(coat)
-  const m = stock.clone(),
-    scale = new T.Vector3()
+  const m = stock.clone()
   m.metalness = coat.metal
   m.roughness = coat.rough
   if (m.bumpMap)
     m.onBeforeRender = (_r, _s, _c, _g, obj) => {
-      m.bumpScale = 0.005 * scale.setFromMatrixScale(obj.matrixWorld).x
+      stock.onBeforeRender(_r, _s, _c, _g, obj)
+      m.bumpScale = stock.bumpScale
     }
   const uniform = (rgb) => ({ value: new T.Color(rgb) })
   m.customProgramCacheKey = () => 'wake-paint-' + (small ? 'small' : stock.customProgramCacheKey())

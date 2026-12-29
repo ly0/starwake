@@ -268,6 +268,7 @@ function assemble(id, proxy) {
     try {
       const [fleet, layers, , rotors, doors, vanes] = await data(id, far, leases)
       if (disposed) return false
+      if (far) controls.propulsion = fleet[id]
       const out = new T.Group()
       emission ??= new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
       pitch = platePitch(fleet[id].length)
@@ -291,23 +292,30 @@ function assemble(id, proxy) {
       return false
     }
   }
+  controls.outerPlate = () => {
+    const skin = distant?.children[0]
+    if (skin) return { geometry: skin.geometry, scale: skin.scale.x }
+  }
   controls.detail = load(proxy)
   controls.detailed = () => !!fine && root.children[0] === fine
+  controls.prefetch = () => {
+    if (!proxy || disposed || loading || Date.now() < retryAt) return false
+    loading = load(false).then((ready) => {
+      if (!ready) {
+        retryAt = Date.now() + 4000
+        loading = null
+      }
+      return ready
+    })
+    return true
+  }
   controls.inspect = () => {
     if (!proxy || disposed) return controls.detail
     if (!preferDetail) {
       preferDetail = true
       reveal()
     }
-    if (!loading && Date.now() >= retryAt) {
-      loading = load(false).then((ready) => {
-        if (!ready) {
-          retryAt = Date.now() + 4000
-          loading = null
-        }
-        return ready
-      })
-    }
+    controls.prefetch()
     return loading || controls.detail
   }
   controls.standOff = () => {
