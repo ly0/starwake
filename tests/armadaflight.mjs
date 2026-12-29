@@ -276,6 +276,21 @@ try {
       await p.mouse.move(800, 289, { steps: 5 })
       await p.mouse.up()
       await world(':not([data-armada])')
+      // A free orbit has no followed actor. Zoom both ways before
+      // returning to the director, with the real viewport listening.
+      const pilot = await (await p.locator('#game').elementHandle()).contentFrame()
+      await pilot.evaluate(() => {
+        window.zoomTurns = []
+        document.querySelector('#viewport').addEventListener('wheel', (e) => {
+          window.zoomTurns.push(Math.sign(e.deltaY))
+        })
+      })
+      await p.mouse.wheel(0, 131)
+      await pilot.waitForFunction(() => window.zoomTurns.length === 1)
+      await p.mouse.wheel(0, -131)
+      await pilot.waitForFunction(() => window.zoomTurns.length === 2)
+      assert.deepEqual(await pilot.evaluate(() => window.zoomTurns), [1, -1])
+      assert.deepEqual(errors, [])
       await press('r')
       await checkView()
       await press('Escape')

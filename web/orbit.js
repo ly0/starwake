@@ -913,7 +913,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     }
     if (watchLane?.bay) return zoomBay(Math.exp(amount * 0.00175))
     if (amount && !follow && !watchLane) userZoom = true
-    const watched = follow && actors.get(follow)
+    const watched = follow ? actors.get(follow) : null
     const far = watched?.kind === 'habitat' ? Math.max(360, watched.obj.scale.x * 6.2) : 360
     // A followed subject uses kilometres. The pilot's own orbit
     // uses a 164 m reference length, rescaled in the camera pass.
