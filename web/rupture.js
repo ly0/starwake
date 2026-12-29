@@ -101,3 +101,10 @@ export const lossEnd = (b) => b.ignite + Math.min(1.32, b.duration * 0.39)
 // The salvage lot rests at the simulation's final position. Bind the
 // flash to that point. Only the detached plates and trails inherit motion.
 export const lossPosition = (out, b) => out.fromArray(b.center)
+
+// Local motion over one burn, in ship lengths along the world axes.
+// Both the shader and the chase camera use the same bounded drift.
+export function fragmentMotion(out, b, length = b.size) {
+  const [dx, dy, dz] = b.motion
+  return out.set(dx, dz, -dy).multiplyScalar(b.duration / length).clampLength(0, 3)
+}

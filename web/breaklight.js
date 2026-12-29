@@ -2,7 +2,7 @@ import * as T from 'three'
 import { shatteredRelay, relayEnvelope } from './shatteredrelay.js'
 import { partingHull, shedPlates } from './shear.js'
 import { gasField } from './astralfog.js'
-import { lossPosition, maxRuptures, stillBurning } from './rupture.js'
+import { fragmentMotion, lossPosition, maxRuptures, stillBurning } from './rupture.js'
 
 // Units in this pass are original ship lengths. All layers share a
 // frame and a clock, independent of both the new capsule and the loot mesh.
@@ -492,12 +492,7 @@ export function breakLight(scene, canvas, prepare) {
       u.breach.value.set(0.14, 0.22, 0.88)
       inverse.copy(b.rotation).invert()
       if (b.from) u.breach.value.fromArray(b.from).applyQuaternion(inverse)
-      const [dx, dy, dz] = b.motion
-      u.momentum.value
-        .set(dx, dz, -dy)
-        .applyQuaternion(inverse)
-        .multiplyScalar(b.duration / length)
-        .clampLength(0, 3)
+      fragmentMotion(u.momentum.value, b, length).applyQuaternion(inverse)
       u.breach.value.normalize()
       u.age.value = age
       u.seed.value = (b.seq * 1.32187) % 71

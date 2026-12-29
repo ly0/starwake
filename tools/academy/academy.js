@@ -394,6 +394,7 @@ function show(value) {
   stage.classList.remove('scenic', 'ended', 'show-battle')
   const battle = catalog[value?.plan - 1]?.course === 'armada'
   stage.classList.toggle('armada', battle)
+  one('#camera-bank').hidden = true
   coverBattle(battle)
   active = value
   readout.hidden = !active || !circuits.has(catalog[active?.plan - 1]?.course)
@@ -474,6 +475,13 @@ addEventListener('message', (e) => {
       },
       active.origin,
     )
+  } else if (
+    m?.type === 'yard-camera' && selected.course === 'armada' && m.exercise === active.id
+  ) {
+    one('#camera-bank').hidden = !m.enabled
+    one('[data-shot="escort"]').hidden = !m.escort
+    for (const button of one('#camera-bank').children)
+      button.setAttribute('aria-pressed', String(button.dataset.shot === m.shot))
   } else if (m?.type === 'yard-in-view' && selected.course === 'armada' && m.exercise === active.id) {
     coverBattle(false)
   } else if (
@@ -531,6 +539,19 @@ function watchBattle(watch) {
     guide(false)
     frame.contentWindow.postMessage({ type: 'yard-watch', exercise: active.id, watch }, active.origin)
   }
+}
+// Keep controls while the pointer moves across the buttons. A parked
+// pointer after a cut should not cover the film indefinitely.
+one('#battle-bar').onpointermove = revealBattle
+one('#camera-bank').onclick = (ev) => {
+  const button = ev.target.closest('[data-shot]')
+  if (!button || !active || selected.course !== 'armada') return
+  guide(false)
+  revealBattle()
+  frame.contentWindow.postMessage(
+    { type: 'yard-shot', exercise: active.id, shot: button.dataset.shot },
+    active.origin,
+  )
 }
 one('#watch-battle').onclick = () => watchBattle(true)
 one('#take-helm').onclick = () => watchBattle(false)

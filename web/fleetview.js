@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three'
+import { fragmentMotion } from './rupture.js'
 
 // Positions are in kilometres, north-positive Y and up-positive Z about
 // the published exercise centre. Each shot has its own travelling camera
@@ -86,10 +87,32 @@ function originOf(shot, pose, q, actors, w, h) {
   return origin
 }
 
+// The travelling camera is attached to the rendered cruiser. She can
+// bank and turn between two position updates. Keep the horizon steady
+// and leave room ahead of her bow, even on a portrait display.
+function runAlongside(pose, size, attitude, clock, aspect) {
+  const bow = attitude.y
+  const theta = bow + 0.76 + 0.41 * Math.sin(clock * 0.34)
+  const distance = size * (1.34 + 0.10 * Math.cos(clock * 0.39))
+  const rise = size * (0.3 + 0.14 * Math.sin(clock * 0.49))
+  const lead = size * Math.min(0.19, aspect * 0.19)
+  pose[0] = -distance * Math.cos(theta)
+  pose[1] = -distance * Math.sin(theta)
+  pose[2] = rise - distance * Math.sin(attitude.z) * 0.51
+  pose[3] = lead * Math.cos(bow)
+  pose[4] = lead * Math.sin(bow)
+  pose[5] = size * 0.103 + lead * Math.sin(attitude.z)
+  pose[6] = 53 + 3 * Math.sin(0.26 * clock)
+  pose[7] = 0.086 * Math.sin(0.33 * clock)
+}
+
+
 export function fleetCamera(canvas, reduced, prime) {
   let nextPrime = 0,
     future
   const target = new Vector3()
+  const heading = new Vector3()
+  const attitude = new Vector3()
   let clock = 0,
     last = 0,
     final,
@@ -103,24 +126,22 @@ export function fleetCamera(canvas, reduced, prime) {
   }
   return (s, actors, ship, aim, w, h, t, available, adjusted, cx, cy) => {
     const q = s.scene?.armada
-    if (!q) {
-      if (tag) mark('')
-      last = 0
-      final = null
-      return
-    }
-    if (!q.result) final = null
-    if (!available || adjusted || s.self?.docked || s.self?.action === 'slip' || s.self?.action === 'cross') {
+    if (!q?.result) final = null
+    if (!q || !available || adjusted || s.self?.docked || s.self?.action === 'slip' || s.self?.action === 'cross') {
+      if (s.followEscort) s.followEscort = false
       mark('')
       last = 0
       return
     }
-    if (!document.body.classList.contains('cinema')) {
+    const cinema = document.body.classList.contains('cinema')
+    const steady = reduced.matches || s.saver
+    if (!cinema || steady || q.result) s.followEscort = false
+    if (!cinema) {
       mark('bridge')
       last = 0
       return bridge(ship, actors.get(q.flags[1])?.obj.position, aim, w, h, cx, cy)
     }
-    if (reduced.matches || s.saver) {
+    if (steady) {
       mark('wide')
       return frame(wide, q.centre, aim, w / h, w / 2, h / 2)
     }
@@ -160,6 +181,39 @@ export function fleetCamera(canvas, reduced, prime) {
         ? tick
         : next + clamp(tick - next, -0.16 * dt, 0.16 * dt)
     last = t
+    if (s.followEscort) {
+      const hull = actors.get(q.escort)?.obj
+      if (hull?.visible) {
+        // Hull attitude is damped towards a new heading every 200 ms.
+        // Smooth that angular step twice or the whole sky pulses at 5 Hz.
+        const weight = tag === 'pursuit' && dt < 0.3 ? 1 - Math.exp(-dt * 10) : 1
+        heading.lerp(hull.rotation, weight)
+        attitude.lerp(heading, weight)
+        runAlongside(pose, hull.scale.x, attitude, clock, w / h)
+        mark('pursuit')
+        return frame(pose, [hull.position.x, -hull.position.z, hull.position.y], aim, w / h, w / 2, h / 2)
+      }
+      // Hold the actual break-up for the last shot, then rejoin the
+      // director at the current battle time. Never manufacture a loss.
+      const loss = s.ruptures?.find((b) => b.victim === q.escort)
+      if (loss && (tag === 'pursuit' || tag === 'pursuit-loss') && t < loss.ignite + loss.duration) {
+        const u = Math.max(0, (t - loss.ignite) / loss.duration)
+        const [x, z, south] = loss.center
+        // Track the drifting hull panels. Only the blast itself and
+        // the recoverable contact stay at the point of destruction.
+        const drift = fragmentMotion(target, loss).multiplyScalar(loss.size * u * 0.88)
+        const end = pose.slice()
+        for (let j = 0; j < 3; j++) {
+          end[j] *= 1 + u * 0.8
+          end[j + 3] *= 1 - u
+        }
+        mark('pursuit-loss')
+        const origin = [x + drift.x, -south - drift.z, z + drift.y]
+        return frame(end, origin, aim, w / h, w / 2, h / 2)
+      }
+      s.followEscort = false
+    }
+
     let i = 0
     while (i + 1 < shots.length && clock >= shots[i][0]) i++
     const shot = shots[i],

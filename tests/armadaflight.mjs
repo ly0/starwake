@@ -65,6 +65,7 @@ try {
       if (!run) {
         run = {
           initial: m.entities.filter((e) => e.livery === 73).length,
+          escort: m.armada.escort,
           shield: pilot?.shield,
           shots: new Set(),
           salvage: new Set(),
@@ -120,7 +121,45 @@ try {
   assert.equal(battle.initial, 112)
   assert.deepEqual(order(), [])
   await still('opening')
+  const shot = (name) => '[data-shot="' + name + '"]'
+  const reveal = async () => {
+    if (touch) await p.touchscreen.tap(121, 147)
+    else await p.mouse.move(121, 147)
+    await p.waitForSelector('#stage.show-battle #camera-bank')
+  }
+  const choose = async (name) => {
+    await reveal()
+    await take(shot(name))
+    await p.waitForSelector(shot(name) + '[aria-pressed=true]')
+    assert.equal(await p.locator('#camera-bank [aria-pressed=true]').count(), 1)
+    if (name === 'escort') await world('[data-armada=pursuit]')
+    if (name === 'auto') await checkView()
+    if (name === 'seat') {
+      await frame.locator('[data-act=helmSeat][aria-pressed=true]').first().waitFor({ state: 'attached' })
+      await world(':not([data-armada])')
+    }
+  }
   if (!idle) {
+    // The chase rig and the seat are local cameras, even on a touch screen.
+    // The same pilot still has to take the helm to start a firing cycle.
+    await reveal()
+    assert.equal(await p.locator(shot('escort')).isVisible(), !calm && !saver)
+    if (touch) {
+      for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
+        await p.setViewportSize({ width, height })
+        await p.waitForFunction(() => {
+          const buttons = document.querySelectorAll('#battle-bar button:not([hidden])')
+          return [...buttons].every((el) => {
+            const b = el.getBoundingClientRect()
+            return b.width >= 44 && b.height >= 44 && b.x >= 0 && b.right <= innerWidth && b.bottom <= innerHeight
+          })
+        })
+      }
+    }
+    if (!calm && !saver) await choose('escort')
+    await choose('seat')
+    await choose('auto')
+    assert.deepEqual(order(), [])
     await take('#take-helm')
     await world('[data-armada=bridge]')
     await take('#panel')
@@ -190,6 +229,17 @@ try {
     if (!saver && !calm) {
       await frame.locator('#world[data-armada=escort]').waitFor({ timeout: 28000 })
       await still('flyby')
+      if (!idle) {
+        await choose('escort')
+        // A mouse parked over the last button should not obscure the shot.
+        await p.waitForFunction(() => getComputedStyle(document.querySelector('#battle-bar')).opacity === '0')
+        await frame.locator('#world[data-armada=pursuit-loss]').waitFor({ timeout: 92000 })
+        assert(battle.salvage.has(battle.escort))
+        await still('pursuit-loss')
+        await checkView()
+        await p.locator(shot('escort')).waitFor({ state: 'hidden' })
+        assert.deepEqual(order(), ['lock', 'cycle'])
+      }
       await frame.locator('#world[data-armada=loss]').waitFor({ timeout: 121000 })
       await still('loss')
       await frame.locator('#world[data-armada=aftermath]').waitFor({ timeout: 12000 })
@@ -205,7 +255,7 @@ try {
     assert.equal(runs.length, 2)
     assert(runs[1].initial === 112 && runs[1].tick < 80 && !runs[1].result && !runs[1].firing)
   }
-  await p.mouse.move(121, 147)
+  await reveal()
   await take('#quit-battle')
   await take('#confirm')
   await p.waitForSelector('#embark:enabled')

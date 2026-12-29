@@ -113,6 +113,11 @@
       </div>
       <div id="battle-bar" role="group" aria-label="会战观礼">
         <span id="battle-result" role="status"></span>
+        <div id="camera-bank" role="group" aria-label="观战机位" hidden>
+          <button type="button" data-shot="auto" aria-pressed="true" title="自动跟拍会战">会战</button>
+          <button type="button" data-shot="escort" aria-pressed="false" title="跟随金阶级巡洋舰穿阵">穿阵</button>
+          <button type="button" data-shot="seat" aria-pressed="false" title="恒火级驾驶席" aria-keyshortcuts="0">驾驶席 <kbd>0</kbd></button>
+        </div>
         <button type="button" id="take-helm">接管舰桥 <kbd>Esc</kbd></button>
         <button type="button" id="again" hidden>再战</button>
         <button type="button" id="quit-battle">离场</button>

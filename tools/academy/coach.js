@@ -454,7 +454,36 @@
     const q = s.scene?.armada
     if (q && !q.result) select(q.flags[1])
   }
+  // Only the exercise frame knows which camera was actually drawn.
+  // A keyboard change, free look or loss of the escort can all supersede a tap.
+  const steady = course === 'armada' && matchMedia('(prefers-reduced-motion: reduce)')
+  const cameraAvailable = () => !!(s.scene?.armada && view.available && !s.tactical && !s.self?.docked)
+  const canFollow = () => {
+    const q = s.scene?.armada
+    return q && !q.result && !steady.matches && !s.saver && s.entities.some((e) => e.id === q.escort)
+  }
+  let lastCamera = ''
+  function reportCamera() {
+    const enabled = cameraAvailable()
+    const angle = document.querySelector('#world')?.dataset.armada
+    const tracking = angle === 'pursuit' || angle === 'pursuit-loss'
+    const seated = document.querySelector('[data-act=helmSeat][aria-pressed=true]')
+    const shot = seated ? 'seat' : tracking ? 'escort' : angle ? 'auto' : 'manual'
+    const escort = !!(tracking || (enabled && canFollow()))
+    const state = [shot, enabled, escort].join('/')
+    if (state === lastCamera) return
+    lastCamera = state
+    report('yard-camera', { enabled, escort, shot })
+  }
+  function chooseCamera(shot) {
+    if (!document.body.classList.contains('cinema') || !cameraAvailable()) return
+    if (!['auto', 'seat', 'escort'].includes(shot) || (shot === 'escort' && !canFollow())) return
+    view.reset()
+    s.followEscort = shot === 'escort'
+    if (shot === 'seat') view.helmSeat()
+  }
   function watchBattle(watch) {
+    s.followEscort = false
     if (watch) view.reset()
     if (document.body.classList.contains('cinema') !== watch) act('hide', 'clean')
     if (!watch) selectFlag()
@@ -474,6 +503,7 @@
     window.addEventListener('message', (e) => {
       if (!started || e.origin !== portal || e.source !== parent || e.data?.exercise !== exercise) return
       if (e.data.type === 'yard-watch' && typeof e.data.watch === 'boolean') watchBattle(e.data.watch)
+      if (e.data.type === 'yard-shot') chooseCamera(e.data.shot)
     })
   }
   function battleStatus() {
@@ -958,6 +988,7 @@
         }
       } else if (stage !== 3) openBrief()
     }
+    if (course === 'armada' && scenic) reportCamera()
     const detail = status()
     const route = course === 'armada'
       ? resultAt && performance.now() - resultAt > 4990 ? (stage === 3 ? 15 : 16) : 0

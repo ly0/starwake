@@ -1544,6 +1544,15 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const oreTime = mineralTime(s, t)
     if (m.action !== 'cross') entities(s, t, dt, points, oreTime)
     for (const a of actors.values()) a.obj.visible = m.action !== 'cross'
+    // In the exercise film the breaking ship already represents this
+    // contact. Do not draw a second salvage model through the hull.
+    // The pilot's overview, recovery target and saved wreck are unchanged.
+    if (s.scene?.armada && document.body.classList.contains('cinema')) {
+      for (const b of s.ruptures || []) {
+        const lot = actors.get(b.wreck)
+        if (lot?.kind === 'wreck' && !lot.obj.userData.wreck) lot.obj.visible = false
+      }
+    }
     warningDisk.userData.update(
       s.scene?.rift,
       s.me,

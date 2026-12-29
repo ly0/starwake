@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.512.4",
+  "version": "0.512.5",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -489,7 +489,7 @@
     "test:stormart": "SW_WALK=electric,mist,fire,dark,gravity,vault,ghost,alarm node tests/promenade.mjs",
     "test:terminalbook": "node tools/yard/ramparts.mjs --check && node tests/ramparts.mjs && node tools/yard/terminal.mjs --check && node tests/portwalk.mjs && node tests/terminalbook.mjs && node tests/showroom.mjs --terminal",
     "test:terminal": "python3 -B tools/yard/haven.py --check && node tests/portworks.mjs && node tests/quaynames.mjs && node tests/satelliteports.mjs && node tests/portpreview.mjs && node tests/pairedports.mjs && node tests/sectionmath.mjs && node tests/stationclearance.mjs && node tests/medicalport.mjs && node tests/medicalport.mjs --small",
-    "test:armada": "go test ./internal/sim -run '^TestArmada' -count=1 && node tests/shipfocus.mjs && node tests/citadeldepth.mjs && node tests/battlelight.mjs && node tests/battleaudio.mjs && node tests/armadaflight.mjs --source --outcome && node tests/armadaflight.mjs --source --watch && node tests/armadaflight.mjs --source --touch && node tests/armadaflight.mjs --source --calm && node tests/armadaflight.mjs --source --saver",
+    "test:armada": "go test ./internal/sim -run '^TestArmada' -count=1 && node tests/fleetview.mjs && node tests/shipfocus.mjs && node tests/citadeldepth.mjs && node tests/battlelight.mjs && node tests/battleaudio.mjs && node tests/armadaflight.mjs --source --outcome && node tests/armadaflight.mjs --source --watch && node tests/armadaflight.mjs --source --touch && node tests/armadaflight.mjs --source --calm && node tests/armadaflight.mjs --source --saver",
     "test:engagement": "node tests/engagement.mjs && node tests/missionrail.mjs && node tests/engageflight.mjs --layout && node tests/engageflight.mjs --reduced && node tests/engageflight.mjs --flat",
     "test:shield": "node tests/shieldskin.mjs && node tests/shieldflight.mjs",
     "test:targetloss": "node tests/targetloss.mjs && node tests/losssortie.mjs && node tests/losssortie.mjs --crew --flat && node tests/losssortie.mjs --compact --reduced",
