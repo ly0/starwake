@@ -654,3 +654,103 @@ body.cinema #battle,
     display: none;
   }
 }
+
+/* The two flagship readouts take the place of the career objectives
+   only in the Corona drill. Keep the tray's collapse and hint controls. */
+#mission:has(> #fleet-flags) > :is(#dossier, #objective, #tracked) {
+  display: none;
+}
+#mission > #fleet-flags {
+  padding: 0 9px 5px;
+  font-variant-numeric: tabular-nums;
+}
+#fleet-flags button {
+  --side: #8adff7;
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-left: 2px solid transparent;
+  text-align: left;
+}
+#fleet-flags button + button {
+  --side: #ffa780;
+}
+#fleet-flags button:hover:not(:disabled),
+#fleet-flags button:focus-visible {
+  background: #9bc2db18;
+}
+#fleet-flags button[aria-pressed='true'] {
+  border-left-color: var(--side);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--side) 14%, transparent), transparent);
+}
+#fleet-flags span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+#fleet-flags b {
+  font-size: 12px;
+  color: var(--side);
+}
+#fleet-flags strong {
+  color: #eef6fc;
+  font-size: 13px;
+  font-weight: 550;
+}
+#fleet-flags small {
+  font-size: 11.5px;
+  color: #bed3e3;
+}
+#fleet-flags i {
+  display: block;
+  margin-top: 4px;
+  height: 3px;
+  background: linear-gradient(to right, var(--side) var(--integrity), #839eb63d var(--integrity));
+}
+#fleet-flags button:disabled {
+  opacity: 0.76;
+}
+
+/* In a short cockpit the usual mission tray disappears completely.
+   Keep its folded control within reach, leaving room for both ships. */
+@media (max-height: 540px) {
+  body:not(.cinema) #mission:has(> #fleet-flags) {
+    display: block;
+    top: calc(var(--top) + 58px);
+    overflow-y: auto;
+    max-height: calc(100dvh - var(--top) - 68px);
+  }
+  #air-live[data-stage='armada']:not(:empty) + #fleet-flags,
+  #mission:has(> #fleet-flags) > #call-rescue:not(.rx-live) {
+    display: none;
+  }
+  #mission > #fleet-flags button {
+    padding-block: 4px;
+    min-height: 46px;
+    line-height: 15px;
+  }
+}
+
+@media (max-height: 340px) and (max-width: 720px) {
+  #mission:has(> #fleet-flags):not(.collapsed) {
+    width: 168px;
+    left: 7px;
+  }
+  #mission:has(> #fleet-flags) .heading {
+    padding-inline: 9px;
+    gap: 6px;
+    height: 32px;
+  }
+  #mission:has(> #fleet-flags) #air-call {
+    right: 21px;
+  }
+  #mission > #fleet-flags {
+    padding-inline: 4px;
+  }
+  #mission > #fleet-flags button {
+    padding-inline: 5px;
+    min-height: 44px;
+  }
+}

@@ -51,10 +51,10 @@ export function airwaves(s, { panel, act, send, select, audio, toast, fold, make
     const ping = !active && on
     set(on)
     const agent = s.catalog.campaign[s.brief.career.chapter]?.agent
-    if (ping && agent != null && connected()) audio.cue('air' + agent)
+    if (ping && !s.scene.armada && agent != null && connected()) audio.cue('air' + agent)
     // In a compact hangar or on a plotted route, this tray is hidden.
     // The same guidance stays accessible alongside the active chapter.
-    if (on && !inBook && !live.getClientRects().length) panel.open('tasks', { tab: 'story' })
+    if (on && !inBook && !s.scene.armada && !live.getClientRects().length) panel.open('tasks', { tab: 'story' })
   }
   function signature(g, b) {
     return JSON.stringify([
@@ -107,22 +107,51 @@ export function airwaves(s, { panel, act, send, select, audio, toast, fold, make
     const g = airGuide(s)
     return `<div class="air-story"><button type="button" data-do="air" class="air-story-call" aria-pressed="${active}" title="随航提示 [Alt+X]">${icon('scan', 15)} 随航${active ? '中' : '提示'}<span>${active ? '收起' : '开启'}</span></button>${active ? `<div class="air-voice">${esc(g.text)}</div><div class="air-keys">${actions(g, true)}</div>` : ''}</div>`
   }
+  function fleetHint(report) {
+    if (!connected()) return '正在接回舰船遥测…'
+    if (report.result === 'held') return '初始奇点已沉没。白昼舰队守住了晨昏线。'
+    if (report.result === 'lost') return '永昼王座已沉没。下次接管后尽早集火初始奇点。'
+    const target = report.flags[1]
+    if (s.self.fire === target)
+      return '主炮正在攻击初始奇点。切换镜头仍会继续射击，点「停火」结束攻击。'
+    if (s.self.fire) return '正在攻击其他目标。点「停火」后，再点「选敌旗舰」。'
+    if (s.selected !== target) return '点「选敌旗舰」，选中蚀日舰队的初始奇点。'
+    const track = s.self.sensors?.tracks?.find((c) => c.id === target)
+    if (!track) return '已选中初始奇点。按 L 或点「锁定」，等锁定完成再开火。'
+    if (track.left) return '正在锁定初始奇点。等锁定完成再开火。'
+    return '已锁定初始奇点。按 F1 或点「攻击」，启动主炮。'
+  }
   function sync() {
     if (!available()) return
     remember()
     if (call.hidden) call.hidden = false
-    const label = active ? '返回任务追踪' : '接通随航提示'
+    const battle = s.scene.armada
+    const label = battle
+      ? active ? '关闭会战提示' : '查看会战提示'
+      : active ? '返回任务追踪' : '接通随航提示'
     if (call.getAttribute('aria-label') !== label) {
       call.title = label + ' [Alt+X]'
       call.setAttribute('aria-label', label)
       call.setAttribute('aria-pressed', String(active))
     }
-    tray.classList.toggle('on-air', active)
+    tray.classList.toggle('on-air', active && !battle)
     if (!active) {
       if (live.firstChild) {
         updateDOM(live, '')
         delete $('#modules').dataset.coach
       }
+      return
+    }
+    // The drill has its own objectives. Keep the flagship controls
+    // available and never lead a pilot out of the fight to mine.
+    if (battle) {
+      const text = fleetHint(battle)
+      if (live.dataset.stage !== 'armada' || live.textContent !== text) {
+        live.dataset.stage = 'armada'
+        delete $('#modules').dataset.coach
+        updateDOM(live, `<div class="air-voice" role="status" aria-live="polite">${esc(text)}</div>`)
+      }
+      last = ''
       return
     }
     const g = airGuide(s)

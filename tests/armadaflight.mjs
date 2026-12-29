@@ -66,6 +66,7 @@ try {
         run = {
           initial: m.entities.filter((e) => e.livery === 73).length,
           escort: m.armada.escort,
+          flags: [new Set(), new Set()],
           shield: pilot?.shield,
           shots: new Set(),
           salvage: new Set(),
@@ -73,6 +74,13 @@ try {
         runs.push(run)
       }
       run.shield ??= pilot?.shield
+      for (const [side, id] of flags.entries()) {
+        const flag = m.entities.find((e) => e.id === id)
+        if (flag) {
+          const hp = Math.ceil(100 * flag.hp / flag.maxHp)
+          run.flags[side].add([flag.shield || 0, hp].join('/'))
+        }
+      }
       run.tick = tick
       run.result = result
       run.firing ||= pilot?.fire === flags[1]
@@ -121,6 +129,17 @@ try {
   assert.equal(battle.initial, 112)
   assert.deepEqual(order(), [])
   await still('opening')
+  const flagRows = frame.locator('#fleet-flags button')
+  const checkFlag = async (side) => {
+    const row = flagRows.nth(side)
+    const [field, hull] = await row.locator('small').allTextContents()
+    const shield = field === '护盾耗尽' ? '0' : /^护盾 (\d+)$/.exec(field)?.[1]
+    const hp = /^舰体 (\d+)%$/.exec(hull)?.[1]
+    assert(battle.flags[side].has(shield + '/' + hp), 'unknown flagship reading')
+  }
+  await flagRows.last().waitFor({ state: 'attached' })
+  assert.deepEqual(await flagRows.locator('strong').allTextContents(), ['永昼王座', '初始奇点'])
+  for (const side of [0, 1]) await checkFlag(side)
   const shot = (name) => '[data-shot="' + name + '"]'
   const reveal = async () => {
     if (touch) await p.touchscreen.tap(121, 147)
@@ -162,6 +181,40 @@ try {
     assert.deepEqual(order(), [])
     await take('#take-helm')
     await world('[data-armada=bridge]')
+    const heading = frame.locator('[data-act=collapseMission]')
+    if (touch) {
+      await p.setViewportSize({ width: 568, height: 320 })
+      await heading.waitFor()
+      assert(await heading.evaluate(() => innerWidth === 568 && innerHeight <= 320))
+      if (await frame.locator('#mission.collapsed').count()) await heading.tap()
+    }
+    assert.equal(await frame.locator('#missionTitle').textContent(), '旗舰战况')
+    assert.equal(await frame.locator('#objective').isVisible(), false)
+    for (const side of [0, 1]) {
+      const row = flagRows.nth(side)
+      if (touch) await row.tap()
+      else await row.click()
+      await frame.locator(`#fleet-flags button:nth-child(${side + 1})[aria-pressed=true]`).waitFor()
+      assert.equal(await frame.locator('#fleet-flags [aria-pressed=true]').count(), 1)
+    }
+    const guide = frame.locator('#air-call')
+    const tip = frame.locator('#air-live')
+    if (touch) await guide.tap()
+    else await press('Alt+x')
+    await frame.locator('#air-live[data-stage=armada]').waitFor()
+    assert.match(await tip.textContent(), /初始奇点.*锁定/)
+    assert.equal(await flagRows.first().isVisible(), !touch)
+    await still('help')
+    if (touch) await guide.tap()
+    else await press('Alt+x')
+    await tip.waitFor({ state: 'hidden' })
+    assert.deepEqual(order(), [])
+    await still('flagships')
+    if (touch) {
+      await heading.tap()
+      await flagRows.last().waitFor({ state: 'hidden' })
+      await p.setViewportSize({ width: 390, height: 844 })
+    }
     await take('#panel')
     await frame.locator('#commands [data-act=lock]').waitFor()
     assert.deepEqual(order(), [])
@@ -172,6 +225,13 @@ try {
     else await press('F1')
     await p.waitForSelector('#stage[data-progress="2"]', { timeout: 15000 })
     assert(battle.firing)
+    if (!touch) {
+      await press('Alt+x')
+      await tip.getByText(/正在攻击初始奇点/).waitFor()
+      await still('running')
+      await press('Alt+x')
+      await tip.waitFor({ state: 'hidden' })
+    }
     assert.deepEqual(order(), ['lock', touch ? 'attack' : 'cycle'])
     if (!touch) {
       // Sample the real cockpit material while the exercise is firing.
@@ -246,6 +306,11 @@ try {
     }
     await p.waitForSelector('#stage.scenic.ended #again:visible', { timeout: 135000 })
     assert.equal(battle.result, idle ? 'lost' : 'held')
+    const loser = idle ? 0 : 1
+    assert(await flagRows.nth(loser).isDisabled())
+    assert.match(await flagRows.nth(loser).textContent(), /已沉没/)
+    await checkFlag(1 - loser)
+    assert(battle.flags.every((samples) => samples.size > 2))
     assert.equal(!!battle.hit, !idle)
     assert(battle.sunk && battle.salvage.size > 30, 'actual losses')
     for (const fx of ['pulse', 'prism', 'tide', 'shard']) assert(battle.shots.has(fx), fx)

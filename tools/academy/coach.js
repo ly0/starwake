@@ -506,8 +506,64 @@
       if (e.data.type === 'yard-shot') chooseCamera(e.data.shot)
     })
   }
+  // Only the exercise publishes both flag IDs. A missing contact on
+  // its own is not evidence of a sinking, even at the end of a volley.
+  let flagPanel
+  function flagshipStatus(report) {
+    const title = document.getElementById('missionTitle')
+    if (!report && !flagPanel) return
+    const heading = report ? '旗舰战况' : '任务追踪'
+    if (title.textContent !== heading) title.textContent = heading
+    if (!report) {
+      flagPanel.remove()
+      flagPanel = null
+      return
+    }
+    if (!flagPanel) {
+      flagPanel = document.createElement('div')
+      flagPanel.id = 'fleet-flags'
+      flagPanel.className = 'body'
+      flagPanel.setAttribute('role', 'group')
+      flagPanel.setAttribute('aria-label', '选中旗舰')
+      for (const [side, label] of ['白昼', '蚀日'].entries()) {
+        const row = document.createElement('button')
+        row.type = 'button'
+        row.innerHTML =
+          '<span><b></b><strong></strong></span><span><small></small><small></small></span><i aria-hidden="true"></i>'
+        row.querySelector('b').textContent = label
+        row.onclick = () => {
+          const id = s.scene?.armada?.flags[side]
+          if (id && !row.disabled) select(id)
+        }
+        flagPanel.append(row)
+      }
+      document.getElementById('air-live').after(flagPanel)
+    }
+    for (const [side, id] of report.flags.entries()) {
+      const contact = s.entities.find((e) => e.id === id)
+      const sunk = report.result === (side ? 'held' : 'lost')
+      const row = flagPanel.children[side]
+      const active = !!contact && !sunk
+      const hp = active && contact.maxHp ? Math.min(100, Math.ceil(100 * contact.hp / contact.maxHp)) : 0
+      const shield = active ? contact.shield || 0 : 0
+      const name = active ? contact.name.split(' · ').at(-1) : row.querySelector('strong').textContent || '旗舰'
+      const selected = active && s.selected === id
+      const status = sunk ? '已沉没' : !active ? '信号中断' : shield ? '护盾 ' + shield : '护盾耗尽'
+      const key = [id, name, selected, status, hp].join('/')
+      if (row.dataset.reading === key) continue
+      row.dataset.reading = key
+      row.disabled = !active
+      row.setAttribute('aria-pressed', String(selected))
+      row.querySelector('strong').textContent = name
+      const [field, hull] = row.querySelectorAll('small')
+      field.textContent = status
+      hull.textContent = active ? '舰体 ' + hp + '%' : ''
+      row.style.setProperty('--integrity', hp + '%')
+    }
+  }
   function battleStatus() {
     const q = s.scene.armada
+    flagshipStatus(q)
     if (!q) return '已离开会战航区'
     const id = q.flags[1]
     if (s.self.sensors?.tracks?.some((c) => c.id === id && !c.left)) advance(1)
