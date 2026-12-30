@@ -11,6 +11,7 @@ ${waterAnalyzer(true)}
 @group(0) @binding(8) var wrap:sampler;
 @group(0) @binding(11) var<storage,read> rivers:array<vec4f>;
 @group(0) @binding(17) var rockFlow:texture_2d<f32>;
+@group(0) @binding(18) var shoreImage:texture_2d<f32>;
 
 struct Current {
   uv:vec2f,
@@ -354,6 +355,42 @@ fn freeWater(pixel:vec2i,limit:f32) ->bool{
          min(min(floorAt(pixel+vec2i(-1,-1)),floorAt(pixel+vec2i(1,-1))),
              min(floorAt(pixel+vec2i(-1,1)),floorAt(pixel+vec2i(1,1))))>limit;
 }
+// The reflected camera reverses screen right. A point on a flat
+// surface projects to exactly (1-u,v). Project the displaced point
+// and a short segment of the reflected ray in the real camera frame.
+// This keeps the distortion aligned when the lander banks or zooms.
+fn shoreline(screen:vec2f,o:vec3f,at:vec3f,ray:vec3f,spacing:f32,altitude:f32)->vec4f{
+  let d=length(o);
+  if(f.waterPlane.y<=.001 || d>5800.){return vec4f(0.);}
+  let slope=abs(altitude-f.waterPlane.x);
+  let coverage=f.waterPlane.y*(1.-smoothstep(1.27,2.51,slope))*(1.-smoothstep(2930.,5750.,d));
+  if(coverage<.001){return vec4f(0.);}
+  let adjusted=o+vec3f(0.,2.*(f.waterPlane.x-f.sky.w-at.y),0.);
+  let reflected=ray*vec3f(1.,-1.,1.);
+  let halfRay=project(adjusted+reflected*d*.25);
+  if(halfRay.z<.1){return vec4f(0.);}
+  let offset=halfRay.xy-project(o).xy;
+  let p=((screen+offset)/f.extent.xy-.5)/f.waterPlane.z+.5;
+  let weight=coverage*clearEdge(p);
+  if(weight<=.001){return vec4f(0.);}
+  let uv=vec2f(1.-p.x,p.y);
+  let dims=vec2f(textureDimensions(shoreImage));
+  let pad=min(vec2f(.5),2.5/dims);
+  let focus=clamp(uv,pad,1.-pad);
+  var color=textureSampleLevel(shoreImage,wrap,focus,0.).rgb;
+  if(f.right.w==1.){
+    let size=(.53+1.32*smoothstep(.023,1.8,spacing)+.53*f.storm.x)/dims;
+    let a=size*vec2f(.53,.96);
+    let b=size*vec2f(-.74,.61);
+    let cone=textureSampleLevel(shoreImage,wrap,focus+a,0.).rgb+
+             textureSampleLevel(shoreImage,wrap,focus-a,0.).rgb+
+             textureSampleLevel(shoreImage,wrap,focus+b,0.).rgb+
+             textureSampleLevel(shoreImage,wrap,focus-b,0.).rgb;
+    color=mix(color,.25*cone,.51);
+  }
+  return vec4f(color,weight);
+}
+
 fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   let pixel=vec2i(screen);
   let floorZ=floorAt(pixel);
@@ -523,7 +560,8 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
   // In a gorge, a grazing reflected ray that exits the viewport
   // sees dark banks below the skyline instead of a white horizon.
   mirror=mix(mirror,mirror*vec3f(.17,.256,.247),current*(1.-smoothstep(-.05,.38,ray.y)));
-  if(dist<2800.&&ray.y>-.023){
+  let image=shoreline(screen,o,at,ray,spacing,altitude);
+  if(image.w<.99 && dist<2800.&&ray.y>-.023){
     let hit=shoot(o+radial*.05,ray,z,false,accurate);
     if(hit.w>.001){
       var scene=fetchColor(colorMap,hit.xy);
@@ -540,6 +578,7 @@ fn water(screen:vec2f,z:f32,raw:vec3f)->vec4f{
       mirror=mix(mirror,scene,hit.w*(1.-smoothstep(1560.,2800.,dist)));
     }
   }
+  mirror=mix(mirror,image.rgb,image.w);
   // The ellipsoid follows the real dive. Undo the compression of the
   // apparent image before testing it. Keep the calm layer around the
   // swimmer in the same space as the rest of the shallows.

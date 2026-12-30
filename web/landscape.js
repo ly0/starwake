@@ -73,6 +73,7 @@ import { chartMatrix, terrainRing } from './underfoot.js'
 import { spatter } from './spatter.js'
 import { localPoint } from './terrainkit.js'
 import { wetApron } from './rainmirror.js'
+import { waterMirror } from './planarwater.js'
 import { cloudPass } from './billow.js'
 import { primaryField } from './distant.js'
 import { candidates, acquire, pointOrb } from './skyfinder.js'
@@ -252,6 +253,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
   const peers = new Map()
   const wing = formation(hull)
   scene.add(wing.root)
+  const lake = waterMirror(gl, c, ring, backdrop, [reef?.root, effects.root, probe?.mesh])
   const reflection = wetApron(gl, station, U, ring.film, (node) => {
     if (node === craft.node || node === wing.root) return true
     for (const pilot of peers.values()) if (pilot.node === node) return true
@@ -1032,7 +1034,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     rain?.headlights(station, ring.apron, cam.position)
     // A tree can hide a moving animal. A surveyed outcrop is itself
     // the subject and lives inside a clearing, so never cull it here.
-    land.update(a, h, t, subject > 0, cam, day, light, state.life, options.cut || jumped)
+    const mirror = lake?.prepare(cam, a, h, fine, blend)
+    land.update(a, h, t, subject > 0, cam, day, light, state.life, options.cut || jumped, mirror)
     rain?.shelter?.place(land.root, cam)
     const filter = ring.surface?.material.uniforms.polarizer
     if (filter) filter.value = optic?.polarizer || 0
@@ -1084,11 +1087,13 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       backdrop.system?.observe(gl, cam)
       backdrop.polar?.render(gl, cam)
       lights?.update(gl)
+      lake?.reflect(scene, sky, clouds, fine)
       gl.render(sky, cam)
       terminal?.cover(gl, cam)
       try {
         ring.draw(gl, scene, cam)
       } finally {
+        lake?.finish()
         // The reflection camera and auxiliary passes have their own view.
         terminal?.cover(gl)
       }
@@ -1193,6 +1198,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       sedimentFlow?.dispose()
       boiling?.dispose()
       reflection?.dispose()
+      lake?.dispose()
       ring.dispose()
       stones?.dispose()
       cockpit.stop()

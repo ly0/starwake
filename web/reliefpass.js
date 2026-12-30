@@ -125,7 +125,7 @@ export function reliefPass(renderer, device) {
     }
     return true
   }
-  function capture(color, depth, bottom, imprint) {
+  function capture(color, depth, bottom, imprint, reflection) {
     const w = color.width,
       h = color.height
     const submit = (texture) =>
@@ -159,6 +159,23 @@ export function reliefPass(renderer, device) {
       if (bottom) {
         transfer(bedZ, 1)
         submit(bottom)
+      }
+      // Like the canopy capture, copy through the drawing buffer. Never
+      // read pixels into JavaScript or stall the render loop on a fence.
+      if (reflection) {
+        const { source, target } = reflection
+        const { width, height } = target
+        try {
+          gl.viewport(0, 0, width, height)
+          transfer(source, 0)
+          device.queue.copyExternalImageToTexture(
+            { source: gl.canvas, origin: [0, h - height] },
+            { texture: target },
+            [width, height],
+          )
+        } finally {
+          gl.viewport(0, 0, w, h)
+        }
       }
       if (imprint) {
         const { source, target, x, y } = imprint

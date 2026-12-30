@@ -1128,6 +1128,9 @@ vec4 river(vec3 w,out vec4 obstruction){
 ${bankFilm}
 ${waterAnalyzer(false)}
 uniform float filmOpacity,observingDepth,coastGlass,polarizer;
+uniform mat4 waterScreen;
+uniform sampler2D waterImage;
+uniform vec4 waterPlane;
 ${swimmers}
 uniform vec4 jets[12],jetWater[3];
 uniform int jetCount;
@@ -1289,6 +1292,21 @@ void main(){
       color=mix(color,vec3(.907,.956,.94),ramp(foam)*(1.-.92*aerial));
       float lightPass=sunOnSlope(daylight.y)*throughCloud()*districtSun();
       color*=mix(.36,1.,baseLight)*mix(vec3(.54,.65,.78),vec3(1.),lightPass);
+      if(waterPlane.z>.001 && dist<5800.){
+         // During a quality switch only the visible WebGL portion needs
+         // this sample. WebGPU has its own higher frequency wave normal.
+         vec3 p=eyeDiff+cameraPosition;
+         vec4 q=waterScreen*vec4(p,1.);
+         vec2 bend=n.xz*vec2(.058,.115);
+         vec2 uv=.5+.5*q.xy/max(.04,q.w)+bend;
+         vec2 edge=min(uv,1.-uv);
+         float border=smoothstep(.0,.038,min(edge.x,edge.y));
+         float error=abs(p.y+waterPlane.w-waterPlane.x+dot(p.xz,p.xz)*(.5/worldR));
+         float wet=1.-smoothstep(1.25,2.51,error);
+         float share=waterPlane.z*border*wet*(1.-smoothstep(2930.,5750.,dist));
+         float cover=.023+.89*f;
+         color=mix(color,sqrt(max(vec3(0.),texture2D(waterImage,uv).rgb)),share*cover*(1.-ramp(foam)));
+      }
       color+=vec3(1.,.893,.728)*spec*(.23+1.78*crest)*lightPass;
       if(coastGlass>.001 && dist<590. && h<19.){
          // Approximate single transmission using the depth of the wet
@@ -1391,6 +1409,9 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
     formerWeight: { value: 0 },
     bedOffset: { value: new T.Vector3() },
     filmOpacity: { value: 1 },
+    waterScreen: { value: new T.Matrix4() },
+    waterImage: { value: null },
+    waterPlane: { value: new T.Vector4() },
     coastGlass: { value: 0 },
     polarizer: { value: 0 },
     outerRange: { value: 1 },
@@ -1550,6 +1571,7 @@ export function terrainRing(c, light, props, grass, stone, turf, mountain, curre
       ? { material: water, currentMap, last: sheets.lastSheet, bed: sheets.volcanic, matrix: root.matrix }
       : null,
     draw: sheets.draw,
+    shoreline: sheets.shoreline,
     film,
     ridge: sheets.ridge,
     prime: sheets.prime,

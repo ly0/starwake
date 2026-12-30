@@ -457,7 +457,7 @@ export function wilderness(
     return envelope
   }
   const track = c.terrain === 7 && footfalls(c)
-  function update(at, h, t, scope, camera, day, light, life, reset) {
+  function update(at, h, t, scope, camera, day, light, life, reset, mirror) {
     clock.value = t || 0
     clearScope.value = scope
     if (cover) {
@@ -472,7 +472,7 @@ export function wilderness(
     root.visible = !!origin && h < 7900 && rangeBearing(at, origin, c.R).range < 102000
     if (!root.visible) return
     chartMatrix(root.matrix, c, at, origin, h)
-    const views = project(root.matrix, camera, light)
+    const views = project(root.matrix, camera, light, mirror)
     // Standalone viewers without a shadow-only layer retain the union.
     const separate =
       views?.shadow &&

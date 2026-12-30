@@ -210,7 +210,7 @@ void main(){
   #endif
   if(begin>=end)return;
   #ifdef RIDGE_LINE
-    if(behindHill(toGround*ray))return;
+    if(!reflectedSky && behindHill(toGround*ray))return;
   #endif
   // A grazing ray crosses many more cloud cells than a vertical one.
   // Keep the spacing continuous and integrate the fractional last cell.
@@ -219,6 +219,7 @@ void main(){
   float extent=end-begin;
   float steps=mix(24.,52.,smoothstep(5200.,27000.,extent));
   if(hasCells>.5)steps=mix(33.,63.,smoothstep(5300.,28000.,extent));
+  if(reflectedSky)steps*=.68;
   float slice=extent/steps;
   vec3 detail=1.-smoothstep(vec3(.275,.13,.041),vec3(1.08,.61,.244),vec3(slice*.00045));
   float forward=-(viewMatrix*vec4(ray,0.)).z;
@@ -312,7 +313,7 @@ void main(){
   wash=mix(wash,mist,curtain*.947);
   float cutoff=(1.-smoothstep(82000.,153000.,heightEye))*(1.-smoothstep(limit*.56,limit,begin));
   gl_FragDepth=log2(1.+max(180.,onset)*max(.2,forward))/log2(460001.);
-  gl_FragColor=vec4(wash,alpha*abundance()*cutoff);
+  gl_FragColor=vec4(reflectedSky?wash*wash:wash,alpha*abundance()*cutoff);
   if(hasCells>.5)gl_FragColor.rgb*=gl_FragColor.a;
 }
 `

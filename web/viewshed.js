@@ -91,6 +91,9 @@ function scan(box, mesh, i, marked, water, radius, terrain) {
   water.min.set(x0 - sx, seaMin + low * bend, z0 - sz)
   water.max.set(x1 + sx, seaMax + high * bend, z1 + sz)
   water.expandByScalar(guard)
+  // Either height sample can be the active one during a LOD transition.
+  // Leave room for the moving crest at a nearly dry shoreline.
+  return low <= 1.35
 }
 
 // Cover the projected sub-pixel gaps between one edge and its two
@@ -160,7 +163,9 @@ export function screenSheet(geometry, hillsize = 0) {
   function bucket() {
     return { mask: new Uint8Array(blocks), wanted: new Uint8Array(blocks), screen: null, dirty: true }
   }
-  const shore = bucket(),
+  const wetted = new Uint8Array(blocks)
+  const reflected = bucket(),
+    shore = bucket(),
     ocean = bucket(),
     sun = bucket()
   const terrain = hillsize
@@ -174,7 +179,7 @@ export function screenSheet(geometry, hillsize = 0) {
     if (!faces) regular ??= indices()
     const seams = edges ? seamFaces(vertices, posts, edges) : null
     data = { vertices, faces: faces || regular, rows, seams }
-    shore.dirty = ocean.dirty = sun.dirty = true
+    reflected.dirty = shore.dirty = ocean.dirty = sun.dirty = true
     next = 0
   }
   function build(budget, radius, wet) {
@@ -187,11 +192,11 @@ export function screenSheet(geometry, hillsize = 0) {
     const first = next,
       end = Math.min(blocks, first + budget)
     for (; next < end; next++)
-      scan(bounds[next], data, next, marked, wet ? sea[next] : undefined, radius, terrain)
+      wetted[next] = scan(bounds[next], data, next, marked, wet ? sea[next] : undefined, radius, terrain) ? 1 : 0
     return next - first
   }
   geometry.addEventListener('dispose', () => {
-    for (const bin of [shore, ocean, sun]) {
+    for (const bin of [shore, ocean, sun, reflected]) {
       bin.screen?.dispose()
       bin.screen = null
     }
@@ -201,7 +206,7 @@ export function screenSheet(geometry, hillsize = 0) {
   })
   const combined = new T.Box3()
   function select(frustum, x, z, part = 'both', margin) {
-    const bin = part === 'sun' ? sun : part === 'liquid' ? ocean : shore
+    const bin = part === 'sun' ? sun : part === 'liquid' ? ocean : part === 'mirror' ? reflected : shore
     // Only the camera closes the short edges between grid levels.
     // Preserve the shadow caster's original topology on every cut.
     const seams = bin !== sun && data?.seams
@@ -302,7 +307,16 @@ export function screenSheet(geometry, hillsize = 0) {
   function hills() {
     if (data && next === blocks && geometry.index && geometry.drawRange.count !== 0) return terrain
   }
-  return { load, build, select, hills }
+  function nearWater(view, eye, distance) {
+    if (!data || !geometry.index || !geometry.drawRange.count) return false
+    if (next < blocks) return true
+    if (!sea) return false
+    for (let i = 0; i < blocks; i++) {
+      if (wetted[i] && sea[i].distanceToPoint(eye) < distance && view.intersectsBox(sea[i])) return true
+    }
+    return false
+  }
+  return { load, build, select, hills, nearWater }
 }
 
 // The fixed light projection has a different horizon from the camera.
@@ -322,6 +336,35 @@ export function sunSheets(tiles) {
       for (let i = 0; i < layers.length; i++) layers[i].geometry = tiles[i].geometry
     }
   }
+}
+
+// Reflections use a fourth index so a changing mirror frustum never
+// invalidates the main camera or sun masks. All vertex data stays shared.
+export function waterSheets(root, tiles) {
+  const view = new T.Frustum()
+  const grid = new T.Matrix4()
+  const eye = new T.Vector3()
+  function project(camera) {
+    grid.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrix)
+    view.setFromProjectionMatrix(grid)
+  }
+  function visible(camera, distance) {
+    if (!root.visible) return false
+    project(camera)
+    eye.copy(camera.position).applyMatrix4(grid.copy(root.matrix).invert())
+    return tiles.some((tile) => tile.limits.nearWater(view, eye, distance))
+  }
+  function render(renderer, scene, camera) {
+    project(camera)
+    try {
+      for (const tile of tiles)
+        tile.stone.geometry = tile.limits.select(view, tile.left, tile.top, 'mirror', view)
+      renderer.render(scene, camera)
+    } finally {
+      for (const tile of tiles) tile.stone.geometry = tile.geometry
+    }
+  }
+  return { visible, render }
 }
 
 // Bound CPU work while climbing or crossing many tile boundaries. Draw

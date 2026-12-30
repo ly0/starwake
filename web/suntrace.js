@@ -371,11 +371,13 @@ fn main(@builtin(global_invocation_id) gid:vec3u){
 // The presentation pass also carries nine pairs of surface tracks.
 export const springStart = beamStart + 12
 export const groveStart = springStart + 16
-export const lightFrameFloats = groveStart + 16
+export const waterStart = groveStart + 16
+export const lightFrameFloats = waterStart + 4
 export const print =
   frame(
     `airFields:array<vec4f,11>,valves:array<vec4f,8>,shoal:vec4f,swimmers:array<vec4f,18>,${beamFields}
-    tributary:vec4f,bankSide:vec4f,branch:vec4f,plumeBounds:vec4f,`,
+    tributary:vec4f,bankSide:vec4f,branch:vec4f,plumeBounds:vec4f,
+    canopyData:array<vec4f,4>,waterPlane:vec4f,`,
   ) +
   `
 @group(0) @binding(2) var colorMap:texture_2d<f32>;

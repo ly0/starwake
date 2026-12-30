@@ -2,7 +2,7 @@
 // apron. The original sensor still determines the final pixel footprint.
 import * as T from 'three'
 import { fieldPrograms } from './fieldprograms.js'
-export function apronLens({ radius = 124, distance = 316, ceiling = 191, offset = 4.4 } = {}) {
+export function apronLens({ radius = 124, distance = 316, ceiling = 191, offset = 4.4, overscan = 1 } = {}) {
   const n = new T.Vector3(),
     base = new T.Vector3(),
     up = new T.Vector3()
@@ -50,7 +50,12 @@ export function apronLens({ radius = 124, distance = 316, ceiling = 191, offset 
     const p = mirror.projectionMatrix.copy(camera.projectionMatrix)
     const e = p.elements
     // Reflecting the forward and up axes reverses screen-right.
-    e[8] *= -1
+    // Extra film around a water reflection supplies rays displaced
+    // past the real viewport by the wave normals, even during a roll.
+    e[0] /= overscan
+    e[5] /= overscan
+    e[8] /= -overscan
+    e[9] /= overscan
     // Clip the half-space below the tarmac, including tower foundations.
     // z+w defines the near plane. Keep the opposed far corner at z=w.
     plane.constant -= 0.008

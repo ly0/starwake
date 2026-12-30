@@ -1,10 +1,11 @@
 import { groveTarget, groveFrame } from './grovelight.js'
+import { waterResolution, waterOverscan } from './planarwater.js'
 import { portraitCamera } from './telephoto.js'
 import { uploadCurrent } from './flowforms.js'
 import { beamPlate, beamTarget } from './beamtransfer.js'
 import { beamStart } from './beamcode.js'
 import { springFlow, flowFrame, flowTable } from './river.js'
-import { contact, shafts, print, springStart, groveStart, lightFrameFloats } from './suntrace.js'
+import { contact, shafts, print, springStart, groveStart, waterStart, lightFrameFloats } from './suntrace.js'
 import { reliefPass } from './reliefpass.js'
 import { uploadMist } from './mistmap.js'
 import { uploadFroth } from './spindrift.js'
@@ -241,6 +242,13 @@ export async function uplight(renderer, c, onFailure, surface) {
       const grove = groveTarget(device, w, h, wooded, high)
       const sun = beamTarget(device, w, h),
         columns = sun.createView()
+      const size = wooded && surface ? waterResolution(w, h, high) : [1, 1]
+      const shore = device.createTexture({
+        label: 'Shore / reflected daylight',
+        size,
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      })
       const globals = [{ buffer }, depth.createView()]
       const shadeView = shade.createView(),
         raysView = rays.createView()
@@ -276,8 +284,10 @@ export async function uplight(renderer, c, onFailure, surface) {
         froth.createView(),
         columns,
         currents,
+        shore.createView(),
       ])
       targets = {
+        shore,
         grove,
         sun,
         color,
@@ -294,7 +304,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         far,
         high,
         release() {
-          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor, sun, grove])
+          for (const tex of [color, depth, shade, rays, plume, bedColor, bedDepth, waterColor, sun, grove, shore])
             tex.destroy()
         },
       }
@@ -412,8 +422,20 @@ export async function uplight(renderer, c, onFailure, surface) {
           frame[171 + 8 * i] = U.surfaceContacts.value.surfaceHeights[i]
         }
         const imprint = groveFrame(renderer, targets.grove, lamp, c, at, h, cam, frame, groveStart)
+        const lake = complete && surface.mirror
+        const reflected = lake && renderer.properties.get(lake).__webglTexture
+        frame[waterStart + 1] = 0
+        if (reflected) {
+          const plane = surface.material.uniforms.waterPlane.value
+          frame[waterStart] = plane.x
+          frame[waterStart + 1] = plane.y
+          frame[waterStart + 2] = waterOverscan
+        }
         device.queue.writeBuffer(buffer, 0, frame)
-        bridge.capture(color, depth, complete ? targets.bedDepth : null, imprint)
+        bridge.capture(
+          color, depth, complete ? targets.bedDepth : null, imprint,
+          reflected && { source: reflected, target: targets.shore },
+        )
         if (complete && c.terrain !== 2) sea.update(encoder, t)
         dispatch(encoder, shadows, shadowGroup, shade)
         dispatch(encoder, light, rayGroup, rays)

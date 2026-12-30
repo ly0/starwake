@@ -94,10 +94,17 @@ export function surveyViews() {
     pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).multiply(m)
     f.setFromProjectionMatrix(pv)
   }
+  const reflection = new T.Frustum()
+  const union = {
+    intersectsBox: (box) => view.intersectsBox(box) || reflection.intersectsBox(box),
+    intersectsSphere: (sphere) => view.intersectsSphere(sphere) || reflection.intersectsSphere(sphere),
+  }
   const eye = { view, shadow: null }
-  return (matrix, camera, light) => {
+  return (matrix, camera, light, mirror) => {
     if (!camera) return null
     local(view, camera, matrix)
+    if (mirror) local(reflection, mirror, matrix)
+    eye.view = mirror ? union : view
     eye.shadow = null
     if (light?.castShadow) {
       // This is the same orthographic camera used by the renderer.

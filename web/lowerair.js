@@ -49,6 +49,7 @@ export const opticsField = `
 varying vec2 windowXY;
 uniform sampler2D grain;
 uniform mat3 globalFrame, lookRay;
+uniform bool reflectedSky;
 uniform vec3 daylight, mist, upper;
 uniform float groundAir, starTime, worldR, heightEye, dust, kind, baseLight;
 const float pi=3.14159265359;
@@ -358,7 +359,8 @@ void main(){
  #endif
  // Overcast attenuates the direct disk before the cloud pass.
  col=mix(col,mix(mist,upper,smoothstep(.0,.75,ray.y)),storm.y*.72);
- gl_FragColor=vec4(col,1.);
+ // The mirror target holds linear light alongside standard materials.
+ gl_FragColor=vec4(reflectedSky?col*col:col,1.);
 }
 `
 
@@ -434,6 +436,7 @@ export function airLight(c, assets) {
   const kin = assets.family ? undefined : assets.kin
   const uniforms = {
     lookRay: { value: new T.Matrix3() },
+    reflectedSky: { value: false },
     globalFrame: { value: new T.Matrix3() },
     grain: { value: assets.grain },
     planetPaint: { value: assets.ground },

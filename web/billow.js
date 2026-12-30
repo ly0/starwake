@@ -82,7 +82,7 @@ export function cloudPass(veil, cloud, uniforms, ridge, terminal) {
     // reconstruction and partial pixel coverage on an MSAA surface.
     u.margin.value = 4.2 * Math.hypot(1 / (w * p[0]), 1 / (h * p[5])) + 0.00015
   }
-  let sheet
+  const sheets = []
   if (volume) {
     cloud.material.depthWrite = true
     cloud.material.blending = T.NoBlending
@@ -135,17 +135,22 @@ export function cloudPass(veil, cloud, uniforms, ridge, terminal) {
     const prior = gl.getRenderTarget()
     const width = prior?.width || gl.domElement.width
     const height = prior?.height || gl.domElement.height
-    const scale = Math.min(1, Math.sqrt((fine ? 549000 : 243000) / (width * height)))
+    // Mirror and main camera have different resolutions. Keep their
+    // targets separate to avoid reallocating both on every frame.
+    const reflection = !!uniforms.reflectedSky?.value
+    const budget = reflection ? (fine ? 109000 : 54700) : fine ? 549000 : 243000
+    const scale = Math.min(1, Math.sqrt(budget / (width * height)))
     const w = Math.max(1, Math.round(scale * width)),
       h = Math.max(1, Math.round(scale * height))
+    let sheet = sheets[+reflection]
     if (!sheet || sheet.width !== w || sheet.height !== h) {
       sheet?.dispose()
       const depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType)
-      sheet = new T.WebGLRenderTarget(w, h, { depthTexture })
-      layer.children[0].material.uniforms.haze.value = sheet.texture
-      layer.children[0].material.uniforms.depth.value = depthTexture
+      sheets[+reflection] = sheet = new T.WebGLRenderTarget(w, h, { depthTexture })
     }
-    trace(cam, w, h)
+    layer.children[0].material.uniforms.haze.value = sheet.texture
+    layer.children[0].material.uniforms.depth.value = sheet.depthTexture
+    if (!reflection) trace(cam, w, h)
     gl.setRenderTarget(sheet)
     gl.clear()
     gl.render(veil, cam)
@@ -159,7 +164,7 @@ export function cloudPass(veil, cloud, uniforms, ridge, terminal) {
     },
     dispose() {
       profile?.dispose()
-      sheet?.dispose()
+      for (const sheet of sheets) sheet?.dispose()
       layer.children[0]?.material.dispose()
       layer.clear()
     },

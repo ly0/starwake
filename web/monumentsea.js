@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { apronLens } from './rainmirror.js'
 
-// The regular water trace only sees objects inside the main camera. Draw
-// the reflected structures with a second camera to recover the skyward
-// out-of-frame half of the towers, even on a low pass under the sluice.
+// Above the local water pass, continue the towers' reflection out to
+// the district perimeter. On a low pass, retain just the foundation
+// foam and falls. The mirror of the bay already includes the towers.
 const vertex = `
  varying vec2 uv0;
  void main(){
@@ -17,7 +17,7 @@ const water = `
  uniform sampler2D mirrorMap,groundRange,coast;
  uniform highp sampler3D grain;
  uniform mat4 viewWorld,localView,unproject;
- uniform float logRange,level,planet,sun,t,fade,working;
+ uniform float logRange,level,planet,sun,t,fade,working,distant;
  void main(){
   float d=texelFetch(groundRange,ivec2(gl_FragCoord.xy),0).r;
   vec3 ray=(unproject*vec4(uv0*2.-1.,1.,1.)).xyz;
@@ -40,7 +40,7 @@ const water = `
   vec2 uv=vec2(1.-uv0.x,uv0.y)+bend;
   float visible=smoothstep(0.,.012,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
   float blur=mix(.9,2.34,view)+abs(pull)*3.41;
-  vec4 echoed=textureLod(mirrorMap,uv,blur);
+  vec4 echoed=distant>.001?textureLod(mirrorMap,uv,blur)*distant:vec4(0.);
   float alpha=echoed.a*visible*(.169+.56*pow(1.-view,3.1));
   vec3 light=echoed.rgb/max(.003,echoed.a);
   light=light*vec3(.71,.84,.939)+vec3(.004,.012,.017)*(.34+.76*sun);
@@ -122,6 +122,7 @@ export function seaImage(gl, c, grain) {
     t: { value: 0 },
     fade: { value: 0 },
     working: { value: 0 },
+    distant: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     uniforms: u,
@@ -152,42 +153,46 @@ export function seaImage(gl, c, grain) {
         u.coast.value?.dispose()
         u.coast.value = coastMask(site)
       }
-      const { width: w, height: h } = gl.domElement
-      const ratio = Math.min(0.45, Math.sqrt(182000 / (w * h)))
-      const width = Math.max(16, Math.round(w * ratio)),
-        height = Math.max(16, Math.round(h * ratio))
-      if (target.width !== width || target.height !== height) target.setSize(width, height)
-      const prior = gl.getRenderTarget(),
-        opacity = gl.getClearAlpha(),
-        hide = []
-      gl.getClearColor(colour)
-      const shadow = gl.shadowMap,
-        automatic = shadow.autoUpdate,
-        queued = shadow.needsUpdate
-      try {
-        shadow.needsUpdate = shadow.autoUpdate = false
-        for (const child of world.children) {
-          if (child.visible && child !== root && !child.isLight) {
-            hide.push(child)
-            child.visible = false
+      const mask = (cam.userData.waterCoverage || 0) * (1 - T.MathUtils.smoothstep(site.range, 2700, 5590))
+      u.distant.value = 1 - mask
+      if (u.distant.value > 0.001) {
+        const { width: w, height: h } = gl.domElement
+        const ratio = Math.min(0.45, Math.sqrt(182000 / (w * h)))
+        const width = Math.max(16, Math.round(w * ratio)),
+          height = Math.max(16, Math.round(h * ratio))
+        if (target.width !== width || target.height !== height) target.setSize(width, height)
+        const prior = gl.getRenderTarget(),
+          opacity = gl.getClearAlpha(),
+          hide = []
+        gl.getClearColor(colour)
+        const shadow = gl.shadowMap,
+          automatic = shadow.autoUpdate,
+          queued = shadow.needsUpdate
+        try {
+          shadow.needsUpdate = shadow.autoUpdate = false
+          for (const child of world.children) {
+            if (child.visible && child !== root && !child.isLight) {
+              hide.push(child)
+              child.visible = false
+            }
           }
-        }
-        for (const child of root.children) {
-          if (child.visible && child !== site.root) {
-            hide.push(child)
-            child.visible = false
+          for (const child of root.children) {
+            if (child.visible && child !== site.root) {
+              hide.push(child)
+              child.visible = false
+            }
           }
+          gl.setRenderTarget(target)
+          gl.setClearColor(0, 0)
+          gl.clear()
+          gl.render(world, mirror)
+        } finally {
+          for (const child of hide) child.visible = true
+          shadow.autoUpdate = automatic
+          shadow.needsUpdate = queued
+          gl.setRenderTarget(prior)
+          gl.setClearColor(colour, opacity)
         }
-        gl.setRenderTarget(target)
-        gl.setClearColor(0, 0)
-        gl.clear()
-        gl.render(world, mirror)
-      } finally {
-        for (const child of hide) child.visible = true
-        shadow.autoUpdate = automatic
-        shadow.needsUpdate = queued
-        gl.setRenderTarget(prior)
-        gl.setClearColor(colour, opacity)
       }
       u.groundRange.value = depth
       u.viewWorld.value.copy(cam.matrixWorld)
