@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishMap, plateShader } from './finishgrain.js'
 import { airportStock, surfacePrint } from './surfacestock.js'
 
 // These meshes are already in metres. Read the surface in the component's
@@ -143,7 +144,7 @@ const wrap = `
 
 export function terminalFinish(metal, terrain) {
   const look = {}
-  const bind = {}
+  const bind = { swFinishMap: finishMap(metal) }
   for (const name of ['swPlate', 'swRock', 'swRecess', 'swBrushed', 'swTimber', 'swFinish', 'swJoinery']) {
     const fallback = ['swFinish', 'swJoinery'].includes(name) ? new T.Vector3() : null
     bind[name] = {
@@ -164,6 +165,7 @@ export function terminalFinish(metal, terrain) {
         '#include <color_vertex>\n swMetal=color.rgb;swNormal=normal;swGrain=uv;',
       )
     shader.fragmentShader =
+      plateShader +
       surfacePrint +
       finish +
       shader.fragmentShader
@@ -176,6 +178,8 @@ export function terminalFinish(metal, terrain) {
         float metalFraction=clamp(.496-.216*colorCoat+.097*scuff-.29*nick,.035,.863);
         metalnessFactor=mix(metalnessFactor,metalFraction*press*(1.-castLevel),activeSkin);
         normal=sheetRelief(normal,-vViewPosition,workHeight);
+      weatherPlate(anchor,1.53,castLevel,rainwater,activeSkin*press*(1.-rubber)*(1.-veneer),
+                   -vViewPosition,normal,diffuseColor.rgb,roughnessFactor,metalnessFactor);
       `,
         )
         .replace(

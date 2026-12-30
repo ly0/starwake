@@ -11,6 +11,7 @@ import { looseEdge } from './rockfoot.js'
 import { regolith } from './regolith.js'
 import { scoria } from './scoria.js'
 import * as T from 'three'
+import { finishShader } from './finishgrain.js'
 import { jitter, saturate, tau } from './crust.js'
 
 const pigments = [0x76695e, 0x565457, 0x58463d, 0x95adc1, 0x858184, 0xb76e40, 0x43484d, 0x79766c]
@@ -721,6 +722,12 @@ const pigment = `
      diffuseColor.rgb*=mix(vec3(.91,.92,.93),vec3(.63,.76,.876),wick);
      rockFilm=max(rockFilm,.852*wick);
   }
+  // The glacier, translucent minerals and survey beacons have authored
+  // finishes of their own. Exposed chips of ordinary rock are dielectrics.
+  float mineralSkin=float(landscapeType!=3. && sampleFinish.w<.5)*(1.-frost);
+  Grain crystal=surfaceGrain(p,facet,1.,.679);
+  float cleavage=mineralSkin*crystal.wear;
+  diffuseColor.rgb*=1.+mineralSkin*.53*crystal.rough-.55*cleavage;
   diffuseColor.rgb*=1.-rockFilm*vec3(.44,.38,.33);
 `
 
@@ -757,6 +764,7 @@ const normal = `
     vec3 grad=dot(chipsAt.tilt,dFdx(metres))*ra+dot(chipsAt.tilt,dFdy(metres))*rb;
     normal=normalize(normal-sign(area)*grad/max(1e-9,abs(area))*(.84-.65*frost));
   #endif
+  normal=grainNormal(normal,-vViewPosition,metres,crystal.slope,mineralSkin*(.67-.51*rockFilm));
 `
 export function weatherStone(shader, c, stones, storm, clock) {
   if (clock?.waterTable) {
@@ -786,6 +794,7 @@ export function weatherStone(shader, c, stones, storm, clock) {
   }
   shader.uniforms.landscapeType = { value: c.terrain }
   shader.fragmentShader =
+    finishShader +
     'uniform vec4 showers;\n' +
     stoneVaryings +
     mineralTiles +
@@ -800,7 +809,7 @@ export function weatherStone(shader, c, stones, storm, clock) {
         '#include <metalnessmap_fragment>',
         `
         #include <metalnessmap_fragment>
-        if(sampleFinish.w>.5)metalnessFactor=sampleFinish.y;
+        metalnessFactor=sampleFinish.w>.5?sampleFinish.y:0.;
       `,
       )
       .replace(
@@ -864,6 +873,11 @@ export function weatherStone(shader, c, stones, storm, clock) {
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor-varnish,.207,rockFilm);',
+        `
+        #include <roughnessmap_fragment>
+        float splitFace=clamp(roughnessFactor-varnish+
+            mineralSkin*(.029+.427*crystal.rough+.051*raggedness)+.121*cleavage,.086,.98);
+        roughnessFactor=mix(splitFace,.207+.093*cleavage,rockFilm);
+      `,
       )
 }

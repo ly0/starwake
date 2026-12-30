@@ -735,6 +735,15 @@ Surface readGround(vec3 spot, float depositWeight,mat3 groundAxes) {
   vec3 relief=rockSlope(spot,cliff,chalk)+scanned*.86;
   if(kind==4.)relief=mix(scanned*.78,relief,.339+.285*chalk);
   if(kind==3.)relief=mix(scanned*.94,relief,.26+.48*chalk);
+  // Fragmented rock and the clasts in the face share the same slopes.
+  // Keep the smoother ice, ash, landing aprons and lava crust intact.
+  float rockFace=float(kind==7.||kind==0.||kind==1.||kind==6.)*
+                 chalk*(1.-pavement)*(1.-diffuseSky);
+  float granular=clamp(length(relief)*2.6+.45*joint+.26*talus,0.,1.);
+  float cavity=rockFace*granular;
+  pigment*=1.-cavity*vec3(.077,.067,.051);
+  rough=mix(rough,clamp(.646+.26*granular+.13*(w-.42),.5,.97),rockFace*.74);
+  relief*=1.+.32*cavity;
   relief*=1.-.906*pavement;
   return Surface(pigment*pigment,relief,melt*(1.-pavement),rough,pavement);
 }
@@ -794,7 +803,7 @@ const perturb = `
 `
 
 function bedMaterial(shared) {
-  const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0.027, fog: false })
+  const m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.91, metalness: 0, fog: false })
   if (shared.puddleMatrix) m.defines.APRON_REFLECTIONS = 1
   if (shared.icePole) m.defines.AURORAL_ICE = 1
   if (shared.alpineTiles) m.defines.BEDROCK = 1

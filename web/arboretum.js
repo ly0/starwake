@@ -2,6 +2,7 @@ import { wetCanopy } from './leafrain.js'
 import { apparentShelf } from './waterlens.js'
 // All large features correspond to radar objects. Distant silhouettes,
 // close bark, scarps and ice are different meshes of the same instance.
+import { finishMap } from './finishgrain.js'
 import { canopyLight } from './canopylight.js'
 import { skyProbes } from './skylattice.js'
 import { frost } from './snowfall.js'
@@ -162,6 +163,7 @@ function stoneLayer(
     : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.026 })
   // Depth test the silhouette against the terrain and blend its last
   // few hundred metres. Do not punch holes in distant trees and rocks.
+  const grain = wood ? null : finishMap(m)
   if (minerals) m.defines.BEDROCK = 1
   if (!wood && clock.rubble) {
     m.defines.STONE_SCAN = 1
@@ -268,6 +270,7 @@ function stoneLayer(
       s.fragmentShader = 'varying vec3 instancePoint;\n' + s.fragmentShader
       return
     }
+    s.uniforms.swFinishMap = grain
     weatherStone(s, c, minerals, clock.storm, clock)
     frost(s, clock.flurry, 'mineral')
   }

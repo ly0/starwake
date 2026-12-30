@@ -1,6 +1,6 @@
 {
- "ver": "0.515.0",
- "source": "26379b92f7cc6eb773d189f3e9f49ded39de80c6c6e5f2b0cfe7e48294d6c026",
+ "ver": "0.515.1",
+ "source": "6b79c3102338fcaf3aaa726e8c15dbb866c88b92a41552c32282409ae781df28",
  "stock": "901c0c238433309f749a4f67dad429fdbec5bbb2caea7251138112d0ef418498",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
@@ -39,7 +39,7 @@
   "web/satelliteworks.js": "d55f9f869e2b569354be72e9dce81c5a8e5311811ec170158cfb705694ffd834",
   "web/industrialports.js": "5a802e00a2a02ea535aad42ae355dc4f001cb0719c1641ab1eb67789629f9426",
   "web/dockmouth.js": "0d2fc6e647049c382fa7085a94e291e906bb3879a76ab1d3a94c0602b8211057",
-  "web/rolledplate.js": "a0ef89ca51f3c224b7d5ebac745e06b15534403db110cf714a4d892a6846252c",
+  "web/rolledplate.js": "d295ed965f550a0c51e26748c58024c219227468ef39cf3cba807384bf03f43a",
   "web/media/yards/precincts.png": "8c4db18894049ff55fd119a7db191465a90aabcd915c040662aed19e4c5079f5",
   "web/armouredports.js": "e3991a50f812b08d51e9e750f3f297bd350a25ad05357d77c9e3e1d48b9ac7f8",
   "web/cladding.js": "fd576cf15438002da10d09afac7350651caa9183ec99ed6fed235db605939744",

@@ -2,6 +2,7 @@
 // actual seals. The fabric, glass, trim and inspector lights use the
 // same skin matrices, including in the landing lights' shadow pass.
 import * as T from 'three'
+import { finishMap, finishShader } from './finishgrain.js'
 import { waysides } from './yardroads.js'
 import { waitsAt } from './wayside.js'
 import { platformView } from './flightbuffer.js'
@@ -135,7 +136,10 @@ function suitMaterial(slot, sky) {
   const wearer = { value: new T.Vector2(1, 0.246) }
   material.userData.apron = apron
   material.userData.wearer = wearer
+  const relief = finishMap(material)
+  const tailoring = 'varying vec3 fabricAxis, platformPoint; varying vec2 platformX; varying float part;\n'
   material.onBeforeCompile = (s) => {
+    s.uniforms.swFinishMap = relief
     s.uniforms.wearer = wearer
     s.uniforms.apronLight = apron
     s.uniforms.dye = accent
@@ -144,8 +148,19 @@ function suitMaterial(slot, sky) {
     s.uniforms.airDome = sky?.upper || { value: new T.Vector3(0.09, 0.257, 0.558) }
     s.uniforms.visorWet = sky?.storm || { value: new T.Vector4() }
     s.vertexShader =
+      tailoring +
       'uniform vec2 wearer; uniform vec4 apronLight; attribute vec3 tag; varying vec3 cover,stitch; varying float lamp;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncover=tag;stitch=position;')
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        cover=tag;
+        // Each rigid group starts in the joint's own rest frame.
+        stitch=position;
+        fabricAxis=normal;
+        part=skinIndex.x>8.5?skinIndex.x-6.:skinIndex.x;
+      `,
+      )
     s.vertexShader = s.vertexShader.replace(
       '#include <skinning_vertex>',
       `
@@ -156,6 +171,8 @@ function suitMaterial(slot, sky) {
        mat2 face=mat2(cs,-sn,sn,cs);
        vec3 cloth=wearer.x*transformed+vec3(.0,wearer.y,.0);
        cloth.xz=apronLight.xy+face*cloth.xz;
+       platformPoint=cloth;
+       platformX=normalize((mat3(modelMatrix)*vec3(cs,0.,sn)).xz);
        lamp=0.;
        if(wearer.x<.99){
          // Soft strip lighting in the low-floor section, with a short
@@ -179,6 +196,8 @@ function suitMaterial(slot, sky) {
    `,
     )
     s.fragmentShader =
+      finishShader +
+      tailoring +
       'uniform vec3 dye,sunAxis,airTint,airDome; uniform vec4 visorWet; varying vec3 cover,stitch; varying float lamp;\n' +
       s.fragmentShader
     s.fragmentShader = s.fragmentShader
@@ -192,22 +211,51 @@ function suitMaterial(slot, sky) {
       vec2 uvSeam=vec2(stitch.y,(stitch.x+stitch.z)) * 3141.5926;
       vec2 fall=1.-smoothstep(vec2(.7),vec2(3.),fwidth(uvSeam));
       float weave=dot(cos(uvSeam),fall);
-      diffuseColor.rgb*=1.+.053*weave*(1.-coating);
-      diffuseColor.rgb*=1.-visorWet.z*.178;
+      float fabric=(1.-coating)*(1.-cover.x);
+      float dyeRatio=paintCode.r/max(.002,paintCode.g);
+      float bare=smoothstep(.79,.853,dyeRatio)*(1.-smoothstep(.937,1.,dyeRatio))
+                *smoothstep(.013,.102,paintCode.r)*fabric;
+      float casing=max(cover.z,smoothstep(.955,1.,dyeRatio)*smoothstep(.19,.54,paintCode.g))*fabric;
+      float palm=1.-step(.25,abs(part-5.));
+      float boot=(1.-step(.25,abs(part-8.)))*smoothstep(-.085,-.061,stitch.y);
+      float leather=max(palm,boot)*(1.-cover.z)*(1.-bare)*fabric;
+      float cloth=clamp(fabric-leather-casing-bare,0.,1.);
+      float guard=clamp(casing+bare,0.,1.);
+      vec3 local=stitch+vec3(.041,.583,.713)*part;
+      Grain grain=surfaceGrain(local,fabricAxis,guard>.5||coating>.5?0.:2.,mix(6.34,2.77,guard));
+      float buff=leather*smoothstep(.041,.075,length(stitch.xz));
+      float cut=grain.wear*(guard*.66+.17*leather);
+      float patina=grain.rough;
+      vec3 hide=mix(vec3(.025,.014,.009),vec3(.181,.10,.055),smoothstep(.0,.112,paintCode.g));
+      hide*=clamp(.94+.61*patina-.67*grain.wear+.25*buff,.33,1.35);
+      diffuseColor.rgb=mix(diffuseColor.rgb,hide,leather*.92);
+      diffuseColor.rgb*=1.+(.151*weave+.7*patina)*cloth+guard*(.57*patina-.108);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.507,.46,.373),cut*.8);
+      diffuseColor.rgb*=1.-visorWet.z*(.12+.23*leather+.094*cloth);
    `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(.757-.28*visorWet.z-.203*cover.z,.124,coating);
+      float dry=.837-.326*casing-.47*bare-.162*leather-.196*buff;
+      dry+=patina*(.19+.36*guard+.33*leather)-cut*.184;
+      roughnessFactor=mix(clamp(dry-.27*visorWet.z,.162,.953),.108+grain.wear*.195,coating);
    `,
       )
       .replace(
         '#include <metalnessmap_fragment>',
         `
       #include <metalnessmap_fragment>
-      metalnessFactor=mix(.131,.45,coating);
+      metalnessFactor=clamp(bare*.89+cut*.84,.0,.93);
+   `,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `
+      #include <normal_fragment_maps>
+      float emboss=.28*cloth+.72*leather+.51*guard+.057*coating;
+      normal=grainNormal(normal,-vViewPosition,stitch,grain.slope,emboss*(1.-.61*visorWet.z));
    `,
       )
       .replace(
@@ -216,21 +264,47 @@ function suitMaterial(slot, sky) {
       #include <emissivemap_fragment>
       totalEmissiveRadiance+=paintCode*cover.x*1.57;
       totalEmissiveRadiance+=lamp*(diffuseColor.rgb+.023)*vec3(1.374,.932,.611);
+      vec3 eye=normalize(vViewPosition);
+      vec3 scene=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+      float cosine=clamp(dot(normal,eye),0.,1.);
+      float day=smoothstep(-.14,.2,sunAxis.y);
+      float wash=.067+.933*day;
+      float horizon=smoothstep(-.073,.071,scene.y);
+      vec3 skyline=mix(airTint,airDome,smoothstep(.0,.89,scene.y));
+      float rim=smoothstep(-.99,.0,scene.y);
+      vec3 ground=mix(vec3(.028,.038,.046),vec3(.22,.27,.31),rim);
+      vec3 port=mix(ground*wash,skyline,horizon);
+      vec3 glint=grazingLight(diffuseColor.rgb,metalnessFactor,roughnessFactor,cosine);
+      totalEmissiveRadiance+=glint*port*(.18*cloth+.69*leather+.86*guard);
       if(coating>.5){
-         vec3 eye=normalize(vViewPosition);
-         vec3 scene=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-         float fresnel=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
-         vec3 skyline=mix(airTint,airDome,smoothstep(0.,.82,scene.y));
-         float horizon=smoothstep(-.05,.051,scene.y);
-         vec3 port=mix(vec3(.022,.031,.05),skyline,horizon);
-         float ice=pow(max(.0,dot(scene,sunAxis)),149.);
-         vec3 glaze=mix(vec3(.31,.699,.864),vec3(.99,.69,.245),smoothstep(.0,.75,fresnel));
-         totalEmissiveRadiance+=port*glaze*(.74+.35*fresnel)+ice*vec3(1.7,1.4,.84);
+         // Project the lane and platform onto the convex visor. Off-axis
+         // highlights slide across the glass as the helmet turns.
+         vec2 lateral=vec2(dot(scene.xz,platformX),dot(scene.xz,vec2(-platformX.y,platformX.x)));
+         vec2 deck=platformPoint.xz+lateral*min(32.,platformPoint.y/max(.021,-scene.y));
+         float lane=abs(abs(deck.x)-1.37);
+         float road=1.-smoothstep(1.31,1.38,abs(deck.x));
+         float runway=1.-smoothstep(.047,.133,lane);
+         float dash=1.-smoothstep(.17,.28,abs(fract(deck.y*.66)-.5));
+         float paint=max(runway,dash*(1.-smoothstep(.041,.124,abs(deck.x))));
+         float groundView=1.-smoothstep(-.39,-.063,scene.y);
+         port=port*(1.-.57*road*groundView)+wash*paint*groundView*vec3(.81,.77,.58);
+         float band=exp(-min(48.,abs(scene.y+.112)*18.));
+         port+=vec3(.091,.159,.174)*wash*band;
+         float fresnel=pow(1.-cosine,3.);
+         float sun=pow(max(.0,dot(scene,sunAxis)),157.)*(1.-visorWet.y);
+         vec3 glaze=mix(vec3(.246,.65,.84),vec3(.98,.68,.24),smoothstep(.0,.73,fresnel));
+         float roof=smoothstep(.15,.33,scene.y);
+         float pane=abs(fract(lateral.x*2.03+.34*lateral.y)-.5);
+         float strip=1.-smoothstep(.029,.067,abs(scene.y-.49));
+         vec3 canopy=mix(airDome,skyline*.24,smoothstep(.29,.89,scene.y));
+         port=mix(port,canopy,roof*(.57+.38*smoothstep(.413,.45,pane)));
+         port+=vec3(1.,.813,.596)*strip*(1.-smoothstep(.33,.395,pane))*(.32+.46*lamp);
+         totalEmissiveRadiance+=port*glaze*(.47+.99*fresnel)+sun*vec3(1.57,1.27,.84);
       }
    `,
       )
   }
-  material.customProgramCacheKey = () => 'marshal-shell'
+  material.customProgramCacheKey = () => 'marshal-grain-1'
   return material
 }
 

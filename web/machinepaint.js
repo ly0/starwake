@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishMap, plateShader } from './finishgrain.js'
 import { surfacePrint, toolStock } from './surfacestock.js'
 import { shopPrint } from './shoplight.js'
 
@@ -9,8 +10,9 @@ import { shopPrint } from './shoplight.js'
 export function machinePaint(feed, carriesOre) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.64, metalness: 0.27 })
   const stock = toolStock(mat, carriesOre)
+  stock.swFinishMap = finishMap(mat)
   mat.name = 'Mill / enamel, burnished tools and broken ore'
-  mat.customProgramCacheKey = () => 'sw-press-tools-1'
+  mat.customProgramCacheKey = () => 'sw-press-tools-2'
   const local = `
     varying vec4 toolUV;
     varying vec3 toolNormal;
@@ -34,6 +36,7 @@ export function machinePaint(feed, carriesOre) {
       )
     s.fragmentShader =
       local +
+      plateShader +
       surfacePrint +
       shopPrint +
       `
@@ -82,7 +85,7 @@ export function machinePaint(feed, carriesOre) {
       float rain=clamp(max(stackRain.x,stackRain.z),0.,1.);
       float wet=rain*(.25+.75*max(.0,faceN.y))*(.44+.56*smoothstep(-.082,.05,casting));
       float relief=mix(.0091*pitting+.0066*grain,.037*grain,rock)*nearTool;
-      float polish=mix(.18+.485*tin,.122+.27*smoothstep(.046,.287,grain),rock);
+      float polish=mix(.16+.576*tin,.082*smoothstep(.12,.287,grain),rock);
       float finish=mix(.576+.13*soot-.289*tin-.41*grain,.689-.891*grain,rock);
       diffuseColor.rgb=mix(enamel,ore,rock)*(1.-(.29+.17*rock)*wet);
     `,
@@ -106,6 +109,8 @@ export function machinePaint(feed, carriesOre) {
           `
       #include <normal_fragment_maps>
       normal=sheetRelief(normal,-vViewPosition,relief);
+      weatherPlate(metre,.771,rock,wet,(1.-pilotLamp)*(1.-refractory),
+                   -vViewPosition,normal,diffuseColor.rgb,roughnessFactor,metalnessFactor);
     `,
         )
         .replace(
@@ -119,9 +124,9 @@ export function machinePaint(feed, carriesOre) {
       vec3 sky=mix(vec3(.051,.058,.044),vec3(.478,.636,.769),smoothstep(-.179,.13,R.y));
       sky=mix(sky,vec3(.151,.333,.496),smoothstep(.13,.713,R.y));
       sky+=glint*vec3(.774,.623,.529);
-      vec3 indirect=sky*(.084+.916*skyLight)*(.21+.79*grazed);
-      indirect*=.057+.32*polish+.19*wet;
-      outgoingLight+=indirect*(1.-.79*roughnessFactor);
+      vec3 brdf=grazingLight(diffuseColor.rgb,metalnessFactor,roughnessFactor,dot(V,normal));
+      vec3 indirect=sky*(.084+.916*skyLight)*brdf;
+      outgoingLight+=indirect*(.67+.12*grazed+.21*wet);
       outgoingLight=shopLight(toolPosition,toolNormal,diffuseColor.rgb,outgoingLight);
       outgoingLight+=base*(pilotLamp*shopLights+refractory*shopKiln);
       #include <opaque_fragment>

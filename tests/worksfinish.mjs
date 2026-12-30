@@ -74,8 +74,16 @@ await game(
       const count = () => find(shops.root, 'Surface box').count
       const grid = () => sheet(body(shops.root)).shopGrid.value
       if (grid() || find(shops.root, 'Equipment markings').visible) throw Error('high-altitude detail')
-      // Charge the renderer's fallback volume and target to the baseline.
-      const base = gl.info.memory.textures
+      // The first draw allocates the mip chain before the network
+      // sheets arrive. Only the fallback volume and target outlive it.
+      const bank = sheet(body(shops.root)).swFinishMap.value
+      if (!bank.isDataArrayTexture || bank.image.depth !== 3 || !bank.generateMipmaps)
+        throw Error('missing finish layers')
+      if (sheet(find(mount, 'Mill metal').material).swFinishMap.value !== bank)
+        throw Error('duplicate finish layers')
+      let releases = 0
+      bank.addEventListener('dispose', () => releases++)
+      const base = gl.info.memory.textures - 1
       const far = count()
       tune(74)
       const near = count()
@@ -108,7 +116,7 @@ await game(
       mount.visible = true
       world.remove(shops.root)
       shops.dispose()
-      if (unloaded) throw Error('mill lost its stock')
+      if (unloaded || releases) throw Error('mill lost its stock')
       cam.position.set(-2, 8, 7)
       cam.lookAt(3.71, 3.67, 0)
       yard.update(1023, 2, 32)
@@ -129,12 +137,16 @@ await game(
       if (unloaded || requests.length !== nearby) throw Error('sheets reloaded by upgrade')
       yard.dispose()
       world.remove(mount)
+      if (releases !== 1 || gl.info.memory.textures !== base) throw Error('mill maps still resident')
       const released = maps.every((m) => m.image.width === 0)
       fail = true
       const missing = create()
       cam.position.set(-14, 12, 16)
       cam.lookAt(0, 5.9, 0)
       missing.update([0, 0], 43, 1, 1)
+      const next = sheet(body(missing.root)).swFinishMap.value
+      if (next === bank) throw Error('reusing a disposed texture')
+      next.addEventListener('dispose', () => releases++)
       const stopped = await body(missing.root).userData.ready
       const backup = frame()
       let drawn = 0
@@ -162,6 +174,7 @@ await game(
         heat,
         fresh,
         unloaded,
+        releases,
         released,
         stopped,
         drawn,
@@ -181,6 +194,7 @@ await game(
     )
     assert(result.wet > 12000 && result.heat > 4300 && result.repeat < 20)
     assert.equal(result.unloaded, 3)
+    assert.equal(result.releases, 2)
     assert.equal(result.released, true)
     assert.deepEqual(result.stopped, [false, true, true])
     assert(result.drawn > 27000 && result.missingPlate > 6700)

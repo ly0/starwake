@@ -2,6 +2,7 @@
 // The camera origin changes every frame. All three fields stay attached to
 // the surveyed site, including the indirect light on the moving machinery.
 import * as T from 'three'
+import { finishMap, plateShader } from './finishgrain.js'
 import { surfacePrint, surfaceStock } from './surfacestock.js'
 import { occluders } from './yardshade.js'
 import { fadeSunShadow } from './shadowfade.js'
@@ -287,7 +288,9 @@ const lighting = `
  vec3 patinaSky=horizon*(.141+millSun*.8)+solar*millSun*highlight*1.9;
  vec3 bounce=yardIrradiance(millPoint+wn*39.);
  vec3 indirect=max(bounce*.34,bounce*1.57-yardIrradiance(millPoint-wn*82.)*.76);
- outgoingLight+=patinaSky*(.015+gloss*gloss*.089+fresnel*.242)*(1.-.51*patina);
+ vec3 plated=grazingLight(diffuseColor.rgb,metalnessFactor,roughnessFactor,
+                          dot(normal,normalize(vViewPosition)));
+ outgoingLight+=patinaSky*(plated*.57+fresnel*.116)*(1.-.53*patina);
  if(reflective){
   float stripe=.77+.19*smoothstep(.06,.18,abs(fract(room.y*.13)-.5))-.31*joint;
   outgoingLight=mix(outgoingLight,patinaSky*stripe*(.33+.52*fresnel+.37*highlight)+.12*albedo,.7-.35*wear);
@@ -318,6 +321,7 @@ export function monumentPaint(plan, terrain, sky, lights) {
   const age = plan.stage === 0 ? 0.98 : plan.ancient ? 0.46 : 0.096
   const uniforms = {
     ...surfaceStock(mat, true),
+    swFinishMap: finishMap(mat),
     yardFlux: { value: lampField(lights) },
     swSign: { value: serial(plan, terrain) },
     toWorks: { value: new T.Matrix4() },
@@ -342,12 +346,13 @@ export function monumentPaint(plan, terrain, sky, lights) {
     structureMask: { value: null },
   }
   mat.name = 'District / weathered lining'
-  mat.customProgramCacheKey = () => 'district-cladding-1'
+  mat.customProgramCacheKey = () => 'district-cladding-2'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
     s.vertexShader =
       vertex + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + metric)
     s.fragmentShader =
+      plateShader +
       header +
       s.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + panels)
@@ -359,7 +364,15 @@ export function monumentPaint(plan, terrain, sky, lights) {
           '#include <metalnessmap_fragment>',
           'float metalnessFactor=clamp(.11+.68*gloss-.19*frost-.19*wear,.02,.87);',
         )
-        .replace('#include <normal_fragment_maps>', 'normal=sheetRelief(normal,-vViewPosition,relief);')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+      normal=sheetRelief(normal,-vViewPosition,relief);
+      float sealed=float(lamp||plant||coil||casting||cabin||reflective);
+      weatherPlate(m,14.7,float(poured),moisture,(1.-sealed)*(1.-.81*wear)*(1.-frost),
+                   -vViewPosition,normal,diffuseColor.rgb,roughnessFactor,metalnessFactor);
+      `,
+        )
         .replace('#include <opaque_fragment>', lighting)
         .replace('#include <fog_fragment>', districtHaze)
     fadeSunShadow(s)

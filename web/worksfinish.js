@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishMap, plateShader } from './finishgrain.js'
 import { workshopLight, shopPrint } from './shoplight.js'
 import { surfaceStock, surfacePrint } from './surfacestock.js'
 
@@ -31,8 +32,10 @@ export function worksFinish(sky, lights, fire, feed = {}) {
     varying vec3 shopNormal;
   `
   steel.name = 'Mill / wet steel and concrete'
-  steel.customProgramCacheKey = () => 'sw-machinery-1'
+  steel.customProgramCacheKey = () => 'sw-machinery-2'
+  const scratches = finishMap(steel)
   steel.onBeforeCompile = (s) => {
+    s.uniforms.swFinishMap = scratches
     Object.assign(s.uniforms, feed)
     s.vertexShader =
       local +
@@ -67,6 +70,7 @@ export function worksFinish(sky, lights, fire, feed = {}) {
     `,
       )
     s.fragmentShader =
+      plateShader +
       local +
       surfacePrint +
       shopPrint +
@@ -153,7 +157,7 @@ export function worksFinish(sky, lights, fire, feed = {}) {
       float stain=smoothstep(-.16,.03,grain);
       float film=wet*(.31+.65*stain);
       diffuseColor.rgb=mix(body,finish,.78+visible*.22)*(1.-(.26+.17*masonry)*film);
-      float polished=mix(.35+.42*ironEdge,.012,masonry);
+      float polished=mix(.216+.58*ironEdge,0.,masonry);
       polished=mix(polished,.17,windowGlass);
       float profile=mix(.044*steelRelief,.12*depth,access);
       profile=mix(profile,.05*stoneRelief,masonry);
@@ -182,6 +186,8 @@ export function worksFinish(sky, lights, fire, feed = {}) {
           `
       #include <normal_fragment_maps>
       normal=sheetRelief(normal,-vViewPosition,profile*visible);
+      weatherPlate(loc+vec2(4.21,7.44)*roll,1.33,masonry,film,(1.-windowGlass)*visible,
+                   -vViewPosition,normal,diffuseColor.rgb,roughnessFactor,metalnessFactor);
       `,
         )
         .replace(
@@ -196,8 +202,10 @@ export function worksFinish(sky, lights, fire, feed = {}) {
       float spark=pow(max(.0,dot(reflection,stackSun)),72.)*(1.-.94*stackRain.y);
       vec3 reflected=baySky+spark*vec3(.96,.8,.59)*.45;
       reflected*=.07+.93*lit;
-      float reflectance=(.14+.86*outer)*(.048+.26*polished+.16*film+.86*windowGlass*glassPane);
-      outgoingLight+=reflected*reflectance*(1.-roughnessFactor*.75);
+      vec3 reflectance=grazingLight(diffuseColor.rgb,metalnessFactor,roughnessFactor,
+                                    dot(normalize(vViewPosition),normal));
+      reflectance+=(.14+.86*outer)*(.079*film+.78*windowGlass*glassPane);
+      outgoingLight+=reflected*reflectance*(.79-.26*roughnessFactor);
       outgoingLight+=diffuseColor.rgb*lit*vec3(.034,.054,.076)*max(0.,-exposed.y);
       outgoingLight*=1.-.18*seam*access-.19*sillEdge*(1.-horizontal);
       vec3 overcast=vec3(.061,.098,.133)*(.41+.59*lit)*clamp(max(stackRain.y,wet),0.,1.);

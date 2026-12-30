@@ -81,7 +81,7 @@ function applyFixture(group, mesh, key, scale) {
   mat.normalMap = texture
   mat.roughnessMap = label
   const port = key.startsWith('port')
-  mat.customProgramCacheKey = () => 'SWRigid8'
+  mat.customProgramCacheKey = () => 'SWRigid9'
   mat.userData.armWindows = { value: 0 }
   const state = {
     insulation: stationStock(mat, port),
@@ -315,13 +315,24 @@ export function press(shader, material) {
         '#include <roughnessmap_fragment>',
         fragment + stationLayer +
           `
+   // Resolve bare alloy, paint and ceramic separately. Keep the wear
+   // tied to the original normal and coating atlases as a ship rotates.
+   float shellSkin=clamp((1.-glass)*(1.-conservatory)*(1.-.89*inWell),0.,1.);
+   float scuff=smoothstep(.025,.23,panelGrain+.48*depthGrain+.061*exposed);
+   float brokenPaint=clamp(.68*polish+.47*exposed+.37*scuff*serviceWeight,0.,1.)*shellSkin;
+   float ferrule=clamp(.73*blanket.foil*serviceWeight+brokenPaint+.85*gilding,0.,1.);
+   float oxide=clamp((1.-damage)+rust*.27+blanket.well*.31*serviceWeight,0.,1.);
+   vec3 alloy=mix(vec3(.398,.434,.451),vec3(.73,.476,.139),gilding);
+   diffuseColor.rgb=mix(diffuseColor.rgb,alloy*(.88+.24*panelGrain),.34*brokenPaint*(1.-oxide));
    float roughnessFactor=clamp(roughness+.101-.19*exposed-.23*polish-.163*glass,.176,.76);
    roughnessFactor=mix(roughnessFactor,.36-.091*porcelain-.13*gilding+.021*exposed+.127*slit+.143*join+.382*shadowWell,formed);
    roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+.047+blanket.rough*.71,.297,.818),serviceWeight);
    roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor+glossChange,.173,.87),portPlate);
    roughnessFactor=mix(roughnessFactor,.186+.034*tone.x*resolve+.37*transom,conservatory);
+   roughnessFactor=clamp(roughnessFactor+shellSkin*(.18*oxide-.127*ferrule
+                         -.32*panelGrain+.107*porcelain),.153,.94);
    #ifdef SW_BEDROCK
-     roughnessFactor=mix(roughnessFactor,clamp(.86-.19*scree-.24*vein,.5,1.),rock);
+     roughnessFactor=mix(roughnessFactor,clamp(.89-.147*scree-.177*vein,.52,.993),rock);
    #endif
    `,
       )
@@ -330,8 +341,10 @@ export function press(shader, material) {
         `float metalnessFactor=clamp(metalness+.246*exposed+.21*polish+.14*glass,.142,.89);
    metalnessFactor=mix(metalnessFactor,.38-.246*porcelain+.31*gilding-.231*shadowWell,formed);
    metalnessFactor=clamp(metalnessFactor+serviceWeight*(.236*blanket.foil-.156*blanket.well),.06,.89);
+   float exposedAlloy=mix(metalnessFactor*(1.-.92*porcelain),.925,ferrule);
+   metalnessFactor=clamp(exposedAlloy*(1.-.77*oxide)*shellSkin,.0,.97);
    #ifdef SW_BEDROCK
-     metalnessFactor=mix(metalnessFactor,.031+.34*vein,rock);
+     metalnessFactor=mix(metalnessFactor,.24*smoothstep(.32,.74,vein),rock);
    #endif
    `,
       )
@@ -342,6 +355,10 @@ export function press(shader, material) {
    vec2 recess=formed*(trough*sign(here-.5)*.33*resolve);
    vec3 mapped=tbn*normalize(vec3(chamfer*pressedSurface*(1.-.84*formed)+detail*(1.-formed*.93)+bevel+recess,1.));
    normal=hullGradient(normalize(mapped),-vViewPosition,vec3(zoneUV,0.),emboss);
+   // Broaden highlights when subpixel ridges merge in a mip level.
+   vec2 sxAtlas=dFdx(detail),syAtlas=dFdy(detail);
+   float unresolved=min(.071,.21*(dot(sxAtlas,sxAtlas)+dot(syAtlas,syAtlas)));
+   roughnessFactor=sqrt(min(.99,roughnessFactor*roughnessFactor+unresolved));
    #ifdef SW_BEDROCK
      vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
      vec3 ux=cross(sy,normal),uy=cross(normal,sx);
@@ -378,6 +395,10 @@ export function press(shader, material) {
     vec3 bounce=reflect(-normalize(vViewPosition),normal);
     float skyBand=pow(max(0.,1.-abs(dot(bounce,normalize(vec3(.31,.79,.52))))),7.);
     float glint=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    vec3 foilLight=mix(vec3(.39,.65,.918),vec3(1.24,.806,.419),gilding);
+    vec3 f0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+    reflectedLight.indirectSpecular+=shelter*shellSkin*f0*foilLight*
+         (.067+.347*skyBand+.156*glint)*(1.-roughnessFactor*.85)*(1.-.91*shadowWell);
     reflectedLight.indirectSpecular+=shelter*formed*(1.-.94*shadowWell)*(.024+.139*skyBand+.082*glint)
        *mix(vec3(.43,.62,.84),vec3(1.,.64,.18),gilding)*(1.-.83*slit-.52*join);
     reflectedLight.indirectSpecular+=conservatory*shelter*(.48*skyBand+.45*glint)

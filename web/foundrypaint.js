@@ -102,7 +102,7 @@ export function foundryPaint(showers) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v7'
+  mat.customProgramCacheKey = () => 'kiln-jacket-v8'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -554,6 +554,14 @@ export function foundryPaint(showers) {
       #endif
       ${apronLamps}
       diffuseColor.rgb=mix(max(vec3(.001),finish)*(1.-.286*film),alloy,phosphor);
+      // The full harbour already occupies sixteen fragment samplers.
+      // Read the scratches and broken enamel from the existing detail
+      // plate. Reuse this exact mask for colour, normal, metal and gloss.
+      float clinker=concrete*(1.-service);
+      float paintSkin=(1.-glazing)*(1.-phosphor)*(1.-windowMask);
+      float flake=smoothstep(.049,.183,grit+.14*edge+.09*scar-.047*runoff);
+      float exposedSteel=clamp(.65*flake+.26*worn,0.,1.)*paintSkin*(1.-clinker)*(1.-.76*rust);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.399,.406,.402)*(.83+grain*.71),exposedSteel*.54);
       vec3 kilnBase=diffuseColor.rgb;
       float highSpot=smoothstep(.056,.25,bright);
       float polish=mix(.32+.33*worn,.03,concrete);
@@ -568,7 +576,7 @@ export function foundryPaint(showers) {
       heightField+=mix(.14*manifold*grate,.52*(bright-.431),service)*detail;
       heightField*=1.-phosphor;
       heightField=mix(heightField,.071*binding+strand*(.082*rise-.051*core),tether);
-      heightField+=trackRelief;
+      heightField+=trackRelief+.026*nearFace*paintSkin*(grit-.52*flake);
     `,
         )
         .replace(
@@ -587,6 +595,8 @@ export function foundryPaint(showers) {
       roughnessFactor=mix(roughnessFactor,.389+.097*patina-.088*binding,tether);
       roughnessFactor=mix(roughnessFactor,.221+.089*runoff,film);
       roughnessFactor=mix(roughnessFactor,.519-.28*burnished+.121*teeth,guide);
+      roughnessFactor=clamp(roughnessFactor+paintSkin*(.15*clinker+.12*deposits
+                             -.24*exposedSteel-.174*grit)*(1.-film),.158,.963);
     `,
         )
         .replace(
@@ -595,6 +605,8 @@ export function foundryPaint(showers) {
       #include <metalnessmap_fragment>
       metalnessFactor=mix(clamp(polish+.119*well+.214*scar,.021,.74),.591,tether);
       metalnessFactor=mix(metalnessFactor,.48+.31*burnished,guide);
+      float conductor=smoothstep(.22,.7,metalnessFactor)*(1.-clinker)*(1.-.57*rust);
+      metalnessFactor=mix(metalnessFactor,mix(conductor,.92,exposedSteel),paintSkin);
     `,
         )
         .replace(
