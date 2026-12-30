@@ -72,7 +72,7 @@ async function profile() {
       code: `
 struct Fields {
   ${groveFields}
-  eye:vec4f, sky:vec4f, site:vec4f, basis:vec4f, sun:vec4f, haze:vec4f,
+  eye:vec4f, sky:vec4f, site:vec4f, basis:vec4f, sun:vec4f, haze:vec4f, up:vec4f,
 }
 var<private> f:Fields;
 @group(0) @binding(0) var<storage,read> inputs:array<vec4f>;
@@ -84,6 +84,7 @@ ${groveLight}
 @compute @workgroup_size(64)
 fn runTest(@builtin(global_invocation_id) id:vec3u){
   f.grove.z=9.;
+  f.sun.y=.4;
   let a=inputs[3u*id.x];
   let b=inputs[3u*id.x+1u];
   let c=inputs[3u*id.x+2u];
@@ -176,7 +177,8 @@ fn runTest(@builtin(global_invocation_id) id:vec3u){
       const last = inside ? n : end
       if (inside) stats.interior++
       else stats.border++
-      let mass = 0,
+      let through = 1,
+        mass = 0,
         lit = 0
       if (
         !Number.isFinite(m + l + first + end) ||
@@ -202,9 +204,12 @@ fn runTest(@builtin(global_invocation_id) id:vec3u){
           (1 - fade(0.045, 0.27, (depth - (125 * 256 + 20) / 65535) * 9)) *
           (0.054 + 2.84 * (244 / 255) ** 2)
         const w =
-          size * 0.0047 * fade(0.85, 12, t) * (1 - fade(0.42, 0.485, edge)) * 1.8 * (1 - fade(25, 45, t))
+          size * 0.0058 * fade(0.85, 13.8, t) * (1 - fade(0.42, 0.485, edge)) * 1.59 * (1 - fade(21, 45, t))
         mass += w
-        lit += w * (0.045 * sun + Math.max(0, sun - 1.31) ** 2)
+        const absorbed = through * ((2 * w * 2.85) / (2 + w * 2.85))
+        through -= absorbed
+        const canopy = 1 / (1 + (0.016 * (19 - 6)) / 0.4)
+        lit += absorbed * (0.041 * sun + Math.max(0, sun - 1.16) ** 2) * canopy * 0.582
       }
       if (lit > 0.002) stats.dense++
       if (mass === 0) stats.empty++

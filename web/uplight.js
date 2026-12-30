@@ -212,7 +212,9 @@ export async function uplight(renderer, c, onFailure, surface) {
       frame[0] = canvas.width = w
       frame[1] = canvas.height = h
       context.configure({ device, format, alphaMode: 'opaque' })
-      const wooded = high && c.terrain === 7
+      // Both temperate biomes cast patterned shadows. The balanced
+      // compositor already uses one ray for each four-by-four pixel block.
+      const wooded = c.terrain === 7 || c.terrain === 0
       bridge.resize(w, h, !!surface, wooded)
       const near = high ? 1 : 2,
         far = high ? 2 : 4
@@ -236,7 +238,7 @@ export async function uplight(renderer, c, onFailure, surface) {
         bedColor = texture('Bed colour', surface ? 1 : Math.max(w, h), true),
         bedDepth = texture('Bed depth', surface ? 1 : Math.max(w, h), true),
         waterColor = texture('Water before emissions', surface ? 1 : Math.max(w, h), true)
-      const grove = groveTarget(device, w, h, wooded)
+      const grove = groveTarget(device, w, h, wooded, high)
       const sun = beamTarget(device, w, h),
         columns = sun.createView()
       const globals = [{ buffer }, depth.createView()]

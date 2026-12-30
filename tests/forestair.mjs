@@ -15,9 +15,11 @@ await game(
       if (!r) continue
       assert.equal(r.gl, 0)
       assert.equal(r.drift, 0)
-      assert.equal(r.lower, 0)
+      assert.equal(r.compat, 0)
       if (sky === 'day') {
         assert.equal(r.copies, 24)
+        assert.equal(r.auto, 3)
+        assert.ok(r.autoLit > 600 && r.autoPeak > 22)
         assert.equal(r.returned, 2)
         assert.equal(r.interrupted, 1)
         assert.equal(r.canvases, 1)
@@ -84,9 +86,9 @@ async function measure({ chart, pose, sky }) {
     const model = surface.parentNode.querySelector('.da-uplight:not([hidden])')
     snap.width = surface.width
     snap.height = surface.height
-    const pixels = async (on) => {
+    const pixels = async (on, quality = 'high') => {
       enabled = on
-      await draw(202)
+      await draw(202, quality)
       ctx.drawImage(model, 0, 0)
       return ctx.getImageData(0, 0, snap.width, snap.height).data
     }
@@ -112,17 +114,30 @@ async function measure({ chart, pose, sky }) {
       }
     }
     const main = copies
-    let lower = 0,
+    let auto = 0,
+      compat = 0,
+      autoLit = 0,
+      autoPeak = 0,
       returned = 0,
       canvases = 0
     if (sky === 'day') {
       view.resize(785, 529, 1)
-      for (const quality of ['auto', 'compat']) {
-        await draw(203, quality)
-        const status = view.lightStatus()
-        if (status !== (quality === 'auto' ? 'balanced' : 'compat')) throw Error(status)
+      await draw(203, 'auto')
+      if (view.lightStatus() !== 'balanced') throw Error('Missing automatic quality')
+      snap.width = surface.width
+      snap.height = surface.height
+      const a = await pixels(true, 'auto'),
+        b = await pixels(false, 'auto')
+      for (let k = 0; k < a.length; k += 4) {
+        const d = a[k + 1] - b[k + 1]
+        if (d > 14) autoLit++
+        autoPeak = Math.max(autoPeak, d)
       }
-      lower = copies - main
+      enabled = true
+      auto = copies - main
+      await draw(203, 'compat')
+      if (view.lightStatus() !== 'compat') throw Error('Missing compatibility mode')
+      compat = copies - main - auto
       const count = () => surface.parentNode.querySelectorAll('.da-uplight:not([hidden])').length
       if (count() !== 0) throw Error('Obsolete canvas after graphics switch')
       // A failed shadow transfer must restore the visible WebGL pass.
@@ -159,7 +174,10 @@ async function measure({ chart, pose, sky }) {
       weak,
       peak,
       copies: main,
-      lower,
+      auto,
+      compat,
+      autoLit,
+      autoPeak,
       returned,
       interrupted,
       canvases,

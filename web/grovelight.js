@@ -2,8 +2,8 @@
 // Sample at native resolution around the eye. The packed rows enter WebGPU
 // top first and the source shadow map uses a bottom-left origin.
 import { smooth } from './geodesy.js'
-export function groveTarget(device, w, h, wooded) {
-  const extent = wooded ? 640 : 1
+export function groveTarget(device, w, h, wooded, high = true) {
+  const extent = wooded ? (high ? 640 : 512) : 1
   return device.createTexture({
     label: 'Light through the forest',
     size: [Math.min(extent, w), Math.min(extent, h)],
@@ -35,11 +35,11 @@ export function groveFrame(renderer, target, light, c, at, h, cam, frame, start)
   const level = h - c.level(at)
   const above = level + cam.position.y
   const strength =
-    smooth((frame[21] - 0.015) / 0.18) * (1 - smooth((above - 22) / 49)) * (1 - smooth((h - 2350) / 820))
+    smooth((frame[21] - 0.015) / 0.143) * (1 - smooth((above - 28) / 51)) * (1 - smooth((h - 2350) / 820))
   if (strength <= 0) return
   // Centre a native-resolution window on the camera, snapped to whole
-  // shadow texels. 640 texels span 109 m of the 350 m shadow map. Even
-  // a horizontal ray ends within 45 m. Keep the 17-texel overhang taps
+  // shadow texels. At high quality, 640 texels cover 109 m of a 350 m
+  // map. Smaller windows feather the beam near the map boundary. Keep the 17-texel overhang taps
   // inside the source map when the camera pulls back past the trees.
   const m = light.shadow.matrix.elements
   const eye = cam.position
@@ -163,6 +163,10 @@ fn lastGroveSample(g:GrovePath)->i32{
 fn integrateGrove(g:GrovePath, inside:bool)->vec2f{
   var mass=0.;
   var lit=0.;
+  var through=1.;
+  // Optical depth of the moist air above the scattering point.
+  // At low sun angles more light is lost before it reaches the gaps.
+  let slant=.016/max(.22,f.sun.y);
   let first=firstGroveSample(g);
   var last=g.count;
   if(!inside){last=lastGroveSample(g);}
@@ -180,15 +184,21 @@ fn integrateGrove(g:GrovePath, inside:bool)->vec2f{
     }
     let h=g.height+g.up*t;
     let mist=textureSampleLevel(weather,linearRepeat,(g.base+t*g.mistStep+g.drift)/64.,0.).rg;
-    let plume=.20+1.6*smoothstep(.17,.84,mist.x*.79+mist.y*.43);
-    let ground=(1.-smoothstep(7.,20.,h))*(.47+.53*smoothstep(1.,4.,h));
-    let w=size*.0047*smoothstep(.85,12.,t)*ground*sun.y*plume*(1.-smoothstep(25.,45.,t));
+    let plume=.32+1.27*smoothstep(.17,.86,mist.x*.75+mist.y*.48);
+    let ground=(1.-smoothstep(6.,28.,h))*(.56+.44*smoothstep(.5,4.,h));
+    let w=size*.0058*smoothstep(.85,13.8,t)*ground*sun.y*plume*(1.-smoothstep(21.,45.,t));
+    // Front to back, in metres. Each segment receives only light that
+    // survived the sun path and the shorter path back to the eye.
+    // For small optical depths tau/(1+tau/2) matches 1-exp(-tau)
+    // to second order and stays bounded for the largest march step.
+    let tau=w*2.85;
+    let intercepted=through*tau/(1.+.5*tau);
+    through-=intercepted;
+    let gap=max(0.,sun.x-1.16);
+    let beam=gap*gap+.041*sun.x;
+    let canopy=1./(1.+slant*max(0.,19.-h));
     mass+=w;
-    // Integrate the gaps before the tone curve. Normalising by the
-    // visible path length would make a short section in front of
-    // a dark animal brighter than the whole column behind it.
-    let gap=max(0.,sun.x-1.31);
-    lit+=w*(.045*sun.x+gap*gap);
+    lit+=intercepted*beam*canopy*.582;
   }
   return vec2f(mass,lit);
 }
@@ -198,11 +208,11 @@ fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   let height=f.grove.y+f.eye.y;
   var start=0.;
   var upper=min(45.,distance);
-  if(height>20.){
+  if(height>28.){
     if(dir.y>=0.){return vec2f(0.);}
-    start=(20.-height)/dir.y;
+    start=(28.-height)/dir.y;
   }else if(dir.y>0.){
-    upper=min(upper,(20.-height)/dir.y);
+    upper=min(upper,(28.-height)/dir.y);
   }
   if(upper<=max(start,.85)){return vec2f(0.);}
   let origin=lightPoint(vec4f(f.eye.xyz,1.));
@@ -211,8 +221,11 @@ fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   // Sample at sub-texel intervals in the bright forward lobe.
   // Use longer steps to the sides where scattering is weak.
   let facing=max(0.,dot(dir,f.sun.xyz));
-  let across=mix(.84,2.65,smoothstep(.12,.62,facing));
-  let rate=max(3.41,across*length(rayDelta.xy*scale));
+  // Bound the work at grazing angles without changing the sample
+  // positions when the silhouette moves in and out of the column.
+  let high=f.up.w<3.;
+  let across=mix(.69,1.66,smoothstep(.12,.7,facing));
+  let rate=min(select(3.2,6.4,high),max(select(1.5,2.65,high),across*length(rayDelta.xy*scale)));
   let stride=1./rate;
   let count=i32(ceil((upper-start)*rate));
   let drift=f.haze.w*vec2f(.51,-.14);
@@ -235,9 +248,9 @@ fn canopyAir(dir:vec3f, distance:f32)->vec2f{
   let sky=cloudLight(f.eye.xyz, max(0.,f.sky.w+f.eye.y));
   // Forward scattering brightens the gaps facing the daylight.
   // Limit the response when a long, unobstructed shaft fills the view.
-  let phase=.26+56.*pow(facing,5.4);
+  let phase=.24+.54*pow(1.-.87*facing,-1.5)+24.*pow(facing,4.6);
   let ray=phase*sky*f.grove.w*lit*f.grove.x;
-  let response=1.-exp(-1.39*ray*(.2+.8*smoothstep(.01952,.061,lit)));
-  return vec2f(opacity*.10,response*1.91);
+  let response=1.-exp(-ray*(.41+1.03*smoothstep(.009,.054,lit)));
+  return vec2f(opacity*.231,response*1.62);
 }
 `

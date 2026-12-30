@@ -5,6 +5,7 @@ import { beamFields, beamStart, sunColumn } from './beamcode.js'
 import { frontTerms } from './rainfield.js'
 import { eddies, currents } from './shimmer.js'
 import { waterOptics } from './wateroptics.js'
+import { aerialPerspective } from './valleyair.js'
 const frame = (extra = '') => `
 struct Frame {
   extent:vec4f,
@@ -381,6 +382,7 @@ export const print =
 @group(0) @binding(3) var shadeMap:texture_2d<f32>;
 @group(0) @binding(4) var hazeMap:texture_2d<f32>;
 ${waterOptics}
+${aerialPerspective}
 ${sunColumn(16, 'wrap')}
 @group(0) @binding(14) var hotAir:texture_2d<f32>;
 @vertex fn vertex(@builtin(vertex_index) k:u32)->@builtin(position) vec4f{
@@ -477,7 +479,7 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
   var rgb=pow(source,vec3f(2.2));
   rgb*=exp(-vec3f(1.34,1.11,.95)*shadow);
   // Restore contrast in the middle distance before adding local air.
-  let span=f.sun.w*influence*(1.-smoothstep(1500.,7000.,depth));
+  let span=f.sun.w*influence*(1.-mix(smoothstep(1500.,7000.,depth),smoothstep(300.,2700.,depth),f.planet.y));
   let lit=smoothstep(.08,.61,luma);
   rgb*=mix(vec3f(.65,.77,.91),vec3f(1.33,1.15,.91),lit)*span+1.-span;
   if(f.planet.z==2. && f.forward.w>.001 && f.channel.w>.001 && film<.99 && depth<950.){
@@ -493,10 +495,15 @@ fn resolve(t:texture_2d<f32>,p:vec2f,z:f32,floorBias:f32)->vec3f{
      rgb=mix(rgb,smoke,.731*gas.z);
      rgb=rgb*(1.-.152*gas.y)+vec3f(.364,.047,.008)*gas.y;
   }
+  let column=valleyAir(sight(samplePoint)*depth,cone);
+  let grey=dot(rgb,vec3f(.213,.715,.072));
+  rgb=mix(rgb,vec3f(grey),.41*column.w);
+  rgb=mix(rgb,column.rgb,column.w);
   let middle=pow(max(rgb,vec3f(0.)),vec3f(1./2.2));
   let bright=dot(middle,vec3f(.213,.715,.072));
-  let contrast=middle+(middle-.39)*middle*(1.-middle)*.72;
-  let result=mix(vec3f(bright),contrast,1.071);
+  let airDensity=influence*f.planet.y*(1.-smoothstep(4100.,11000.,f.sky.w));
+  let contrast=middle+(middle-.39)*middle*(1.-middle)*(.72-.085*airDensity-.31*column.w);
+  let result=mix(vec3f(bright),contrast,1.071-.041*airDensity-.13*column.w);
   return vec4f(mix(source,saturate(result),f.planet.w),1.);
 }
 `

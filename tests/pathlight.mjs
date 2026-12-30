@@ -10,9 +10,9 @@ await game(
     if (process.argv.includes('--require-device')) assert(result)
     if (result) {
       console.log('Light paths', result)
-      assert.equal(result.samples, 6144)
+      assert.equal(result.samples, 12288)
       assert(result.drop < 0.00002 && result.reversals === 0)
-      assert(result.growth > 120 && result.peak > 0.12)
+      assert(result.growth > 240 && result.peak > 0.12)
       assert.equal(result.dark, 0)
     }
     assert.deepEqual(errors, [])
@@ -28,7 +28,7 @@ async function lengths() {
   const U = GPUBufferUsage,
     n = 1024
   const buffer = (size, usage) => device.createBuffer({ size, usage })
-  const uniforms = buffer(160, U.UNIFORM | U.COPY_DST)
+  const uniforms = buffer(176, U.UNIFORM | U.COPY_DST)
   const output = buffer(n * 8, U.STORAGE | U.COPY_SRC)
   const read = buffer(n * 8, U.MAP_READ | U.COPY_DST)
   const texture = (w) =>
@@ -43,7 +43,7 @@ async function lengths() {
     device.pushErrorScope('validation')
     const program = device.createShaderModule({
       code: `
-    struct Frame { eye:vec4f, site:vec4f, basis:vec4f, sky:vec4f, haze:vec4f, sun:vec4f, ${groveFields} }
+    struct Frame { eye:vec4f, site:vec4f, basis:vec4f, sky:vec4f, haze:vec4f, sun:vec4f, ${groveFields} up:vec4f, }
     @group(0) @binding(0) var<uniform> f:Frame;
     @group(0) @binding(1) var linearRepeat:sampler;
     @group(0) @binding(2) var weather:texture_2d<f32>;
@@ -71,7 +71,7 @@ async function lengths() {
     })
     device.queue.writeTexture({ texture: mist }, new Uint8Array([128, 128, 128, 255]), {}, [1, 1])
     const pixels = new Uint8Array(640 * 4)
-    const frame = new Float32Array(40)
+    const frame = new Float32Array(44)
     frame[1] = 2
     frame.set([0.98, 0.199, 0, 0], 20)
     frame.set([0, 0, 0, 0.5, 0, 0, 0, 0.5, 1, 2, 780, 1], 28)
@@ -81,7 +81,11 @@ async function lengths() {
       growth = 0,
       dark = 0,
       samples = 0
-    for (const [j, spacing] of [0.005, 0.0091, 0.0127, 0.0168, 0.0183, 0.019].entries()) {
+    const paths = [0.005, 0.0091, 0.0127, 0.0168, 0.0183, 0.019]
+    for (let index = 0; index < paths.length * 2; index++) {
+      const j = index % paths.length
+      const spacing = paths[j]
+      frame[43] = index < paths.length ? 2 : 4
       frame.set([spacing, 0, 0, 0.06], 24)
       // A bright opening followed by a long shadow and a second
       // clearing. The final ray stays blocked from start to finish.
