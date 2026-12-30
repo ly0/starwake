@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gasField } from './astralfog.js'
 import { fireGlass, lensFront, lightPyramid, radianceFormat } from './flareglass.js'
 import { incidentLight, expandingFront } from './battlelight.js'
 import { orbitalMist, suspendedDust } from './orbitdust.js'
@@ -8,7 +9,9 @@ import { diaphragm, opticalScatter, measureSource } from './diaphragm.js'
 // Resolve the scene in linear light. Use successively wider footprints to
 // scatter light off the bright sky, port windows and engine cores. The HUD
 // is composed afterwards, so small ranges and labels stay razor sharp.
-export function optics(renderer,world) {
+// Only a scene which supplies a ray filter compiles the extra lens.
+// Ordinary cockpit and orbital rendering incur no disk integration.
+export function optics(renderer, world, warp = null) {
   const depth = orbitalDepth(renderer,world)
   const wide = radianceFormat(renderer)
   const bloom = lightPyramid()
@@ -18,6 +21,7 @@ export function optics(renderer,world) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const aperture = diaphragm()
   const uniforms = {
+    ...warp?.uniforms,
     ...aperture.uniforms,
     ...mist.uniforms,
     field: { value: null },
@@ -27,7 +31,11 @@ export function optics(renderer,world) {
     lens: { value: new T.Vector4() },
     limits: { value: new T.Vector3() },
     strength: { value: 0 },
+    shellGrain: { value: gasField() },
+    shellAxes: { value: new T.Matrix3() },
+    shellSeed: { value: 0 },
     surfaceZ: { value: null },
+    filmPlane: { value: new T.Vector2() },
     smoothEdges: { value: false },
     unit: { value: new T.Vector2() },
   }
@@ -47,6 +55,7 @@ export function optics(renderer,world) {
       ${fireGlass}
       ${lensFront}
       ${suspendedDust}
+      ${warp?.fragment || ''}
       vec2 fieldUV;
       varying vec2 unbent;
       vec3 halo(float level){
@@ -77,10 +86,43 @@ export function optics(renderer,world) {
         float edge=smoothstep(.045,.21,contrast)*smoothstep(.05,.45,span);
         return mix(base,smoothed,.58*edge);
       }
+      // Circle of confusion in image-height units. Gather in linear
+      // light and reject nearer silhouettes before averaging distant
+      // highlights. The plate at exact focus remains the resolved pixel.
+      uniform vec2 filmPlane;
+      vec3 focusPlate(vec3 base){
+        float z=sceneRange(fieldUV);
+        float defocus=1.-filmPlane.x/z;
+        float radius=min(5.,filmPlane.y/unit.y*min(1.4,abs(defocus)));
+        if(radius<.47)return base;
+        vec3 total=base*.74;
+        float weight=.74;
+        float level=clamp(log2(radius)-.97,0.,1.32);
+        vec2 direction=vec2(.75,.66144);
+        for(int i=0;i<11;i++){
+          vec2 p=fieldUV+unit*direction*(radius*sqrt((float(i)+.52)/11.));
+          float other=sceneRange(p);
+          // Mask the focussed plane at both occlusion boundaries.
+          float alt=1.-filmPlane.x/other;
+          float k=smoothstep(.015,.22,abs(alt));
+          k*=1.-smoothstep(.19,.63,abs(alt-defocus));
+          vec3 tap=textureLod(field,p,level).rgb;
+          k*=1.+min(.58,dot(tap,vec3(.13,.29,.05)));
+          total+=tap*k;
+          weight+=k;
+          direction=mat2(-.73737,.67549,-.67549,-.73737)*direction;
+        }
+        float bright=max(base.r,max(base.g,base.b));
+        float keep=.51*smoothstep(.74,2.1,bright);
+        return mix(base,total/weight,smoothstep(.47,1.34,radius)*(1.-keep));
+      }
       void main(){
-        fieldUV=transmit(unbent);
+        vec3 ejecta;
+        fieldUV=transmit(unbent,ejecta);
+        ${warp ? 'vec4 warped; fieldUV=bendRay(fieldUV,warped);' : ''}
         vec3 base=textureLod(field,fieldUV,0.).rgb;
         if(smoothEdges)base=resolveEdge(base);
+        if(filmPlane.y>0.)base=focusPlate(base);
         base=throughDust(base,fieldUV);
         vec3 near=halo(2.);
         vec3 far=halo(5.);
@@ -105,7 +147,8 @@ export function optics(renderer,world) {
         vec3 knee=max(vec3(0.),signal-.84);
         signal=signal-knee+knee/(1.+4.*knee);
         if(action>0.) {
-          vec3 lit=base*.94+scatter*.072+sun*1.52+diffuseLight(fieldUV);
+          vec3 lit=base*.957+scatter*.046+sun*1.38+diffuseLight(fieldUV)+ejecta;
+          ${warp ? 'lit=lit*warped.a+warped.rgb;' : ''}
           signal=mix(signal,develop(lit,fieldUV),action);
         }
         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -155,12 +198,15 @@ export function optics(renderer,world) {
     uniforms.action.value=power
     const front = power > 0 && !glass && cam.isPerspectiveCamera && expandingFront(scene)
     uniforms.strength.value = front ? front.strength : 0
+    uniforms.shellSeed.value = front ? front.seed : 0
+    if (front) uniforms.shellAxes.value.copy(front.axes)
     const gas = !!target && scene === world && mist.active() && cam.isPerspectiveCamera
     uniforms.hasDust.value = false
-    uniforms.surfaceZ.value = front || gas ? target.depthTexture : null
+    const useDepth = !!front || gas || warp?.active() || uniforms.filmPlane.value.y > 0
+    uniforms.surfaceZ.value = useDepth ? target.depthTexture : null
     aperture.prepare(scene, cam, source, target)
     if (target) {
-      target.resolveDepthBuffer = !!glass || !!front || gas
+      target.resolveDepthBuffer = !!glass || useDepth
       renderer.setRenderTarget(target)
     }
     const floating = target?.depthTexture?.type === T.FloatType
@@ -170,7 +216,7 @@ export function optics(renderer,world) {
       if (renderer.domElement.dataset.depth !== value) renderer.domElement.dataset.depth = value
     }
     if (target) {
-      if (front || gas) {
+      if (useDepth) {
         const m = cam.projectionMatrix.elements
         if (front) uniforms.sphere.value.copy(front.sphere)
         uniforms.lens.value.set(m[0],m[5],m[8],m[9])
@@ -228,6 +274,7 @@ export function optics(renderer,world) {
         : '直接渲染'
   return {
     dust: mist.configure,
+    focus: (distance, aperture = 0) => uniforms.filmPlane.value.set(distance, aperture),
     resize, draw, prepare, sampling,
     precise: () => target?.depthTexture?.type === T.FloatType,
   }

@@ -192,7 +192,7 @@ export function pulses(scene, prepare, canvas) {
       setTracer(pick(rays, i++, tracer), a, b, tint, age, feed, canvas?.height || 900, calm, calibre)
     }
     shieldHits.clear()
-    const lightShield = (id, age, n, tint, steady = false) => {
+    const lightShield = (id, age, n, tint, steady = false, impulse = 0) => {
       if (j >= 18) return
       const body = lookup(id)
       if (!body) return
@@ -211,6 +211,7 @@ export function pulses(scene, prepare, canvas) {
       u.tint.value.setHex(tint)
       u.continuous.value = steady ? 1 : 0
       u.hush.value = calm ? 1 : 0
+      u.impulse.value = lit ? impulse : 0
       u.flux.value = calm ? 0.56 : 1
       if (!steady) u.spot.value.copy(struck)
     }
@@ -296,7 +297,7 @@ export function pulses(scene, prepare, canvas) {
           ? prism ? 0x29baff : b.effect === 'shard' ? 0x67ffcf : 0x728dff
           : prism ? 0xff4321 : b.effect === 'shard' ? 0xffb037 : 0xff4c54
         : null
-      const tint = lineTint ?? (b.ring ? pulseColour(item(s,b.ring)) : linked
+      const tint = b.optics?.spool != null ? 0xff5069 : lineTint ?? (b.ring ? pulseColour(item(s,b.ring)) : linked
         ? supply
           ? pigments.supply
           : 0x41ffc1
@@ -338,7 +339,9 @@ export function pulses(scene, prepare, canvas) {
           if (missed) {
             if (target && passBy(source, end, radius(b.victim), b.seq, pos))
               line(source, pos, tint, age, 4)
-          } else if (prism) line(source, end, tint, age, 3, lit ? length(b.source) : 0)
+          } else if (prism) {
+            if (!lit || b.optics?.spool == null) line(source, end, tint, age, 3, lit ? length(b.source) : 0)
+          }
           else if (jam || b.effect === 'echo') {
             for (let i = 0; i < 3; i++) if (age >= 0.091 * i) line(source, end, tint, age - 0.091 * i, 5)
           } else if (!lit || (b.effect !== 'pulse' && b.effect !== 'shard'))
@@ -371,6 +374,8 @@ export function pulses(scene, prepare, canvas) {
             (surge ? 0.783 : jam ? 1.48 : 1.18) * (1 - elapsed * 0.5),
             surge ? 0x399dff : supply ? pigments.supply : linked ?
               0x61ffe5 : b.victim === s.id ? 0x5dbbff : tint,
+            false,
+            !spentShield || protectedHull || linked ? 0 : surge ? 1 : prism ? 0.79 : b.effect === 'shard' ? 0.64 : 0.49,
           )
         if (spentMetal && target) {
           if (skin && elapsed < 0.155 && !linked) {

@@ -22,8 +22,10 @@ export function quayMetal() {
       press: field,
     })
     const surface = `
-      varying vec3 relief, pigment, localNormal;
-      varying vec4 glaze;
+      // Tiny distant panels can cover just one MSAA sample. Evaluate
+      // the coating inside that triangle, never beyond its material.
+      centroid varying vec3 relief, pigment, localNormal;
+      centroid varying vec4 glaze;
     `
     shader.vertexShader =
       surface +

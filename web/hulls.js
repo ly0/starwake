@@ -322,6 +322,9 @@ function assemble(id, proxy, flight) {
       return false
     }
   }
+  // The distant shell follows exactly the same ten-unit convention as
+  // the close assembly. Keep it available to the solar pass across LODs.
+  controls.shadowShell = () => (distant || fine)?.children[0]
   controls.outerPlate = () => {
     const skin = distant?.children[0]
     if (skin) return { geometry: skin.geometry, scale: skin.scale.x }

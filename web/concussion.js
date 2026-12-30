@@ -91,5 +91,6 @@ export function ordnance(ctx, bus) {
       p.connect(bus)
     } else amp.connect(bus)
     source.start(t)
+    return source
   }
 }

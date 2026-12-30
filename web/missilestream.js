@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { fireUniforms, hullLighting } from './battlelight.js'
+import { gasField } from './astralfog.js'
 
 // A station on a trail records a point the motor has already passed.
 // Head corrections can turn the live missile without sweeping its old
@@ -11,6 +13,9 @@ const vertex = `
   attribute vec3 tangent;
   attribute vec4 exhaust;
   attribute vec2 detail;
+  varying vec3 station;
+  varying vec3 sideRay, columnRay;
+  varying vec3 viewPoint;
   varying vec2 st;
   varying vec4 mist;
   varying float range;
@@ -25,7 +30,11 @@ const vertex = `
     range=-eye.z;
     float screen=clamp(-eye.z/projectionMatrix[1][1],.0001,65.);
     width=clamp(width,screen*(.006+.0045*age),screen*(.086+.072*age));
+    station=position;
+    sideRay=side*mat3(viewMatrix);
+    columnRay=cross(tangent,sideRay);
     eye+=side*width*exhaust.x;
+    viewPoint=eye;
     st=vec2(exhaust.y,exhaust.x);
     trail=vec3(age,detail);
     mist=vec4(exhaust.w>.5?vec3(.23,.702,1.):vec3(1.,.432,.103),smoothstep(.012,.199,-eye.z));
@@ -33,55 +42,82 @@ const vertex = `
   }
 `
 const fragment = `
+  uniform highp sampler3D vapour;
   varying vec2 st;
   varying vec4 mist;
   varying vec3 trail;
+  varying vec3 station;
+  varying vec3 sideRay, columnRay;
+  varying vec3 viewPoint;
   varying float range;
-  float rand(float x){return fract(sin(x)*419.13);}
-  float fringe(float p){
-    float x=fract(p);
-    return mix(rand(floor(p)),rand(floor(p)+1.),x*x*(3.-2.*x));
+
+  float cloud(vec3 q){
+    float a=texture(vapour,q).r-.5;
+    float b=texture(vapour,q*2.61+a*.053).r-.5;
+    float c=texture(vapour,q*7.36+b*.024).r-.5;
+    return a+.71*b+.45*c;
   }
   void main(){
     float age=trail.x;
-    float phase=st.x;
     float grain=trail.y;
     float cool=trail.z;
-    float plume=phase*175.+grain;
-    float gust=fringe(plume*.4+st.y*.34)-.5;
-    float flow=fringe(plume+gust*2.);
-    float ripple=fringe(plume*2.+st.y*3.);
-    float roll=fringe(plume*3.8-2.1*ripple+st.y*1.8);
-    float breakup=.045+flow*.69+ripple*.5+roll*.61;
-    float v=st.y+(.55*gust+.21*(roll-.5))*smoothstep(0.,.35,age)+.056*(ripple-.5);
-    float narrow=v*v;
     float edge=1.-smoothstep(.63,1.,abs(st.y));
-    float wave=1290.*age/(1.+age*11.)+grain*.07;
+    float close=1.-smoothstep(.63,4.77,range);
+    float fading=(1.-smoothstep(.08,1.05,cool))*(1.-smoothstep(1.,2.77,age));
+    float fade=fading*mist.a*edge*smoothstep(0.,.032,st.x);
+    if(fade<.002)discard;
+    // A cross section of the expanding exhaust, anchored to the actual
+    // path in kilometres. Move the knots very slowly after the burn.
+    vec3 uv=station*.103+vec3(.032,.006,-.019)*age+grain*.037;
+    float coarse=texture(vapour,uv*.39).r-.5;
+    vec3 q=uv+coarse*.091;
+    vec3 across=sideRay*(.023+.019*age);
+    vec3 axis=columnRay*(.023+.019*age);
+    float turn=cloud(q+across*st.y);
+    float fold=cloud(q+across*st.y+axis*.46);
+    float eddy=cloud(q+across*st.y-axis*.46);
+    float flow=clamp(.45+.48*turn+.32*fold+.39*eddy,0.,1.);
+    float rise=smoothstep(.0,.32,age);
+    float v=st.y+(.38*coarse+.33*turn)*rise+.021*fold;
+    float radius=v*v;
+    float turbulence=.085+1.34*flow+.25*fold;
+    float center=exp2(-radius*(4.8+2.*turn)-age*1.22);
+    float coil=exp2(-abs(abs(v)-.285-.178*eddy)*14.)*rise;
+    float vapor=center*(turbulence+.37*coil);
+    // The star picks out the edge facing the light. A passing discharge
+    // can illuminate older, detached exhaust without reigniting its motor.
+    vec3 illumination=vec3(.036,.049,.08);
+    if(hasSun){
+      vec3 normal=mat3(viewMatrix)*(sideRay*v+columnRay*(.39+.24*fold));
+      float wrap=clamp(dot(normal,stellarRay)+.42+.38*eddy,.02,1.);
+      illumination+=vec3(.38,.265,.147)*wrap*wrap*admission*unblocked(viewPoint,normal);
+    }else illumination+=vec3(.064,.079,.093);
+    for(int i=0;i<flashCount;i++){
+      vec3 d=flashPos[i].xyz-viewPoint;
+      float r2=dot(d,d)*flashPos[i].w;
+      float fall=max(0.,1.-r2);
+      illumination+=flashColor[i].rgb*(.148*fall*fall/(1.+r2*7.));
+    }
+    vec3 ash=(illumination+mist.rgb*.038)*(.41+.82*flow);
+    float wave=1380.*age/(1.+age*13.);
     float cells=cos(wave)*.5+.5;
     float rings=exp2(-age*31.)*cells;
-    float pencil=exp2(-narrow*(25.+42.*rings)-age*43.)*(1.+rings);
-    float feather=exp2(-narrow*(8.+9.*rings)-age*17.);
-    float nozzle=exp2(-narrow*18.-age*83.);
-    float vapor=exp2(-narrow*4.2-age*1.54)*breakup;
-    vec3 ash=mix(vec3(.13,.16,.20),mist.rgb,.046)*(.40+.52*flow+.42*roll);
-    vec3 flame=mist.rgb*(1.13*feather+2.92*pencil)+vec3(3.3,2.86,2.04)*(pencil+1.71*nozzle);
-    float close=1.-smoothstep(.63,4.77,range);
-    float throat=exp2(-age*270.);
-    float cascade=smoothstep(.006,.04,age);
-    float inner=v+cascade*(gust*.24+.091*(roll-.54));
-    float drift=mix(cells,flow,cascade);
-    float band=exp2(-inner*inner*(9.+29.*drift)-age*52.)*(.05+drift*drift*.94);
-    vec3 gas=mist.rgb*vec3(.883,.934,1.07);
-    float diamonds=exp2(-abs(.37-abs(v)-cells*.31)*52.-130.*age);
-    vec3 drive=gas*(.18*feather*breakup+band*.62+.27*nozzle+.825*diamonds)
-      +vec3(.43,.64,1.)*pencil*(.89*throat+.13*band);
-    drive+=vec3(.119,.175,.216)*exp2(-inner*inner*7.-age*40.)*ripple;
-    flame=mix(flame,drive,close);
+    float pencil=exp2(-radius*(25.+42.*rings)-age*43.)*(1.+rings);
+    float feather=exp2(-radius*(8.+9.*rings)-age*17.);
+    float nozzle=exp2(-radius*18.-age*83.);
+    vec3 flame=mist.rgb*(.94*feather+2.92*pencil)+vec3(3.3,2.86,2.04)*(pencil+1.71*nozzle);
+    // Close to the drive, a hard core narrows between shock cells.
+    float focus=1.-smoothstep(.003,.047,age);
+    float shock=exp2(-abs(.106+.32*cells-abs(v))*24.-age*88.);
+    float diamond=exp2(-radius*(5.+51.*rings)-age*61.);
+    float tail=exp2(-radius*9.-age*17.)*(.52+flow);
+    float spine=clamp(.06+focus+turn*.38,0.,1.4)*diamond;
+    vec3 drive=mist.rgb*(.53*tail+spine*.91+shock*1.76);
+    drive+=vec3(.56,.79,1.)*(spine*(.21+.79*focus)+nozzle*.46);
+    drive+=vec3(.86,.95,1.)*exp2(-abs(v)*34.-age*48.)*(.56+1.4*focus);
     float light=1.-smoothstep(.0,.31,cool);
-    float fading=(1.-smoothstep(.08,1.05,cool))*(1.-smoothstep(1.,2.77,age));
-    float fade=fading*mist.a*edge*smoothstep(0.,.032,phase);
-    float alpha=min(.79,vapor*.59);
-    gl_FragColor=vec4((ash*alpha+flame*light)*fade,alpha*fade);
+    float alpha=clamp(vapor*.66,0.,.81);
+    gl_FragColor=vec4((ash*alpha+mix(flame,drive,close)*light)*fade,alpha*fade);
   }
 `
 
@@ -104,6 +140,7 @@ function gasRibbon() {
   const mesh = new T.Mesh(
     geo,
     new T.ShaderMaterial({
+      uniforms: { vapour: { value: gasField() } },
       vertexShader: vertex,
       fragmentShader: fragment,
       transparent: true,
@@ -114,6 +151,13 @@ function gasRibbon() {
       toneMapped: false,
     }),
   )
+  const light = hullLighting(), lamps = fireUniforms()
+  light.wire(mesh.material)
+  lamps.wire(mesh.material)
+  mesh.material.onBeforeRender = (_, scene) => {
+    light.use(scene)
+    lamps.use(scene)
+  }
   mesh.renderOrder = 8
   mesh.name = 'Torpedo exhaust'
   mesh.frustumCulled = false
@@ -222,29 +266,50 @@ function rocketSkin() {
   ]
     .reverse()
     .map(([r, z]) => new T.Vector2(r, z))
-  const lathe = new T.LatheGeometry(profile, 16)
+  const lathe = new T.LatheGeometry(profile, 24)
   const skin = lathe.rotateX(Math.PI * 0.5).toNonIndexed()
   const fin = new T.BoxGeometry(1, 1, 1).toNonIndexed()
   const vertices = [...skin.attributes.position.array]
-  for (let i = 0; i < 4; i++) {
-    const phi = i * Math.PI * 0.5 + 0.385
-    const c = Math.cos(phi),
-      s = Math.sin(phi)
-    for (const tip of [false, true]) {
-      const a = fin.attributes.position
-      for (let j = 0; j < a.count; j++) {
-        const u = a.getX(j) + 0.5,
-          v = a.getZ(j) + 0.5
-        const x = 0.058 + u * (tip ? 0.036 : 0.137)
-        const y = a.getY(j) * (0.017 - 0.012 * u)
-        const z = tip
-          ? 0.042 + v * (0.107 - 0.076 * u) - 0.041 * u
-          : -0.272 + v * (0.226 - 0.158 * u) - 0.168 * u
-        vertices.push(c * x - s * y, s * x + c * y, z)
-      }
+  const parts = Array(vertices.length / 3).fill(0)
+  // One solid per launch, with articulated-looking joints, a recessed
+  // bell and four separated control surfaces. Fold the hardware into
+  // the same instanced mesh so a salvo still costs one opaque draw.
+  const block = fin.attributes.position
+  function rib(tag, phi, radial, width, depth, z, length, sweep = 0, taper = 0) {
+    const c = Math.cos(phi), s = Math.sin(phi)
+    for (let j = 0; j < block.count; j++) {
+      const u = block.getX(j) + 0.5
+      const x = radial + u * width
+      const y = block.getY(j) * depth * (1 - 0.48 * u)
+      const f = z + block.getZ(j) * (length - taper * u) - sweep * u
+      vertices.push(c * x - s * y, s * x + c * y, f)
+      parts.push(tag)
     }
   }
+  for (let i = 0; i < 4; i++) {
+    const phi = i * Math.PI * 0.5 + 0.385
+    rib(1, phi, 0.058, 0.043, 0.013, 0.106, 0.121, 0.074, 0.078)
+    rib(1, phi, 0.062, 0.115, 0.017, -0.206, 0.218, 0.15, 0.152)
+    rib(1, phi, 0.093, 0.061, 0.012, -0.365, 0.056, 0.057, 0.026)
+    rib(3, phi, 0.07, 0.022, 0.031, -0.206, 0.222, 0.047, 0.061)
+    rib(2, phi, 0.064, 0.014, 0.02, -0.018, 0.258)
+    const bay = phi + Math.PI / 4
+    rib(3, bay, 0.062, 0.011, 0.043, -0.108, 0.269)
+    rib(4, bay + 0.12, 0.071, 0.006, 0.008, -0.044, 0.211)
+    rib(4, bay - 0.12, 0.071, 0.008, 0.006, -0.036, 0.198)
+    rib(2, bay, 0.068, 0.015, 0.04, -0.21, 0.066)
+    rib(2, bay, 0.062, 0.007, 0.038, 0.288, 0.096)
+    rib(5, bay, 0.067, 0.004, 0.018, 0.285, 0.068)
+  }
+  for (let i = 0; i < 16; i++) {
+    const phi = i * Math.PI / 8
+    rib(3, phi, 0.058, 0.012, 0.02, -0.367, 0.077, 0.012, 0.02)
+    rib(4, phi, 0.06, 0.007, 0.009, 0.181, 0.091)
+    rib(5, phi, 0.066, 0.011, 0.016, -0.397, 0.049)
+    rib(2, phi, 0.062, 0.012, 0.025, 0.105, 0.061)
+  }
   const body = new T.BufferGeometry()
+  body.setAttribute('part', new T.Float32BufferAttribute(parts, 1))
   body.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   body.computeVertexNormals()
   body.attributes.normal.array.set(skin.attributes.normal.array)
@@ -256,7 +321,8 @@ function torpedoes() {
   geo.setAttribute('stripe', stripe)
   const paint = new T.ShaderMaterial({
     vertexShader: `
-      attribute float stripe;
+      attribute float stripe, part;
+      varying float hardware;
       varying vec3 n;
       varying vec3 lathe;
       varying vec3 view;
@@ -265,6 +331,7 @@ function torpedoes() {
         n=normalMatrix*mat3(instanceMatrix)*normal;
         lathe=position;
         side=stripe;
+        hardware=part;
         vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
         view=-p.xyz;
         gl_Position=projectionMatrix*p;
@@ -275,46 +342,81 @@ function torpedoes() {
       varying vec3 lathe;
       varying vec3 view;
       varying float side;
+      varying float hardware;
       void main(){
+        float tag=floor(hardware+.5);
         vec3 N=normalize(n), V=normalize(view);
-        vec3 key=normalize(vec3(-.47,.71,-.21));
-        vec3 back=normalize(vec3(.67,.27,.39));
+        vec3 key=hasSun?stellarRay:normalize(vec3(-.47,.71,-.21));
+        float visible=hasSun?unblocked(-view,N)*admission:1.;
+        vec3 back=hasSun?planetRay:normalize(vec3(.67,.27,.39));
         float z=lathe.z,r=length(lathe.xy);
-        vec3 flame=mix(vec3(1.,.26,.028),vec3(.034,.39,.94),side);
+        vec3 flame=mix(vec3(1.,.248,.01),vec3(.033,.497,1.),side);
+        // Periodic plating in missile space. Flat fins use their own
+        // chordwise coordinate so the inspection hatches follow the wing.
         float ring=atan(lathe.y,lathe.x)*.15915494;
         float panel=fract(ring*16.+.02);
         float bay=fract(ring*4.-.245);
-        // Grooves and detail break up at distance, leaving a readable sign.
-        float fine=1.-smoothstep(.003,.012,fwidth(z));
-        float soot=fract(sin(floor(z*32.)+floor(ring*16.)*83.)*159.12);
-        float score=fract(sin(dot(floor(vec2(ring*689.,z*967.)),vec2(93.17,8.59)))*5181.43);
-        vec3 body=vec3(.128,.147,.183);
-        float fin=step(.079,r);
-        if(fin>.5)body=vec3(.059,.066,.074);
-        if(z>.139)body=vec3(.21,.203,.193);
-        if(z<-.234 || abs(z-.121)<.022 || abs(z+.152)<.009 || (z>.348&&z<.371))body*=.149;
-        if((z>.30&&z<.326)||r>.18||z<-.409&&r>.051)body=vec3(.71,.21,.032);
-        if (z>.478 || z<-.27&&r>.052&&r<.072)body=vec3(.018);
-        float stripe=fin>.5?fract((r+.139)*31.5+z*5.):fract(ring*24.);
-        if((z>.237&&z<.26&&stripe<.44)||(fin>.5&&r>.147&&r<.174&&stripe<.36))body*=.071;
-        float rib=1.-smoothstep(.035,.071,panel);
-        float grate= z<-.027&&z>-.132&&bay>.16&&bay<.84?1.-smoothstep(.25,.5,fract(z*74.+bay*.35)):0.;
-        if(fin>.5)rib=1.-smoothstep(.014,.027,fract((z+r*.85)*18.));
-        body*=mix(1.,(.658+.37*soot+.165*score)*(1.-.75*max(rib,grate)),fine);
-        float edge=pow(1.-max(0.,dot(N,V)),3.);
-        vec3 spec=vec3(.22,.33,.51)*pow(max(0.,dot(normalize(back+V),N)),34.);
-        spec+=vec3(.964,.704,.483)*pow(max(0.,dot(normalize(key+V),N)),67.);
-        vec3 lit=vec3(.021,.041,.068)+vec3(1.33,.856,.57)*max(0.,dot(N,key));
-        lit+=vec3(.27,.468,.85)*max(0.,dot(N,back));
-        vec3 color=body*lit+spec*(.69+.31*score)+edge*vec3(.073,.15,.286);
-        color+=flame*.093*exp2(-abs(z+.41)*27.);
-        if(abs(z-.345)<.004&&bay>.27&&bay<.55||abs(z+.295)<.011&&panel<.33&&r<.081)color+=flame*.964;
-        if(z<-.36 && r<.05)color+=flame*4.+vec3(.88);
+        float fine=1.-smoothstep(.003,.019,fwidth(z)+fwidth(r));
+        float skin=tag<.5?1.:0.;
+        float soot=fract(sin(floor(z*39.)+floor(ring*16.)*83.)*159.12);
+        vec2 uv=tag==1.?vec2(r,z+1.29*r):vec2(ring*.448,z);
+        float score=fract(sin(dot(floor(uv*417.),vec2(93.17,8.59)))*5181.43);
+        vec3 alloy=vec3(.147,.158,.163);
+        vec3 dark=vec3(.033,.039,.051);
+        vec3 brass=vec3(.53,.159,.02);
+        vec3 body=alloy;
+        if(z>.228)body=vec3(.318,.311,.261);
+        if(z<-.228 || abs(z-.121)<.022 || abs(z+.152)<.009 || (z>.348&&z<.371))body=dark;
+        if((z>.30&&z<.326)||z<-.408&&r>.051)body=brass;
+        if(z>.478 || z<-.27&&r>.052&&r<.072)body=vec3(.009,.012,.016);
+        float relief=1.-smoothstep(.037,.073,panel);
+        float stripe=fract(ring*24.);
+        float vent=step(.53,fract(uv.y*78.));
+        if(tag==1.){
+          body=mix(dark,alloy,.51);
+          relief=step(.88,fract(r*43.))*.67+step(.87,fract(uv.y*23.))*.43;
+          if(r>.126&&r<.142&&z<-.15)relief+=vent*.67;
+          if(r>.163)body=brass;
+          if(r>.155&&r<.164)body=dark;
+        }else if(tag==2.)body=vec3(.259,.262,.253);
+        else if(tag==3.)body=dark;
+        else if(tag==4.)body=vec3(.39,.184,.045);
+        else if(tag==5.)body=dark*(1.-.71*vent*fine);
+        if(skin>.5&&z>.237&&z<.263&&stripe<.46)body*=.067;
+        float grate= z<-.02&&z>-.139&&bay>.16&&bay<.84?1.-smoothstep(.25,.5,fract(z*76.+bay*.35)):0.;
+        body*=mix(1.,(.56+.57*soot+.25*score)*(1.-.69*min(1.,max(relief,grate))),fine);
+        float rim=1.-max(0.,dot(N,V));
+        float edge=rim*rim*rim;
+        vec3 R=reflect(-V,N);
+        float shine=pow(max(0.,dot(key,R)),31.+36.*score*fine);
+        float bounce=pow(max(0.,dot(back,R)),6.);
+        float heat=exp2(-abs(z+.40)*29.);
+        vec3 sun=vec3(1.75,1.20,.724)*visible;
+        vec3 sky=vec3(.219,.41,.62);
+        float wrap=max(0.,dot(N,key)*.71+.29);
+        vec3 lit=vec3(.044,.055,.079)+sun*wrap;
+        lit+=sky*max(0.,dot(N,back))*.83;
+        vec3 color=body*lit;
+        color+=(vec3(.053)+body*.56+edge*.55)*(sun*shine*2.3+sky*bounce*.67);
+        color+=edge*(sun*wrap*.14+sky*.098);
+        // Black ceramic petals shield the engine. Inside the hot annulus
+        // the throat is seen at a different depth from the external lip.
+        color+=flame*heat*(.084+.17*rim);
+        if(abs(z-.342)<.006&&bay>.22&&bay<.47||z<-.278&&z>-.297&&panel<.37&&r<.081)
+          color+=flame*1.41;
+        if(z<-.36 && r<.05){
+          float throat=1.-smoothstep(.029,.047,r);
+          float cells=.55+.45*step(.19,panel);
+          color=flame*(.19+cells*1.52+throat*3.6)+vec3(1.46,1.69,1.81)*throat;
+        }
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }
     `,
   })
+  const light = hullLighting()
+  light.wire(paint)
+  paint.onBeforeRender = (_, scene) => light.use(scene)
   const mesh = new T.InstancedMesh(geo, paint, liveLimit)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.name = 'Rocket bodies'
@@ -343,6 +445,34 @@ function point(out, row, target, t) {
     .lerpVectors(row.start, target, a)
     .addScaledVector(row.arc, 4 * t * (1 - t) * bow)
     .addScaledVector(row.side, lateral)
+}
+
+// A scripted camera and a live rack use the same flight equation. A
+// scheduled leading round can be sampled on either side of a seek.
+function setArc(row, signal, cross, up, altitude, first) {
+  row.open = first?.open ?? signal.start
+  row.bank = first?.bank ?? Math.sin((first?.seq ?? signal.seq) * 8.375) * 2.93
+  const port = signal.start - row.open
+  const spread = (port - 2) * 0.163
+  const angle = row.bank + spread + 0.039 * Math.cos(signal.seq * 2.314)
+  const y = altitude * (0.95 + 0.13 * Math.sin(signal.seq * 1.673))
+  row.arc
+    .copy(cross)
+    .multiplyScalar(y * Math.sin(angle))
+    .addScaledVector(up, y * Math.cos(angle))
+  row.side.copy(cross).multiplyScalar(Math.cos(angle)).addScaledVector(up, -Math.sin(angle))
+  row.side.multiplyScalar(y * (0.314 * Math.sin(signal.seq * 4.191) + spread * 0.8))
+}
+
+export function leadFlight(start, target, seq) {
+  const axis = new T.Vector3().subVectors(target, start).normalize()
+  const cross = new T.Vector3(0, 1, 0)
+  if (Math.abs(axis.y) >= 0.8) cross.set(0, 0, 1)
+  cross.cross(axis).normalize()
+  const up = new T.Vector3().crossVectors(axis, cross)
+  const row = { start, arc: new T.Vector3(), side: new T.Vector3(), rack: true }
+  setArc(row, { seq, start: 0 }, cross, up, Math.min(start.distanceTo(target) * 0.206, 8.89))
+  return (out, phase) => point(out, row, target, T.MathUtils.clamp(phase, 0, 1))
 }
 
 export function missileStream(scene) {
@@ -378,20 +508,9 @@ export function missileStream(scene) {
         if (dt >= 0 && dt < 5 && (!first || first.open > other.open)) first = other
       }
     }
-    row.open = first?.open ?? signal.start
-    row.bank = first?.bank ?? Math.sin(signal.seq * 8.375) * 2.93
-    const port = signal.start - row.open
-    const spread = (port - 2) * 0.163
-    const angle = row.bank + spread + 0.039 * Math.cos(signal.seq * 2.314)
-    const y = altitude * (0.95 + 0.13 * Math.sin(signal.seq * 1.673))
-    row.arc
-      .copy(cross)
-      .multiplyScalar(y * Math.sin(angle))
-      .addScaledVector(up, y * Math.cos(angle))
-    row.side.copy(cross).multiplyScalar(Math.cos(angle)).addScaledVector(up, -Math.sin(angle))
-    row.side.multiplyScalar(y * (0.314 * Math.sin(signal.seq * 4.191) + spread * 0.8))
+    setArc(row, signal, cross, up, altitude, first)
   }
-  function fly(signal, origin, target, cross, up, altitude, phase, friendly, rack, head, outNozzle) {
+  function fly(signal, origin, target, cross, up, altitude, phase, friendly, rack, head, outNozzle, series) {
     if (count >= liveLimit) return false
     const id = signal.seq
     let row = tracks.get(id)
@@ -420,7 +539,10 @@ export function missileStream(scene) {
       row.salt = (id % 701) * 0.783
       row.friendly = !!friendly
       row.rack = rack
-      if (rack) guide(row, signal, cross, up, altitude)
+      // A scheduled salvo can be entered after its leading round has
+      // expired. The live rack continues to group only actual launches.
+      if (series) setArc(row, signal, cross, up, altitude, series)
+      else if (rack) guide(row, signal, cross, up, altitude)
       else {
         row.arc.set(0, altitude, 0)
         row.side.set(0, 0, 0)
@@ -430,7 +552,9 @@ export function missileStream(scene) {
       tracks.set(id, row)
     }
     row.stamp = stamp
-    row.last = elapsed
+    const coast = series && phase >= 1
+    row.last = coast ? elapsed - (phase - 1) * row.life : elapsed
+    if (coast) phase = 1
     row.target.copy(target)
     row.phase = phase = Math.max(row.phase, phase)
     const n = Math.ceil(phase * steps)
@@ -443,6 +567,7 @@ export function missileStream(scene) {
     row.direction.subVectors(row.head, previous)
     if (row.direction.lengthSq() < 1e-12) row.direction.subVectors(target, origin)
     row.direction.normalize()
+    if (coast) return false
     head.copy(row.head)
     scratch.position.copy(row.head)
     scratch.quaternion.setFromUnitVectors(heading, row.direction)
@@ -456,7 +581,7 @@ export function missileStream(scene) {
   }
   function finish() {
     for (const [key, row] of tracks) {
-      const coast = row.stamp === stamp ? 0 : Math.max(0, elapsed - row.last)
+      const coast = Math.max(0, elapsed - row.last)
       if (coast >= cool) {
         free.push(row)
         tracks.delete(key)

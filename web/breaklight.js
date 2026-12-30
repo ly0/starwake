@@ -23,7 +23,11 @@ function instances(base, total) {
 }
 const gas = instances(new T.IcosahedronGeometry(1.026, 2), 33)
 const streaks = instances(new T.PlaneGeometry(2, 2), 450)
-const plates = instances(new T.BoxGeometry(1, 1, 1), 48)
+const platePool = instances(new T.BoxGeometry(1, 1, 1), 48)
+// The extended ranges reuse each existing layer. A distant loss submits
+// neither the extra vertices nor a second draw call.
+const spray = instances(new T.PlaneGeometry(2, 2), 450 + 36 * 32)
+const spall = instances(new T.BoxGeometry(1, 1, 1), 48 + 30 * 12)
 const fields = `
   attribute float serial;
   uniform vec3 breach, momentum;
@@ -189,31 +193,40 @@ const ejectaPixel = `
     float track=charge.w;
     vec3 flow=-jet*(life*.074+.026*age);
     vec3 sun=insolation;
-    float freq=.053+.036*age+.041*life;
+    float freq=.061+.047*age+.032*life;
     vec3 travel=cross(jet,vec3(.18,-.79,.29))*life*.057;
     for(int i=0;i<14;i++){
       if(float(i)>=steps||plume.a>.973)break;
       float z=dot(p,jet);
       vec3 r=p+track*cross(jet,vec3(.31,-.35,.27))*(z*z-.27);
       vec3 loc=r*freq+grain+travel*dot(r,r)+track*(jet*.218*z);
+      // A thick lobe hides its source. The thinner curl behind its
+      // leading edge transmits the white centre through incandescent gas.
       float f=billow(loc,flow);
-      float density=.643+1.17*f-length(r)+track*(.069-.097*z);
-      float alpha=(1.-exp2(-max(0.,density)*ds*15.8))*(1.-plume.a);
+      float r2=dot(r,r);
+      float inner=cell(loc*.63-flow*.48);
+      float fold=inner*.34+f;
+      float density=.599+1.24*fold-sqrt(r2)+track*(.069-.097*z);
+      density*=1.-smoothstep(.76,1.,r2);
+      float alpha=(1.-exp2(-max(0.,density)*ds*16.2))*(1.-plume.a);
       if(alpha>.0006){
-        // Dark leading lips break up the core. A single additional noise
-        // lookup along the sun gives the expanding ash a raking light.
-        float top=dot(p,sun);
-        float occult=cell(loc+flow+sun*.019);
-        float rim=smoothstep(-.53,.39,top+f-occult*.83);
-        float heat=charge.z*(.886+.61*f)-life*1.109-.48*dot(r,r)+.59*track*z;
-        heat+=.198*cell(loc*7.31+flow)-max(0.,-z)*.14;
-        float h=clamp(heat,0.,1.);
+        float exposed=cell(loc+flow+sun*.027);
+        float sunward=smoothstep(-.51,.45,dot(p,sun)+fold-exposed*.86);
+        float charred=smoothstep(.033,.32,density);
+        float veil=cell(loc*2.25+f*.031+flow*.36);
+        float fissure=cell(loc*9.12+flow+veil*.045);
+        float heat=charge.z*(.866+.49*f)-life*.964-.50*r2+.59*track*z;
+        float billows=(.32*inner-.57*veil+.203*fissure)*(.69+.83*charred);
+        float cooled=smoothstep(.015,.21,life)*(1.-.57*track);
+        heat+=billows-max(0.,-z)*.14-cooled*charred*(.245+.26*veil);
+        float h=clamp(heat*.942+.035,0.,1.);
         float hot=h*h;
-        vec3 ash=mix(vec3(.0037,.0043,.0068),vec3(.046,.037,.033),rim)*(.78+.58*f);
-        ash+=vec3(.038,.046,.069)*rim*rim*(1.-smoothstep(.031,.24,density));
-        vec3 fire=vec3(.33,.013,.0015)*h+vec3(1.72,.41,.035)*hot*hot;
-        fire+=vec3(2.54,1.96,1.03)*pow(h,8.);
-        fire+=vec3(.083,.014,.0024)*exp2(-life*6.)*charge.z;
+        vec3 ash=mix(vec3(.0021,.0037,.0068),vec3(.031,.036,.047),sunward)*(.71+.53*f);
+        ash+=vec3(.087,.112,.155)*sunward*sunward*(1.-charred);
+        vec3 wall=vec3(1.16,.067,.002)*hot+vec3(2.06,.53,.034)*hot*hot;
+        vec3 core=vec3(3.2,2.01,1.16)*pow(h,12.);
+        float cooling=exp2(-life*5.4)*charge.z;
+        vec3 fire=wall+core+vec3(.177,.021,.002)*cooling*(1.-.44*charred);
         vec3 ice=vec3(.013,.18,.49)*h+vec3(.26,1.28,1.92)*hot;
         plume+=vec4(ash+mix(fire,ice,radial),1.)*alpha;
       }
@@ -249,6 +262,38 @@ const streamVertex =
       q.xy+=st*width*vec2(1.62,.93);
       q.z+=min(lengthKM*.24,-q.z*.25);
       layer=vec3(0.,power*fade,radial);
+      gl_Position=projectionMatrix*q;
+      return;
+    }
+    if(i>=450.){
+      // Coherent fans peel off each magazine in turn. A few fragments
+      // vent a long trail. The cooler flecks use only shutter travel.
+      float j=i-450., sector=floor(j/32.);
+      float index=mod(j,32.);
+      float slot=mod(sector,3.);
+      float side=slot<.5?0.:(slot<1.5?1.:-1.);
+      float lag=slot<.5?.0:(side>0.?.16:.31);
+      float birth=lag+.123*hash(sector+71.93)+.027*hash(j+.23);
+      float t=(age-birth)*(.92+.85*hash(sector+28.));
+      if(t<0.||t>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 root=vec3(.338*side,.0,.0)+.053*spoke(sector+8.93)+age*momentum;
+      vec3 axis=normalize(spoke(sector+26.)+.36*breach+vec3(side*.48,0.,0.));
+      float scatter=.021+.193*hash(sector+86.)*hash(j+29.4);
+      vec3 dir=normalize(axis+spoke(j+17.33)*scatter);
+      float v=(.66+1.23*hash(sector+.64))*(.32+.73*n);
+      float lengthNow=v*(t+.27*(1.-exp(-8.*t)));
+      float trail=mix(.004,.028,hash(j+21.4));
+      if(index<.5)trail=.19;
+      float end=lengthNow-min(lengthNow,trail*v*(1.37-t))*(.5-.5*st.x);
+      vec4 q=modelViewMatrix*vec4(root+dir*end,1.);
+      vec3 slope=mat3(modelViewMatrix)*dir;
+      vec2 across=vec2(-slope.y,slope.x)/max(.000001,length(slope.xy));
+      float hot=hash(j+63.98);
+      float w=max(.87*pixelKM,lengthKM*(.0006+.0011*hot*hot));
+      q.xy+=st.y*w*across;
+      float glow=power*(.24+3.58*hot*hot)*smoothstep(.0,.024,t)*pow(1.-t,2.);
+      glow*=smoothstep(110.,310.,px)*(1.-smoothstep(1040.,1536.,px));
+      layer=vec3(3.,glow*(index<.5?.34:1.),hot);
       gl_Position=projectionMatrix*q;
       return;
     }
@@ -356,6 +401,7 @@ const streamPixel = `
       // pixel centre. Bound extrapolation before the HDR resolve.
       float y=max(0.,1.-abs(st.y));
       float tail=clamp(.5+.5*st.x,0.,1.);
+      if(layer.x>2.5)tint=mix(vec3(.88,.083,.007),vec3(1.48,.69,.205),layer.z);
       e=(tint+vec3(.65,.52,.43)*(tail*tail*tail))*(y*y*tail);
     }
     gl_FragColor=vec4(e,layer.y);
@@ -368,6 +414,7 @@ const plateVertex =
   `
   varying vec3 shade;
   varying float fade;
+  uniform vec3 insolation;
   vec3 rotatePiece(vec3 p,vec3 axis,float a){
     float c=cos(a),s=sin(a);
     return p*c+cross(axis,p)*s+axis*dot(axis,p)*(1.-c);
@@ -375,6 +422,38 @@ const plateVertex =
   void main(){
     float i=serial;
     float n=hash(i+13.7);
+    if(i>=48.){
+      // Splinters remain opaque against the fire. Their tips and freshly
+      // sheared faces catch it even after their own incandescence decays.
+      float group=floor((i-48.)/12.);
+      float slot=mod(group,3.);
+      float side=slot<.5?0.:(slot<1.5?1.:-1.);
+      float lag=slot<.5?.0:(side>0.?.16:.31);
+      float born=lag+.115*hash(group+.79)+.05*hash(i+.17);
+      float t=(age-born)*(.97+.648*hash(i+.74));
+      if(t<0.||t>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec3 thrust=normalize(spoke(group+43.)+.21*breach+vec3(.61*side,0.,0.));
+      vec3 heading=normalize(thrust+spoke(i+8.3)*.385);
+      float reach=(.51+.66*hash(group+.34))*(.4+.87*n);
+      vec3 pack=vec3(.338*side,.0,.0)+.064*spoke(group+.93)+age*momentum;
+      vec3 part=pack+heading*reach*(t+.189*(1.-exp(-9.*t)));
+      vec3 axis=spoke(i+1.82);
+      float spin=seed+i+t*(8.+n*23.);
+      vec3 plate=position*vec3(.019,.002,.008);
+      plate.x+=.83*plate.z;
+      plate.z*=1.-1.4*position.x;
+      plate*=.22+1.05*pow(hash(i+3.52),3.);
+      vec3 face=rotatePiece(normal,axis,spin);
+      vec3 pt=part+rotatePiece(plate,axis,spin);
+      float blaze=(.28+.72*pow(hash(i+7.1),4.))*exp(-5.1*t);
+      float light=max(0.,-dot(heading,face));
+      shade=vec3(.006,.009,.016)+vec3(.083,.094,.15)*max(0.,dot(face,insolation));
+      shade+=vec3(1.85,.391,.044)*blaze*(light+.67*step(.35,position.x));
+      fade=power*smoothstep(.0,.035,t)*(1.-smoothstep(.56,1.,t));
+      fade*=smoothstep(110.,269.,px)*(1.-smoothstep(1100.,1536.,px));
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,1.);
+      return;
+    }
     bool leadingPiece=i<14. && radial<.5 && scrap<.5 && px>=125. && px<=1440.;
     float a=leadingPiece ? ejection(i) : (age-hash(i+1.07)*.13)*(1.+.48*n);
     if(a<0.||a>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -451,7 +530,7 @@ function poolItem(scene) {
     return mesh
   }
   const clouds = add('Ejecta', gas, ejectaVertex, ejectaPixel, 6, { premultipliedAlpha: true })
-  const metal = add('Hull plates', plates, plateVertex, platePixel, 7)
+  const metal = add('Hull plates', platePool, plateVertex, platePixel, 7)
   const flash = add('Radial discharge', streaks, streamVertex, streamPixel, 8, {
     side: T.DoubleSide,
     blending: T.AdditiveBlending,
@@ -570,7 +649,7 @@ export function breakLight(scene, canvas, prepare) {
           )
     }
   }
-  function draw(s, cam, t, h, quiet, sunlight) {
+  function draw(s, cam, t, h, quiet, sunlight, volumeLimit = 6) {
     if (!pool.length && prepare && (s.scene?.rift?.objective || s.self?.fire || s.impacts?.length)) {
       const first = get(0)
       if (!quiet && s.scene?.rift?.objective?.marks?.some((m) => m.role === 'node')) first.relay(true)
@@ -681,8 +760,11 @@ export function breakLight(scene, canvas, prepare) {
       u.power.value =
         near * (scrap ? 0.45 : small ? 0.7 : 1) * Math.min(1, (b.focus >= 2 ? 0.76 : 0.38) + px * 0.04)
       clouds.visible =
-        !pending && !quiet && !scrap && px >= 8 && age < 0.95 && surfaces < h * h * 0.6 && used <= 6
+        !pending && !quiet && !scrap && px >= 8 && age < 0.95 && surfaces < h * h * 0.6 && used <= volumeLimit
       if (clouds.visible) surfaces += px * px
+      const close = clouds.visible && !node && !small && px > 110 && px < 1536
+      flash.geometry = close ? spray : streaks
+      metal.geometry = close ? spall : platePool
       metal.visible = (!plates || (px >= 125 && px <= 1440)) && !pending && !cold && !quiet && px > 27
     }
     hide(used)

@@ -1,4 +1,5 @@
 import {night,seaAtlas,seaAddress,seaName,reachKind,lunarHost} from './reach.js'
+import { offset } from './orbitalframe.js'
 import { hostWay } from './orbitaddress.js'
 // Local optical bearings. Chart positions are km at a fixed epoch. In the
 // camera frame, chart +X is east, -Y is north and +Z is the zenith.
@@ -37,7 +38,7 @@ const unit = (a) => {
 const clamp = (a, b, x) => Math.max(a, Math.min(b, x))
 const point = (w) => [w[0], w[6], w[1]]
 const place = (b) => [b[0], b[2], b[1]]
-export const offset = (a, b) => Math.atan2(size(cross(a, b)), dot(a, b))
+export { offset }
 export function angles(n) {
   return { yaw: Math.atan2(n[0], -n[2]), pitch: Math.atan2(n[1], Math.hypot(n[0], n[2])) }
 }

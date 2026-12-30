@@ -14,6 +14,8 @@ export const cross = (a, b) => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ]
+// Optical separation in radians, independent of the navigation chart.
+export const offset = (a, b) => Math.atan2(distance(cross(a, b)), dot(a, b))
 const origin = [0, 0, 0]
 export const spinStart = [-0.394, 1.012]
 export function observer(yaw = 0, tilt = 0) {

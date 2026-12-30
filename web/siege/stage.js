@@ -1,0 +1,67 @@
+import { singularity } from './singularity.js'
+import * as T from 'three'
+import { V } from './course.js'
+import { eclipse } from './eclipse.js'
+import { facilities } from './collapse.js'
+import { flotilla } from './ships.js'
+import { choreography } from './volley.js'
+import { dolly } from './lenses.js'
+import { optics } from '../optics.js'
+import { broadside } from '../broadside.js'
+import { fleetShadows } from '../fleetshadow.js'
+import { orbitalFragments } from '../ejecta.js'
+import { gasField } from '../astralfog.js'
+import { breakLight } from '../breaklight.js'
+
+export async function theatre(canvas, simple) {
+  const renderer = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(46, 1, 0.014, 1900)
+  const core = singularity()
+  const glass = optics(renderer, scene, core)
+  const shadow = fleetShadows(renderer, scene)
+  const rocks = orbitalFragments(scene)
+  const guns = broadside(scene)
+  const breakup = breakLight(scene, canvas)
+  const [sun, complexes, fleet] = await Promise.all([eclipse(scene), facilities(scene), flotilla(scene)])
+  const { ships } = fleet
+  const { play, followMissile } = choreography(guns, breakup, ships, core)
+  let quality,
+    previous = -1
+  const planet = V()
+  function resize(w, h, lightweight = simple) {
+    simple = lightweight
+    camera.aspect = w / h
+    const scale = Math.min(
+      simple ? 1.5 : 2,
+      devicePixelRatio,
+      Math.sqrt((simple ? 1220000 : 5200000) / (w * h)),
+    )
+    renderer.setPixelRatio(scale)
+    renderer.setSize(w, h, false)
+    quality = !simple && renderer.extensions.has('EXT_color_buffer_float')
+    glass.resize(true, true)
+  }
+  function draw(t, orbit) {
+    const cut = dolly(camera, t, orbit, followMissile)
+    if (t < previous || t - previous > 0.36) guns.start(null, t)
+    previous = t
+    core.update(camera, t)
+    complexes(t)
+    fleet.pose(t, camera, simple)
+    guns.start(camera, t, 'siege')
+    play(t, camera, canvas.height, simple, sun.primary.position)
+    planet.subVectors(sun.world, camera.position).normalize()
+    const focus = quality ? [t < 77 ? 0 : 116, t < 77 ? 0 : 9, 0] : null
+    const lightMap = shadow.render(camera, focus, sun.primary, planet, ships, null, 1.05)
+    rocks(quality ? [0, 0, 0] : null, sun.primary, t, gasField(), true)
+    glass.dust(t >= 114.58 ? null : focus, sun.primary, lightMap, gasField())
+    // Shorter focus pulls on the chase lens. The stellar backdrop
+    // stays deep in wide shots of the two falling structures.
+    const opening = cut === 2 ? 0.0038 : cut >= 25 ? 0.00084 : camera.focus < 28 ? 0.00208 : 0.00124
+    glass.focus(camera.focus, quality ? opening : 0)
+    glass.draw(scene, camera, sun.source)
+    return cut
+  }
+  return { resize, draw }
+}

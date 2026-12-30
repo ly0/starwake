@@ -3,6 +3,7 @@ import { warheads } from './warheads.js'
 import { missileStream } from './missilestream.js'
 import { engineWash } from './exhaustarc.js'
 import { flashBank } from './battlelight.js'
+import { batteryLight, warheadHues } from './coil.js'
 
 // Each optical layer costs one depth-tested draw for the whole field.
 // These are optical components of reported shots. They never acquire a
@@ -259,6 +260,7 @@ export function broadside(scene) {
   const charges = layer(scene, 'Pulse train', 256, chargeVertex, chargePixel)
   const missiles = missileStream(scene)
   const impact = warheads(layer.bind(null, scene), sample)
+  const coil = batteryLight(layer.bind(null,scene),bank,flare)
   const throat = layer(scene, 'Prism vent', 12, throatVertex, throatPixel, new T.PlaneGeometry(2, 2, 56, 44))
   let activity = 0,
     eye
@@ -288,6 +290,7 @@ export function broadside(scene) {
       flare(start, radius, hue, burn * 1.42)
       bank.lamp(start, axis, tint, radius * 1.67, burn * 4.3)
     }
+    if (fx.optics) coil.discharge(fx, start, end, size, age, transit)
     if (!(transit > 0) || age > (laser ? 0.58 : transit)) return
     activity++
     if (laser) {
@@ -342,7 +345,8 @@ export function broadside(scene) {
     const extent = 0.074 + 0.36 * Math.sqrt(Math.min(16, length)) + 0.079 * force
     const flash = force * (0.69 + 0.81 * Math.exp(-12 * t)) * Math.exp(-5.2 * t)
     const metal = !skin || fx.parts?.[1] || fx.parts?.[2]
-    const light = metal ? 0xff852b : warhead ? 0x63cbff : tint
+    const band = warhead && fx.optics?.band
+    const light = band ? warheadHues[band] : metal ? 0xff852b : warhead ? 0x63cbff : tint
     hue.setHex(light)
     flare(p, extent * (1.31 + 1.32 * t), hue, flash * (metal ? 0.79 : warhead ? 0.42 : 0.86))
     bank.lamp(p, n, light, extent * 2.5, 6.7 * flash)
@@ -353,6 +357,7 @@ export function broadside(scene) {
     if (axis.lengthSq() < 0.01) return
     axis.normalize()
     axes(axis)
+    if (band) coil.impact(p, axis, extent * 1.42, band, t * 2.28, fx.seq)
     impact.strike(fx, p, axis, ortho, transverse, extent, t, skin, force)
     const scale = (metal ? 1.39 : 0.9) * extent * Math.min(1.43, force)
     const count = metal ? (warhead ? 38 : fx.effect === 'shard' ? 31 : 12) : warhead ? 16 : 7
@@ -381,14 +386,14 @@ export function broadside(scene) {
     bank.lamp(head, null, 0xff8833, 0.61, 2.7)
     activity++
   }
-  function torpedo(signal, start, end, phase, friendly, head, rise = null) {
+  function torpedo(signal, start, end, phase, friendly, head, rise = null, series = null) {
     const span = start.distanceTo(end)
     if (span < 0.003) return
     axis.subVectors(end, start).multiplyScalar(1 / span)
     axes(axis)
     const offset = sample(signal.seq * 71)
     const height = rise ?? Math.min(span * 0.206, 8.89)
-    if (!missiles.fly(signal, start, end, ortho, transverse, height, phase, friendly, rise == null, head, a))
+    if (!missiles.fly(signal, start, end, ortho, transverse, height, phase, friendly, rise == null, head, a, series))
       return
     const tint = friendly ? 0x7cd9ff : 0xff993c
     hue.setHex(tint)
@@ -408,7 +413,8 @@ export function broadside(scene) {
     }
     activity++
   }
-  function finish(t, losses, actors) {
+  function finish(t, losses, actors, exposure = 0) {
+    activity += exposure
     wash(actors, t)
     for (const q of losses || []) {
       const age = t - q.ignite
@@ -422,7 +428,7 @@ export function broadside(scene) {
       bank.lamp(a, null, tint, r * 2.4, pulse * 9.8)
       activity += pulse * 4
       if (q.type !== 'ship' || q.size < 0.36) continue
-      bank.front(a, q.size, age / q.duration)
+      bank.front(a, q.size, age / q.duration, q.rotation, q.seq)
       // Fore magazines and the drive fail in succession. The hot jets
       // and gas pockets in breakLight follow the same two vent times.
       const [dx, dy, dz] = q.motion
@@ -447,7 +453,8 @@ export function broadside(scene) {
     throat.flush()
     missiles.finish()
     impact.finish()
+    coil.flush()
     bank.finish(t, activity)
   }
-  return { start, fire, hit, rocket, torpedo, finish, cameraPass: missiles.cameraPass }
+  return { start, fire, hit, rocket, torpedo, finish, coil, cameraPass: missiles.cameraPass }
 }

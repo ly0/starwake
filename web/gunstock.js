@@ -39,6 +39,53 @@ export const chargeDamage = a => {
   const f = a?.flight?.flags
   return ['em','thermal','kinetic','explosive'].map(t => f?.[t+'Damage'] || 0)
 }
+
+// Attach only the owner's confirmed, matched battery receipt. The public
+// effect alone carries no evidence of the load, rack or current spool.
+export function batteryOptics(s, fx, r) {
+  const shot = r.fire
+  if (
+    !shot?.group ||
+    r.way !== 1 ||
+    !s.id ||
+    fx.source !== s.id ||
+    fx.detached ||
+    fx.victim !== r.peer ||
+    fx.seq !== r.n ||
+    fx.effect !== r.effect ||
+    !fx.parts?.some((v) => v > 0) ||
+    !r.hp?.some((v) => v > 0)
+  )
+    return
+  const products = s.products?.articles
+  const gun = products?.[shot.unit - 5000],
+    round = products?.[shot.charge - 5000]
+  if (!fitsCharge(gun, round) || !battery(gun)) return
+  if (fx.effect === 'tide' && missile(gun)) {
+    const values = chargeDamage(round)
+    const peak = Math.max(...values)
+    const channel = values.indexOf(peak)
+    if (peak > 0 && channel === values.lastIndexOf(peak)) return { band: channel + 1 }
+  }
+  if (fx.effect === 'prism' && gun.role === 'tideGun') {
+    const run = s.self?.systems?.runs?.find(
+      (x) =>
+        !x.reloading &&
+        x.left > 0 &&
+        x.id === shot.unit &&
+        x.charge === shot.charge &&
+        x.target === r.peer &&
+        shot.group === 1 << x.slot,
+    )
+    const f = gun.flight.flags
+    const limit = f.damageMultiplierBonusMax
+    const gain = (run?.ramp || 0) * (f.damageMultiplierBonusPerCycle || 0)
+    return { spool: limit > 0 ? Math.max(0, Math.min(1, gain / limit)) : 0 }
+  }
+  if (fx.effect === 'shard' && gun.role === 'gunArty') return { artillery: true }
+  if (fx.effect === 'pulse' && gun.role === 'ionRail') return { rail: true }
+}
+
 export const volley = spread => spread.reduce((n,v)=>n+v,0)
 
 

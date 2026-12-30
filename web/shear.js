@@ -226,10 +226,16 @@ const fragmentShader = `
   vec3 bounce(vec3 light,vec3 pt,vec3 n,float t){
     vec3 d=light-pt;
     float reach=dot(d,d);
-    float pulse=(1.-exp(-t*82.))*exp(-t*9.1);
+    // Integrate a finite light source. A grazing plate can see a
+    // portion of a burning compartment even past the point terminator.
+    float pulse=(1.-exp(-t*82.))*exp(-t*6.32);
     float response=dot(n,d)*inversesqrt(max(.0001,reach));
-    float shine=.027+.78*max(0.,response);
-    return vec3(1.,.28,.054)*pulse*shine/(1.+48.*reach);
+    float shine=.035+.78*max(0.,response+.26);
+    vec3 halfRay=d+sqrt(reach)*normalize(look-pt);
+    float mirror=dot(n,halfRay)*inversesqrt(max(.00001,dot(halfRay,halfRay)));
+    float glint=pow(max(.0,mirror),mix(4.,28.,min(1.,reach*3.)));
+    vec3 glow=vec3(1.,.215,.039)*shine+vec3(2.62,1.02,.296)*glint*shine;
+    return glow*pulse/(1.+18.*reach);
   }
   void main(){
     #ifdef ARMOUR
@@ -295,7 +301,7 @@ const fragmentShader = `
     vec3 lit=bounce(vec3(0.),fragment,n,max(.0,age))*1.74;
     lit+=bounce(vec3(.36,.0,.0),fragment,n,max(.0,age-.16))*1.94;
     lit+=bounce(vec3(-.36,.0,.0),fragment,n,max(.0,age-.31))*1.69;
-    vec3 col=base+lit*(.549+rim*.52+dust*.61)+fire*hot;
+    vec3 col=base+lit*(.45+rim*.93+dust*.76)*panel+fire*hot;
 
     float fade=1.-smoothstep(.55+.22*scar,1.,age);
     if(broken>1.5) {

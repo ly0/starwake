@@ -2,6 +2,7 @@
 // frame as the hull, turrets and plating. This is a visual surface only.
 // A server damage report decides whether a shield intercepted the shot.
 import * as T from 'three'
+import { gasField } from './astralfog.js'
 import { hullAxes } from './hullaxes.js'
 
 const unitBall = new T.SphereGeometry(0.5, 48, 32)
@@ -129,6 +130,8 @@ export function shieldField() {
       level: { value: 0 },
       spot: { value: new T.Vector3() },
       continuous: { value: 0 },
+      impulse: { value: 0 },
+      strata: { value: gasField() },
       hush: { value: 0 },
       flux: { value: 1 },
     },
@@ -141,7 +144,8 @@ export function shieldField() {
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader: `uniform vec3 tint,spot;
-      uniform float age,level,continuous,hush,flux;
+      uniform highp sampler3D strata;
+      uniform float age,level,continuous,hush,flux,impulse;
       varying vec3 viewPoint,skinNormal,at;
       float gaussian(float x) {return exp2(-1.442695*x*x);}
       void main() {
@@ -160,6 +164,42 @@ export function shieldField() {
           float scan=gaussian((travel-.5)*26.);
           float fringe=.12+.1*sin(17.*at.x+19.*at.y+6.*at.z);
           alpha=.013+.31*rim*rim+fringe*rim+scan*(.026+.087*rim);
+        } else if(impulse>0.) {
+          // The current flows on the struck side of the measured envelope.
+          // Only a narrow caustic and its breaking filaments remain bright
+          // behind contact. The clear centre still reveals the ship inside.
+          float t=max(0.,age), d=distanceToHit;
+          float radius=.014+(.165+.198*impulse)*(1.-exp(-7.4*t));
+          float angle=dot(normalize(at),normalize(spot));
+          float facing=smoothstep(-.36,.76,angle);
+          float life=exp2(-4.8*t)*(1.-smoothstep(.42,.648,t));
+          float detail=1.-smoothstep(.004,.024,pixel);
+          float fine=1.-smoothstep(.001,.007,pixel);
+          vec3 q=at*vec3(.35,.47,.58)+spot.yzx*.33;
+          vec3 flow=vec3(.13,-.09,.14)*t;
+          float cell=texture(strata,q+flow).r-.5;
+          float fold=texture(strata,q*2.85+cell*.031-flow).r-.5;
+          float grain=texture(strata,q*8.1+fold*.028+.5*flow).r-.5;
+          float wave=d-radius+smoothstep(.01,.14,d)*(.051*cell+.024*fold*detail+.009*grain*fine);
+          float w=.0027+.84*pixel;
+          float surge=gaussian(wave/w)*min(1.,.005/w);
+          float echo=gaussian((wave+.045+.016*fold)/(w*1.5))*min(1.,.006/w);
+          float smear=gaussian(wave/(.026+pixel));
+          float contact=gaussian(d/(.037+pixel))*exp(-13.*t);
+          float wake=gaussian((wave+.054)/(.084+pixel));
+          float lane=cell+.34*fold+.092*grain*fine;
+          float current=gaussian(lane/(.025+pixel*8.));
+          float split=gaussian((lane+.12+.13*fold)/(.018+pixel*7.));
+          float arcs=detail*wake*(.78*current+.39*split);
+          float charge=max(.12,.73+1.1*cell+fold*detail+grain*fine*.55);
+          float pulse=(1.15*surge+.47*echo)*charge+smear*(.16+.18*charge);
+          float grazing=rim*(.2+.91*smear+.32*charge*detail)*gaussian(d/.243);
+          float veil=(.047*wake+.11*exp2(-11.*d))*(1.+fold*detail);
+          float surface=(.16+.84*facing)*(1.-smoothstep(.215,.45,d));
+          float radiance=(pulse+grazing+veil+arcs)*life*(.42+.51*impulse);
+          alpha=surface*(radiance+1.32*contact);
+          emission=mix(tint,vec3(.91,.97,1.),min(.84,.65*contact+.22*surge+.25*arcs));
+          emission+=tint*(.69*surge+.74*arcs);
         } else {
           float t=max(0.,age);
           float d=distanceToHit;

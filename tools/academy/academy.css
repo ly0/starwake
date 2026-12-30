@@ -774,6 +774,8 @@ form {
   }
 }
 @media (max-width: 455px) {
+  nav { gap: 12px; }
+  nav a { font-size: 13px; letter-spacing: .04em; }
   #courses button span {
     font-size: 12px;
   }

@@ -159,7 +159,7 @@ export function flashBank(scene) {
     count: 0,
     exposure: 0,
     windows: null,
-    front: { strength: 0, sphere: new T.Vector4() },
+    front: { strength: 0, sphere: new T.Vector4(), axes: new T.Matrix3(), seed: 0 },
     lamps: new Float32Array(4 * limit),
     power: new Float32Array(4 * limit),
   }
@@ -213,7 +213,8 @@ export function flashBank(scene) {
     const arc = Math.atan2(k, d) + Math.atan2(reach - k, d)
     field.windows.sample(point, tint, radius, strength * arc)
   }
-  function front(pos, size, age) {
+  const basis = new T.Matrix4()
+  function front(pos, size, age, rotation, sequence) {
     if (!camera || size < 0.72 || age <= 0.016 || age > 0.434) return
     const phase = Math.min(1, (age - 0.016) * 2.4)
     const radius = size * 0.9 * (0.16 + 1.56 * (1 - (1 - phase) ** 1.43))
@@ -231,6 +232,14 @@ export function flashBank(scene) {
     if (strength < 0.0012 || strength <= field.front.strength) return
     field.front.strength = strength
     field.front.sphere.set(point.x, point.y, point.z, radius)
+    // Keep the thin, broken pressure front in the frame of the hull.
+    // A relay or an unlocated flash can still refract without this veil.
+    field.front.seed = 0
+    if (rotation && Number.isFinite(sequence)) {
+      basis.makeRotationFromQuaternion(rotation).transpose().multiply(camera.matrixWorld)
+      field.front.axes.setFromMatrix4(basis)
+      field.front.seed = 0.1 + (sequence % 128) / 128
+    }
   }
   function finish(t, activity) {
     // A bridge must opt in again on every frame. Exterior views and

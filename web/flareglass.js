@@ -30,7 +30,7 @@ export function lightPyramid() {
         vec3 c=textureLod(field,tex+offset,1.).rgb;
         if (any(isnan(c)) || any(isinf(c))) return vec3(0.);
         float energy=max(max(c.x,c.y),c.z);
-        return clamp(c,0.,4.8)*smoothstep(.105,.54,energy);
+        return clamp(c,0.,5.2)*smoothstep(.16,.86,energy);
       }
       void main() {
         vec2 u=stepUV;
@@ -76,12 +76,34 @@ export const lensFront = `
   uniform vec4 sphere, lens;
   uniform vec3 limits;
   uniform float strength;
+  uniform highp sampler3D shellGrain;
+  uniform mat3 shellAxes;
+  uniform float shellSeed;
   float sceneRange(vec2 uv) {
     float z = textureLod(surfaceZ,uv,0.).r;
     if(limits.z<.5) z=1.-z;
     return limits.x*limits.y / mix(limits.x,limits.y,z);
   }
-  vec2 transmit(vec2 uv) {
+  vec3 plasmaVeil(vec3 edge,float r,float width){
+    // Sample the projected tangent in hull coordinates. The metal-rich
+    // leading skin runs ahead of the more diffuse, cooling rear stream.
+    vec3 n=shellAxes*edge;
+    vec3 q=n*.23+shellSeed;
+    float a=texture(shellGrain,q).r-.5;
+    float b=texture(shellGrain,q*3.41+a*.046).r-.5;
+    float d=texture(shellGrain,q*9.47+b*.023).r-.5;
+    float band=smoothstep(.14,.96,1.-abs(n.x+.29*n.z));
+    float brightness=band*smoothstep(-.18,.39,a+b*.48+d*.21);
+    float delta=r-.906+.061*a+.019*b+.006*d;
+    float shell=exp2(-abs(delta)/(.004+width))*.009/(.009+width);
+    float wake=exp2(-abs(delta+.047+.023*b)/(.009+width));
+    float envelope=exp2(-abs(delta+.056)*16.)*(.61+.7*b+.53*d);
+    vec3 hot=vec3(.81,.58,.33)*shell+vec3(.37,.103,.023)*(wake+envelope);
+    vec3 fringe=vec3(.17,.31,.58)*exp2(-abs(delta-.019)*82.);
+    return brightness*(hot+fringe)*(1.-smoothstep(.94,1.,r));
+  }
+  vec2 transmit(vec2 uv,out vec3 ejecta) {
+    ejecta=vec3(0.);
     if(strength<=0.) return uv;
     vec3 ray=normalize(vec3((2.*uv-1.+lens.zw)/lens.xy,-1.));
     float t=dot(ray,sphere.xyz);
@@ -93,6 +115,10 @@ export const lensFront = `
     float soft=max(.00002,.085*sphere.w);
     float through=smoothstep(z,z+soft,sceneRange(uv));
     if(through<=0.)return uv;
+    if(shellSeed>0.){
+      float pixel=2.*unit.y*t/(lens.y*sphere.w);
+      ejecta=plasmaVeil(edge/sphere.w,r,pixel)*through*strength*53.;
+    }
     float crest=(r-.906)*14.6;
     float strain=crest*exp(-crest*crest);
     vec2 pull=strength*strain*(edge.xy/sphere.w)*vec2(lens.x/lens.y,1.);
@@ -114,19 +140,24 @@ export const fireGlass = `
     vec3 local=passLight(uv,.84);
     vec3 body=passLight(uv,2.74);
     vec3 far=passLight(uv,4.47);
-    return local*.063+body*.081+far*.098;
+    return local*.047+body*.048+far*.058;
   }
+  // Develop scene radiance once, after optical scatter. Keep the shoulder
+  // long enough to distinguish a hot wall from a white discharge. Cool
+  // reflected light stays visible on the unilluminated side of the hull.
   vec3 develop(vec3 c,vec2 uv) {
     vec2 p=uv-.5;
     float level=dot(c,vec3(.247,.673,.08));
     float edge=smoothstep(.04,.52,dot(p,p));
-    vec3 cold=vec3(.64,.885,1.17);
-    vec3 warm=vec3(1.1,1.015,.97);
-    c*=mix(cold,warm,smoothstep(.014,.19,level));
-    c*=1.25-.44*edge;
-    vec3 rgb=sqrt(max(vec3(0.),c));
-    rgb=max(vec3(.007,.012,.020),rgb*1.145-.033);
-    vec3 shoulder=max(vec3(0.),rgb-.65);
-    return rgb-shoulder+shoulder/(1.+shoulder*2.57);
+    vec3 steel=vec3(.71,.986,1.21);
+    vec3 sun=vec3(1.105,1.035,.946);
+    c*=mix(steel,sun,smoothstep(.012,.182,level));
+    c*=1.27-.42*edge;
+    // A little cross-talk at the top end avoids solid primary colours.
+    float peak=max(c.r,max(c.g,c.b));
+    c=mix(c,vec3(dot(c,vec3(.24,.67,.09))),.038+.13*smoothstep(1.2,6.,peak));
+    c=max(vec3(0.),c-.00068);
+    vec3 film=(c*(1.29*c+.086))/(c*(1.30*c+.561)+.125);
+    return max(vec3(.007,.012,.018),sqrt(film));
   }
 `

@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import products from '../internal/sim/territory.json' with { type: 'json' }
+import { battery, batteryOptics, chargeDamage, fitsCharge, missile, ordnance } from '../web/gunstock.js'
+import { broadside } from '../web/broadside.js'
+import { leadFlight } from '../web/missilestream.js'
+import { chapter, reels, moments, span, V } from '../web/siege/course.js'
+import { column, contactTime, emitter, fanSpeed, origin, patrols } from '../web/siege/ships.js'
+
+const scene = new T.Scene()
+const guns = broadside(scene)
+const camera = new T.PerspectiveCamera(46, 1.67, 0.01, 560)
+const from = V(-8, 1, -20),
+  to = V(8, 1, -20),
+  normal = V(-1)
+const layer = (name) => scene.getObjectByName(name)
+const count = (name) => layer(name)?.geometry.instanceCount || 0
+const rack = products.articles.filter(battery)
+const stock = products.articles.filter(ordnance)
+const bands = new Set()
+const fired = new Set()
+
+// Use actual compatible rounds. A public trajectory and a private combat
+// report must agree before the shooter gets a specific material response.
+for (const gun of rack) {
+  const effect = { 55: 'shard', 74: 'pulse', 1986: 'prism' }[gun.flight.family] || 'tide'
+  if (!missile(gun) && !['tideGun', 'gunArty', 'ionRail'].includes(gun.role)) continue
+  for (const round of stock.filter((b) => fitsCharge(gun, b))) {
+    const run = { slot: 2, id: gun.id, target: 'frigate', charge: round.id, ramp: 7, left: 1 }
+    const s = { id: 'carrier', products, self: { systems: { runs: [run] } } }
+    const fire = { group: 4, unit: gun.id, charge: round.id }
+    const fx = { seq: 531, victim: run.target, source: s.id, effect, parts: [23, 0, 0] }
+    const report = { n: 531, peer: run.target, way: 1, hp: fx.parts, fire, effect }
+    const value = batteryOptics(s, fx, report)
+    for (const diff of [
+      { way: -1 },
+      { peer: 'pod' },
+      { n: 530 },
+      { hp: [0, 0, 0] },
+      { fire: null },
+      { fire: { ...fire, charge: gun.id } },
+      { effect: 'miss' },
+    ]) {
+      assert.equal(batteryOptics(s, fx, { ...report, ...diff }), undefined)
+    }
+    for (const diff of [{ source: 'other' }, { detached: true }, { parts: [] }, { parts: [0, 0, 0] }]) {
+      assert.equal(batteryOptics(s, { ...fx, ...diff }, report), undefined)
+    }
+    if (missile(gun)) {
+      const raw = chargeDamage(round)
+      const peak = Math.max(...raw)
+      if (peak <= 0 || raw.indexOf(peak) !== raw.lastIndexOf(peak)) {
+        assert.equal(value, undefined)
+        continue
+      }
+      assert.deepEqual(value, { band: raw.indexOf(peak) + 1 })
+      bands.add(value.band)
+    } else if (gun.role === 'tideGun') {
+      assert(value.spool > 0 && value.spool < 1)
+      for (const diff of [
+        { slot: 0 },
+        { target: 'new' },
+        { charge: 0 },
+        { id: 0 },
+        { left: 0 },
+        { reloading: true },
+      ]) {
+        s.self.systems.runs = [{ ...run, ...diff }]
+        assert.equal(batteryOptics(s, fx, report).spool, 0)
+      }
+      s.self.systems.runs = [{ ...run, ramp: 100 }]
+      assert.equal(batteryOptics(s, fx, report).spool, 1)
+    } else assert.deepEqual(value, gun.role === 'ionRail' ? { rail: true } : { artillery: true })
+    const key = value.band || gun.role
+    if (fired.has(key)) continue
+    fired.add(key)
+    guns.start(camera, 1)
+    const hit = { ...fx, optics: value, amount: 23 }
+    if (missile(gun)) guns.hit(hit, to, normal, 4, 0xaabbcc, 0.13, true)
+    else guns.fire(hit, from, to, 4, 0xaabbcc, 0.051, 0.13)
+    guns.finish(1)
+    if (value.band) assert(count('Plasma surfaces') > 0)
+    else assert(count('Discharge channels') > 0)
+    for (const name of ['Discharge channels', 'Spall front', 'Plasma surfaces']) {
+      const tall = count(name)
+      if (!tall) continue
+      const buf = layer(name).geometry.attributes.origin.data
+      assert(tall <= buf.count && buf.array.slice(0, tall * buf.stride).every(Number.isFinite), name)
+    }
+    guns.start(null, 2)
+    guns.finish(2)
+    assert.equal(count('Discharge channels') + count('Plasma surfaces') + count('Spall front'), 0)
+  }
+}
+assert.equal(bands.size, 4)
+assert.equal(fired.size, 7)
+
+// One fixed, reversible exhibition rack. Test direction of flight, identical
+// wakes when entering after the first round, and cooling without an extra body.
+const first = { seq: 513, open: 0 },
+  head = V()
+const frame = (clock, shots) => {
+  guns.start(camera, clock, 'exhibition')
+  for (const [i, phase] of shots) {
+    const q = { ship: 'carrier', mark: 'frigate', seq: first.seq + i, start: i, end: i + 25 }
+    guns.torpedo(q, from, to, phase, true, head, null, first)
+  }
+  guns.finish(clock)
+  return head.clone()
+}
+const guide = leadFlight(from, to, first.seq)
+assert(guide(V(), 0.47).distanceTo(frame(4, [[0, 0.47]])) < 0.000001)
+frame(6, [
+  [0, 0.99],
+  [3, 0.87],
+])
+const p = frame(6.1, [
+  [0, 1.01],
+  [3, 0.89],
+])
+assert.equal(layer('Rocket bodies').count, 1)
+assert(p.distanceTo(frame(1, [[3, 0.89]])) < 0.000001)
+frame(2, [[3, 1.03]])
+assert.equal(layer('Rocket bodies').count, 0)
+assert(layer('Torpedo exhaust').visible)
+frame(4, [])
+assert(!layer('Torpedo exhaust').visible)
+assert.equal(reels.length, 9)
+assert.equal(moments.length, reels.length)
+for (const [i, [start]] of reels.entries()) {
+  assert.equal(chapter(start), i)
+  assert.equal(chapter(moments[i]), i)
+  assert(moments[i] > start && moments[i] < span)
+}
+for (const p of column) assert(Math.abs(p.x - origin.x - (contactTime(p) - 55.5) * 42) < 1e-6)
+for (const p of patrols) {
+  const distance = emitter.x - p.x
+  assert(distance > 0 && distance / fanSpeed < 5)
+  assert(Math.hypot(emitter.y - p.y, emitter.z - p.z) < (24 * distance) / 57)
+}
+console.log('PASS owner-only battery receipts, four warheads, charge, sabot, rail and reversible salvos')

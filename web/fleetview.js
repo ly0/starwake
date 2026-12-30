@@ -109,7 +109,7 @@ function runAlongside(pose, size, attitude, clock, aspect) {
 // Pass to one side of the actual first heavy salvo. The camera runs
 // astern, then brakes outside the target's formation. A missed launch,
 // late entry, missing solution or reduced motion keeps the wide shot.
-function crossfire(clock, pass, pose, centre, eye, nose) {
+function crossfire(clock, pass, pose, centre, eye, nose, wing, normal) {
   const dt = clock - 14.5
   const brake = Math.max(0, dt - 2.09)
   const forward = Math.min(dt, 2.09) + 1.095 * (1 - Math.exp(-brake / 1.095))
@@ -127,11 +127,42 @@ function crossfire(clock, pass, pose, centre, eye, nose) {
   pose[5] = nose.y - centre[2] + 0.492 + slip * 0.36
   pose[6] = 51 - 9 * slow
   pose[7] = 0.094 * Math.sin(dt - 1.27)
+  // Hold just outside the swept fins, then ease onto the longer chase.
+  // Work in the launch's moving frame so changing the salvo's azimuth
+  // doesn't flip the silhouette or change the camera's clearance.
+  const track = clamp((dt - 0.68) / 1.18, 0, 1)
+  if (track >= 1) return
+  pass(eye, run)
+  pass(nose, run + 0.016)
+  nose.sub(eye)
+  if (nose.lengthSq() < 1e-8) return
+  nose.normalize()
+  wing.set(-nose.z, 0, nose.x).normalize()
+  if (wing.lengthSq() < 0.5) return
+  normal.crossVectors(wing, nose)
+  const ease = track * track * (3 - 2 * track)
+  const offset = 0.169 - 0.024 * dt
+  const astern = 0.145 + 0.118 * dt
+  const rise = 0.014 - 0.089 * dt
+  wing.multiplyScalar(offset)
+  const fit = (k, x) => {
+    pose[k] = x + (pose[k] - x) * ease
+  }
+  fit(0, eye.x - centre[0] - astern * nose.x + wing.x + normal.x * rise)
+  fit(1, -eye.z - centre[1] + astern * nose.z - wing.z - normal.z * rise)
+  fit(2, eye.y - centre[2] - astern * nose.y + normal.y * rise)
+  fit(3, eye.x - centre[0] + nose.x * 0.104 + normal.x * 0.058)
+  fit(4, -eye.z - centre[1] - nose.z * 0.104 - normal.z * 0.058)
+  fit(5, eye.y - centre[2] + nose.y * 0.104 + normal.y * 0.058)
+  fit(6, 48.5 + dt * 1.7)
+  fit(7, -0.061 + 0.1 * dt)
 }
 
 export function fleetCamera(canvas, reduced, prime, cameraPass) {
   const eye = new Vector3(),
-    nose = new Vector3()
+    nose = new Vector3(),
+    wing = new Vector3(),
+    normal = new Vector3()
   let pass
   let nextPrime = 0,
     future
@@ -253,7 +284,7 @@ export function fleetCamera(canvas, reduced, prime, cameraPass) {
     travel(shot, clamp((clock - from) / (shot[0] - from), 0, 1), pose)
     if (i === 3 && w > h && cameraPass) {
       if (tag !== 'shot-4') pass = cameraPass(q.centre, clock, t)
-      if (pass) crossfire(clock, pass, pose, q.centre, eye, nose)
+      if (pass) crossfire(clock, pass, pose, q.centre, eye, nose, wing, normal)
     } else pass = null
     const origin = originOf(shot, pose, q, actors, w, h)
     if (!origin) {

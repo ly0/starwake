@@ -1,6 +1,7 @@
 import { icon, escapeHTML as esc, dist, num } from './icons.js'
 import { stars } from './galaxy.js'
 import { combatStrip } from './hitstrip.js'
+import { batteryOptics } from './gunstock.js'
 import { volleys } from './volley.js'
 import { condition, layerNames, layerSummary, layerTitle, reserve } from './plating.js'
 import {
@@ -257,7 +258,11 @@ export function battleDesk(s) {
       const fx = s.impacts?.findLast((b) => b.seq === r.n && b.victim === r.peer)
       if (fx?.detached) continue
       outgoing.push(r)
-      if (fx?.source === s.id && r.fire?.group) fx.bank = r.fire.group
+      if (fx?.source === s.id && r.fire?.group) {
+        fx.bank = r.fire.group
+        const optics = batteryOptics(s, fx, r)
+        if (optics) fx.optics = optics
+      }
     }
     for (const v of volleys(outgoing)) s.hitTrack?.(v.first.peer, v)
     if (!flushing) flushing = setTimeout(save, 600)

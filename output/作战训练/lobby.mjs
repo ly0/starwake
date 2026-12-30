@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
 import {Classroom} from '../舰队演习/port.mjs'
 import {loadGame} from '../舰队演习/deployment.mjs'
+import {exhibition} from '../../tools/academy/siege.mjs'
 import {school} from '../../tools/academy/school.mjs'
 
 const loopback = '127.0.0.1'
@@ -43,6 +44,7 @@ export async function openLobby(port=8793) {
   pages.assets.set('/bridge.js',pages.assets.get('/helm.js'))
   pages.assets.set('/helm.js',[fileURLToPath(new URL('./entry.js',import.meta.url)),'text/javascript; charset=utf-8'])
   const academy = await school(game,pages.assets)
+  const show = await exhibition(game.web,pages.assets)
   const tasks = new Set()
   let closing = false
   const liveCount = () => [...lobby.rooms.values()].filter(x=>x.live || x.changing).length
@@ -63,8 +65,9 @@ export async function openLobby(port=8793) {
       return send(res,403,{error:'仅限本机访问。'})
     if (closing) return send(res,503,{error:'演习入口正在关闭。'})
     if (req.method==='GET') {
-      if (req.url==='/status') return send(res,200,{service:type,edition:'0.515.3',scenarios:game.catalog.length,workshops:academy.catalog.length})
+      if (req.url==='/status') return send(res,200,{service:type,edition:'0.516.0',scenarios:game.catalog.length,workshops:academy.catalog.length})
       if (/^\/\?plan=(?:[1-9]|1\d|2[0-6])$/.test(req.url)) req.url='/'
+      if (await show(req,res)) return
       if (academy.routes.has(req.url)) req.url='/academy.html'
       return pages.handle(req,res)
     }

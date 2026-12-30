@@ -3,8 +3,7 @@
 // weighting. This matches a finite uniform stellar disk, including when
 // multiple foreground silhouettes overlap. No angular size is inferred
 // from the HUD marker or the zoom of the camera.
-import { offset } from './parallax.js'
-import { dot, cross, unit } from './orbitalframe.js'
+import { dot, cross, unit, offset } from './orbitalframe.js'
 const pi = Math.PI,
   tau = 2 * pi
 const clamp = (x) => Math.max(0, Math.min(1, x))
