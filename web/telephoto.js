@@ -110,7 +110,7 @@ export function lensPlate(device, format, kernels, depth, retained) {
     waiting = false,
     reading = false,
     released = false
-  function expose(encoder, output, frame, seconds, mode, wantMeter = true) {
+  function expose(encoder, output, frame, seconds, mode, wantMeter = true, fNumber = 4.5) {
     const dt = previous === undefined ? 1 : Math.max(0, seconds - previous)
     sizes[0] = w
     sizes[1] = h
@@ -119,7 +119,7 @@ export function lensPlate(device, format, kernels, depth, retained) {
     // vec4(view) + vec4(iris)
     sizes[4] = mode
     sizes[5] = previous === undefined || dt > 0.5 ? 1 : 1 - Math.exp(-dt * 10)
-    sizes[6] = 4.5
+    sizes[6] = fNumber
     sizes[7] = Math.max(5, Math.min(28, h / 70))
     previous = seconds
     device.queue.writeBuffer(optics, 0, sizes)

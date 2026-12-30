@@ -566,6 +566,8 @@ export function surveyPort(c, pieces, upload, sky, cars, apron, suit, travellers
     yardFrame,
     control,
     freight,
+    dutyHead: watch?.head,
+    passengerHead: cabin?.head,
     trackSpan: history.map((t) => t.span),
     prime,
     update,

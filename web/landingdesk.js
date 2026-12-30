@@ -395,7 +395,10 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
       pilot.querySelector('span').textContent = seated ? '回到机外' : '驾驶席'
       el('.da-sky').setAttribute('aria-label', seated ? '登陆舰第一人称驾驶视角' : '登陆舰外部视角')
     }
-    hud.update(state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(), view?.millCamera?.() || 0, view?.holdTower?.(), view?.patrols, view?.reversePatrol)
+    hud.update(
+      state, observer ? found : null, '', view?.serviceCamera() || 0, view?.bloom(),
+      view?.millCamera?.() || 0, view?.holdTower?.(), view?.patrols, view?.reversePatrol, view?.eyeFocus(),
+    )
     if (atlas && page === 'map') atlas.update(state)
     else maps?.prime(state)
     if (page === 'book' && lastRadio !== bookKey()) showBook()
@@ -1114,6 +1117,13 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
     if (['aperture', 'frame', 'place'].includes(key) && hasCloudSea(plan.chart)) return
     if (key === 'polarize') {
       if (view?.lens() && !observer) view.polarize()
+      return
+    }
+    if (key === 'eyeFocus' || (key === 'flowerFocus' && !view?.bloom()) ||
+        (key === 'aperture' && view?.eyeFocus() !== undefined)) {
+      if (page || !view) return
+      if (view.eyeFocus(true) == null) return warn('追焦需要 WebGPU 光照，可在 F1 选择自动或精细')
+      paint()
       return
     }
     if (key === 'flowerFocus' || (key === 'aperture' && view?.bloom())) {

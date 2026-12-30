@@ -134,6 +134,9 @@ export function passengers(geometry, sky, group) {
   const shadow = soles(group)
   const temp = new T.Vector3()
   return {
+    head(id) {
+      return seats.find((s) => s.base.visible && s.rider === id)?.rig.head
+    },
     pose(site, state, d, night) {
       let n = 0
       const { map, stamp } = shadow
@@ -141,6 +144,7 @@ export function passengers(geometry, sky, group) {
       for (const [i, { base, rig, scale }] of seats.entries()) {
         const q =
           bus && d < (base.visible ? 417 : 343) && state.riders?.find((q) => q.id === site * 2 + i + 1)
+        seats[i].rider = q?.id
         base.visible = !!q
         if (!q) continue
         if (q.bay < 0) base.matrix.makeRotationY(bus.turn).setPosition(bus.x, 0, bus.z)

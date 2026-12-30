@@ -26,8 +26,8 @@ export const measure =
 @group(0) @binding(2) var<storage,read_write> value:vec4f;
 @compute @workgroup_size(1)
 fn main() {
-  // A moving flower has a known focus plane, even if the centre
-  // ray slips between its petals. Negative values encode dioptres.
+  // Tracked eyes and flowers have a known focus plane even if the centre
+  // ray slips past the subject. Negative values encode dioptres.
   var targetD=-g.iris.x;
   if(g.iris.x>=0.) {
     let centre=vec2i(g.view.xy*.5);

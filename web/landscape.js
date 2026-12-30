@@ -41,6 +41,7 @@ import { corePulse } from './corepulse.js'
 import { airglow } from './airglow.js'
 import { herd, wildlife } from './tidekin.js'
 import { wilderness, forestShadowLayer } from './arboretum.js'
+import { eyeLens, wildlifeStandoff, maxEyeZoom } from './eyeline.js'
 import { suitMesh, dutyCamera, passengerMesh } from './marshal.js'
 import { waysideMesh } from './wayside.js'
 import { hallMesh } from './atrium.js'
@@ -515,6 +516,14 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     optic.polarizer = optic.polarizer === 1 ? -1 : optic.polarizer === -1 ? 0 : 1
     return true
   }
+  const closeup = eyeLens()
+  function eyeFocus(toggle = false) {
+    if (flowers || optic || !(observing > 0 || (roadside >= 3 && roadside <= 6))) return
+    const state = lighting?.state()
+    if (state !== 'balanced' && state !== 'high') return null
+    if (toggle && closeup.active != null) closeup.toggle()
+    return closeup.active
+  }
   function apertureAvailable() {
     const state = lighting?.state()
     return !eyes && !!optic && !optic.portrait.failed && (state === 'balanced' || state === 'high')
@@ -599,11 +608,12 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       return
     }
     // Keep a minimum standoff of 22.8 m around the 32 m lander.
-    // Wildlife observation keeps the original collision margin.
+    // Below the wildlife standoff use the long lens, never move
+    // the camera itself through the animal or its neighbours.
     scale =
       observing < 0
         ? Math.max(0.22, Math.min(2.36, k * scale))
-        : Math.max(observing ? 0.54 : 0.331, Math.min(4.55, k * scale))
+        : Math.max(observing ? wildlifeStandoff / maxEyeZoom : 0.331, Math.min(4.55, k * scale))
   }
   function reset() {
     if (flowers) return flowers.reset()
@@ -680,6 +690,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     const mode = options.quality ?? quality
     const fine = mode === 'high'
     if (profile !== mode) {
+      if (profile === 'compat') closeup.retry()
       profile = mode
       if (viewport) resize(...viewport)
     }
@@ -749,7 +760,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     onPatch = !!flowers
     shadeHull(!!optic || subject < 0)
     const seated = frontSeat() && !options.camera && !follow
-    if (!seated && !flowers && !optic && subject >= 0 && roadside < 3) magnify(1)
+    const animalZoom = subject > 0 ? Math.max(1, wildlifeStandoff / scale) : 1
+    if (!seated && !flowers && !optic && subject >= 0 && roadside < 3 && animalZoom === 1) magnify(1)
     prefetched = null
     const { beta, slope, dist, aim, approach } = chase.frame(
       state,
@@ -785,7 +797,9 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     // Land animals can walk through the orbit while the player turns.
     // Pose the neighbours once, before choosing the final eye height.
     const watchingHerd = follow?.kind === 3 || follow?.kind === 4
-    if (watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, true, cam.zoom)
+    const wildlife = !flowers && subject > 0
+    let tracked = false
+    if (wildlife) habitats?.update({ ...state, at: a, height: h }, t, true, cam.zoom)
     cam.userData.bloom = flowers?.selected
     if (flowers) {
       magnify(flowers.frame(cam, target, t, U.storm.value.x))
@@ -801,7 +815,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         sea = f === 1 || f === 2
       const length =
         [33, 17, 55, 16.6, 13.5, 21.4][f] *
-        scale *
+        Math.max(wildlifeStandoff, scale) *
         (follow.small ? 0.74 : 1) *
         Math.max(1, 0.886 / cam.aspect)
       const above = sea ? 0.512 : f === 3 || f === 4 ? 0.23 : 0.18
@@ -862,6 +876,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       cam.position.set(x, alt, z)
       if (watchingHerd) habitats?.clearEye?.(cam, follow.id)
       target.set(0, goal, 0)
+      tracked = closeup.animal(habitats?.units.get(subject), f, target, animalZoom)
     }
     if (optic) {
       // Limit the vertical travel of the gimbal on uneven terrain.
@@ -947,6 +962,8 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       cam.rotateX(-Math.atan((0.064 + 0.11 * portrait) * tang * narrow))
     }
     cam.updateMatrixWorld()
+    if (wildlife && animalZoom > 1)
+      magnify(tracked && !options.camera ? closeup.framing(cam, animalZoom) : 1)
     currentSky = sandAt
       ? sandAt(state.at, state.height, options.weather, state.wind)
       : skyAt(state.at, state.height, options.weather)
@@ -1026,7 +1043,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
         other.dispose()
         peers.delete(key)
       }
-    if (!watchingHerd) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
+    if (!wildlife) habitats?.update({ ...state, at: a, height: h }, t, !!follow, cam.zoom)
     station?.update(a, h, t, state, options.force, skyLevel * (1 - 0.57 * cover), cam.zoom)
     facilities.update(a,h,t,cam.zoom)
     terminal?.update(h, t, cam.zoom, skyLevel * (1 - .72 * cover), cam, day, options.planetTime)
@@ -1107,7 +1124,16 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
       if (rain?.root.visible) gl.render(drops, cam)
       if (seated) streaks?.draw(gl, cam, state, t, nearby?.rain || 0)
       if (optic?.portrait.mode && !apertureAvailable()) optic.portrait = { mode: 0 }
-      cam.userData.portrait = flowers?.portrait || optic?.portrait
+      if (roadside >= 3 && roadside <= 6) {
+        const { dutyRider, dutyProgress } = cam.userData
+        tracked = closeup.helmet(
+          station?.dutyHead?.(roadside - 3),
+          dutyRider != null && station?.passengerHead?.(dutyRider),
+          dutyProgress,
+        )
+      }
+      cam.userData.portrait = flowers?.portrait || optic?.portrait ||
+        (tracked && !options.camera && eyeFocus() ? closeup.expose(cam) : undefined)
       lighting?.present(cam, U, a, h, t, blend, light)
       if (options.parked) lighting?.sent(t)
       if (!seated && !options.camera) cockpit.afterFrame(nearby?.rain > 0)
@@ -1163,6 +1189,7 @@ export async function landscape(canvas, chart, kin, quality, supplies) {
     flowerView,
     bloom,
     flowerFocus,
+    eyeFocus,
     nextBloom: (delta) => flowers?.step(delta),
     terrainStatus: ring.status,
     minerals: () => (stones ? (stones.uniforms.alpineFine.value ? 'fine' : 'standard') : 'basic'),

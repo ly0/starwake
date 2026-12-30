@@ -64,7 +64,7 @@ export function controls(plan) {
  <div class="da-actions">${action('map', '星球地图', 'map', 'L')}${action('book', '考察日志', 'infoBook', 'J')}${action('help', '操作', 'help', '?')}${action('return', '返舰', 'dock', '', 'da-accent')}</div>
  <div class="da-bearing"><canvas aria-hidden="true"></canvas><span data-read="heading"></span></div>
  <div class="da-tally"><button class="da-circuit" type="button" data-air="circuit" hidden><kbd>8</kbd><b>绕港巡航</b><em></em></button><div class="da-posts" role="group" aria-label="站台镜头" hidden>${coachStages.map((stage, i) => `<button type="button" data-air="watch${i + 1}" title="${roadStops[stage]}站镜头　${i + 1}" aria-pressed="false"><kbd>${i + 1}</kbd>${roadStops[stage]}<em></em></button>`).join('')}${towerButtons}<button type="button" data-air="factory" aria-pressed="false" title="近看厂区　7" hidden><kbd>7</kbd><span>厂区</span></button><button type="button" data-air="lookCargo" hidden><kbd>9</kbd><span></span></button><button type="button" data-air="galleryView" aria-pressed="false" title="近看桥头塔的值班廊，再点回到货桥" hidden>值班廊</button><button type="button" data-air="pinView" aria-pressed="false" title="沿承重销的外圈看轴座和检修梯，再点回到货桥" hidden>轴座</button><button type="button" data-air="walkView" aria-pressed="false" title="沿着检修梯升到上层步道，再点回到货桥" hidden>步道</button><button type="button" data-air="inspectMill" hidden><kbd>9</kbd><span></span></button></div><span data-read="message" role="status"></span><span data-read="stopclock"></span><i><u></u></i></div>
- <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button type="button" data-air="hud" title="隐藏界面　U" aria-label="隐藏界面">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
+ <div class="da-audio">${action('pilot', '驾驶席', 'cockpit', '0')}${action('yardcam', '地勤镜头', 'shuttle', 'Z')}${action('eyeFocus', '眼部追焦', 'focus', 'F2')}${action('lens', clouds ? '轨道镜头' : '机腹镜头', 'scan', 'B')}<button type="button" data-air="hud" title="隐藏界面　U" aria-label="隐藏界面">${icon('optical', 18)}<kbd>U</kbd></button>${action('reset', '复位视角', 'reset')}</div>
  <div class="da-optics" role="group" aria-label="${clouds ? '轨道观测' : '机腹测绘'}" hidden>
    <svg viewBox="0 0 112 112" fill="none" class="da-cross" aria-hidden="true">
      <path d="M18 30V18H30 M82 18H94V30 M94 82V94H82 M30 94H18V82"/>
@@ -484,6 +484,13 @@ export function landingHUD(box, plan) {
   const study = $('.da-bio')
   const members = $('.da-members')
   const blurButton = $('.da-bio [data-air=flowerFocus]')
+  const platformFocus = btn('eyeFocus')
+  function focusSwitch(button, enabled) {
+    if (button.hidden !== (enabled == null)) button.hidden = enabled == null
+    if (enabled == null || button.getAttribute('aria-pressed') === String(enabled)) return
+    button.classList.toggle('da-ready', enabled)
+    button.setAttribute('aria-pressed', String(enabled))
+  }
   const closeup = $('.da-bio [data-air=flowerView]')
   const collect = $('.da-bio [data-air=scan]')
   const organisms = !!(plan.available & ~1023)
@@ -603,7 +610,7 @@ export function landingHUD(box, plan) {
     rail.classList.toggle('da-reset', fresh)
     rail.style.setProperty('--travel', leg.fraction * 100 + '%')
   }
-  function update(s, animal, warning, roadside = 0, bloom, inspection = 0, held = false, patrols, reversePatrol = false) {
+  function update(s, animal, warning, roadside = 0, bloom, inspection = 0, held = false, patrols, reversePatrol = false, eyes) {
     const low = s.phase === 'air' || s.phase === 'settle' || s.phase === 'ground' || s.phase === 'lift'
     // Above the landing radar's range the server sends sea-level altitude
     // in both fields. Announce ground clearance only with a surface survey.
@@ -678,6 +685,7 @@ export function landingHUD(box, plan) {
     const marshal = bay >= 0 && park && s.crew?.find((q) => q.id === 4 * s.surface?.site + bay + 1)
     const vehicle =
       !viewing && !freight && roadside && park && s.service?.find((v) => v.id === s.surface?.site * 2 + (bay >= 0 ? 1 : roadside))
+    focusSwitch(platformFocus, marshal ? eyes : null)
     const staffed = !tour && park && s.surface?.site >= 0 && s.crew?.length === 4
     const visible = staffed || !!field || atTower
     if (stations.hidden === visible) {
@@ -717,7 +725,7 @@ export function landingHUD(box, plan) {
     }
     const ok = trackable(s)
     const leg = flightProgram(s)
-    showLeg(s, leg, onSite || freight)
+    showLeg(s, leg, onSite || freight || !!marshal)
     box.classList.toggle('da-freight', freight)
     director.update(s)
     box.dataset.phase = s.phase
@@ -888,7 +896,7 @@ export function landingHUD(box, plan) {
       const timing = arrival ? span + ' 秒后发车' : span + ' 秒后抵达'
       notice = type + '　' + (arrival ? '停靠 ' : '驶向 ') + station + '　' + timing
     }
-    const parked = tour && s.message?.startsWith('支脚承重')
+    const parked = (tour || marshal) && s.message?.startsWith('支脚承重')
     put('message', warning || (oldBrake || parked ? '' : s.message) || '')
     put('stopclock', notice)
     const progress = s.reading ? (s.pulse || 0) / 13 : 0
@@ -904,7 +912,7 @@ export function landingHUD(box, plan) {
           : freight
           ? '拖动环视　·　滚轮缩放　·　U 隐藏界面'
           : marshal
-          ? '1–4 选站　·　滚轮缩放　·　Home 返回舰船'
+          ? eyes == null ? '1–4 选站　·　滚轮缩放　·　Home 返回舰船' : '1–4 选站　·　滚轮拉近　·　F2 追焦　·　Home 回舰'
           : vehicle
             ? 'Z 切换　·　拖动环视　·　Home 返回舰船'
             : 'W 起飞　·　拖动环视　·　滚轮缩放'
@@ -981,13 +989,10 @@ export function landingHUD(box, plan) {
         arrow.title = label + '　' + (i ? ']' : '[')
       }
     }
-    study.classList.toggle('da-meadow', possible)
-    const focusable = bloom?.blur != null
-    if (blurButton.hidden === focusable) blurButton.hidden = !focusable
-    if (focusable && blurButton.getAttribute('aria-pressed') !== String(bloom.blur)) {
-      blurButton.classList.toggle('da-ready', bloom.blur)
-      blurButton.setAttribute('aria-pressed', String(bloom.blur))
-    }
+    const blur = bloom ? bloom.blur : animal && !animal.sample ? eyes : null
+    study.classList.toggle('da-meadow', possible || blur != null)
+    focusSwitch(blurButton, blur)
+    change('flowerFocus', bloom ? '景深' : '眼部追焦')
     change('flowerView', bloom ? '回到跟拍' : '看花')
     const solitary = (bloom?.count ?? group.length) < 2
     if (members.hidden !== solitary) members.hidden = solitary

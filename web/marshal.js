@@ -562,6 +562,10 @@ export function dutyWatch(geometry, sky, group) {
   const shadow = soles(group),
     temp = new T.Vector3()
   return {
+    head(bay) {
+      const pad = pads[bay]
+      return pad?.base.visible ? pad.rig.head : null
+    },
     pose(site, state, d, night) {
       let count = 0
       const { map, stamp } = shadow
@@ -611,6 +615,9 @@ export function dutyCamera(bay, state, chart, frame, cam, target, look, tilt, sc
   const active = bus?.platform?.[bay] ?? platformView(bus, bay, state.riders)
   const traveller =
     state.riders?.find((v) => v.bay === bay) || (active > 0 && state.riders?.find((v) => v.bay === -1))
+  // Follow the passenger while the shot moves to the shuttle door.
+  cam.userData.dutyRider = active > 0 ? traveller?.id : undefined
+  cam.userData.dutyProgress = active
   const portrait = unit((1.09 - cam.aspect) / 0.649)
   const wait = traveller ? cubic(unit((traveller.x - 1.58) / 2.35)) : 0
   const inside = traveller ? cubic(unit((1.973 - traveller.x) / 2.03)) : 0

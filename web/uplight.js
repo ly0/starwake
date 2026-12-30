@@ -460,7 +460,9 @@ export async function uplight(renderer, c, onFailure, surface) {
         // autofocus sample. Keep the normal camera's meter independent.
         const manual = control?.plane > 0
         if (film)
-          film.expose(encoder, output, frame, t, manual ? -1 / control.plane : control.mode, !manual)
+          film.expose(
+            encoder, output, frame, t, manual ? -1 / control.plane : control.mode, !manual, control.fNumber,
+          )
         device.queue.submit([encoder.finish()])
         if (film && !manual) glass.read(control)
         if (!attached) {
