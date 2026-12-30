@@ -499,8 +499,8 @@
     if (!watch) selectFlag()
   }
   if (course === 'armada') {
-    // Reserve the default output under the cover. The first click or
-    // key inside the flight window still starts audio, as in ground tours.
+    // Reserve the default output under the cover. The exercise can
+    // request playback after the live flight is ready.
     audio.prepare()
     let last = -1000
     const controls = () => {
@@ -1053,6 +1053,7 @@
           watchBattle(true)
         }
       } else if (stage !== 3) openBrief()
+      audio.startCourse(s)
     }
     if (course === 'armada' && scenic) reportCamera()
     const detail = status()

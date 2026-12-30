@@ -254,7 +254,7 @@ export function movieData(){
     const family=file.startsWith('output/')||battles.includes(clip.file)?'精选战例':file.includes('stroke.mp4')?'舰体特写':file.includes('terminal-170')?'星港':'实飞记录'
     return {...clip,source:file,family}
   })
-  const featured=[...battles,'gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
+  const featured=['starwake-514-score.mp4',...battles,'gallery-mothership.mp4','gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','harbor.mp4','foundry.mp4','first-order-141.mp4','flight-school.mp4','helm-140.mp4','circuit-137.mp4','castoff.mp4','stowage.mp4','abyss.mp4']
   const rank=v=>featured.includes(v.file)?featured.indexOf(v.file):v.file.endsWith('-stroke.mp4')?100:50
   return data.sort((a,b)=>rank(a)-rank(b))
 }
@@ -371,6 +371,24 @@ function fleetBattle(file){
   </section>`
 }
 
+function flightSongs(){
+  const cues=[
+    [0.0, '再入', 'cloudbank', '越过云底'],
+    [20.0, '林海', 'greenhouse', '林间风道'],
+    [61.8, '炽川', 'cinder', '熔幔下的钟'],
+    [105.0, '齐射', 'battle', '日冕深处'],
+    [121.1, '旗舰', 'command', '日冕深处'],
+    [217.85, '余晖', 'return', '归航名册']
+  ]
+  return `<section class="fly-index" aria-label="选择配乐片段" hidden>
+    <div class="fly-band"><b>随航配乐</b><a class="trail" href="${guide('score-514')}">原声带 · 28 首${icon('trail')}</a></div>
+    <div class="fly-worlds" role="group" aria-label="跳到配乐片段">${cues.map(([at,label,art,title])=>`<button type="button" data-jump="${at}" title="${title}" aria-label="${label} · ${title} · ${time(at)}">
+      <img loading="lazy" src="${href('docs/score-514/'+art+'.avif')}" alt="">
+      <span>${label}</span><small>${time(at)}</small>
+    </button>`).join('')}</div>
+  </section>`
+}
+
 export function player(v,films,links){
   const chapters=links.get(movie(v))||[]
   const section=chapters.filter(x=>x.key!=='changes').slice(0,4)
@@ -396,11 +414,11 @@ export function player(v,films,links){
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.master?'60 帧/秒 · MP4':v.w+' × '+v.h+'　·　MP4'+(watch||v.file===bridgeCut||v.file===pursuit?'　·　'+size(v):'')}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.master?'60 帧/秒 · MP4':v.file==='starwake-514-score.mp4'?'1920 × 960　·　60 帧/秒　·　MP4　·　'+size(v):v.w+' × '+v.h+'　·　MP4'+(watch||v.file===bridgeCut||v.file===pursuit?'　·　'+size(v):'')}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
     ${quality}<div class="player-frame">
-    <video controls playsinline preload="none"${v.file===volley?' style="aspect-ratio:2/1"':''} poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
+    <video controls playsinline preload="none"${v.file===volley||v.file==='starwake-514-score.mp4'?' style="aspect-ratio:2/1"':''} poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
-    ${battle?fleetBattle(v.file):v.file==='monuments-511.mp4'?industrialFlight():''}
+    ${battle?fleetBattle(v.file):v.file==='starwake-514-score.mp4'?flightSongs():v.file==='monuments-511.mp4'?industrialFlight():''}
     <div class="source-row"><span id="media-state" role="status">原片来自 GitHub Releases。点击播放后加载。</span>${files}</div>
     <div class="chapter-tools">${(section.length?section:[{name:'实飞影像索引',key:'flights'}]).map(x=>anchor(guide(x.key),h(x.name)+' '+arrows,'see')).join('')}</div>
     <details class="digest"><summary>核对原始文件</summary>${digest}</details>

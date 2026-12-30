@@ -6,6 +6,8 @@
 
 ![永昼王座上层跨廊和战术桌之间的交火，左右两侧是值班席](armada-512/volley-command.jpg)
 
+**会战配乐**　进入演习时会听到《日冕深处》。自由观察、穿阵和登上旗舰都能接着听，战后转入《归航名册》。只想听舰炮和舰桥告警时，把「星域配乐」调到零。[查看曲目和播放设置](score-514.md)
+
 ## 同一场战斗的六个瞬间
 
 先[随导弹穿过主战线](https://ly0.github.io/starwake/films/armada-5136-volley/#t=8.867)，看几条烟迹在护盾上收拢。然后[登上永昼王座](https://ly0.github.io/starwake/films/armada-5136-volley/#t=19.85)，透过跨廊和战术桌之间的前窗看战场。再[回到恒火级](https://ly0.github.io/starwake/films/armada-5136-volley/#t=48.65)，同一片战场换了一处观察位置。

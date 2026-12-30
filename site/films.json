@@ -1266,6 +1266,16 @@
    "title": "追星者",
    "w": 1920
   },
+  "docs/starwake-514-score.mp4": {
+   "bytes": 367337059,
+   "duration": 231.5,
+   "file": "starwake-514-score.mp4",
+   "h": 960,
+   "release": "v0.514.0",
+   "sha256": "b0000318eed62eebb9a731c881aff005c63e74b6de5dde570fe13ff702a14a49",
+   "title": "星潮原声带 · 从林海到日冕",
+   "w": 1920
+  },
   "docs/stowage.mp4": {
    "bytes": 32727110,
    "duration": 61.01,

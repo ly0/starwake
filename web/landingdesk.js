@@ -1362,6 +1362,7 @@ export function landingDesk(s, { send, toast, route, audio, flyLift }) {
   return {
     open,
     active,
+    scoreChart: () => plan?.chart,
     message,
     sync,
     disconnect() {

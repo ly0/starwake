@@ -275,6 +275,7 @@ let socket,
   blocked = false
 const audio = createAudio()
 s.levels = audio.levels
+s.soundtrack = audio.soundtrack
 s.breakSound = (sample) => audio.cue('rupture', sample)
 s.fieldSound = (sample) => audio.cue('barrage', sample)
 const channels = { chat: [], log: [], team: [], union: [], coalition: [] }
@@ -3169,6 +3170,8 @@ const view = startScene(
   targets,
 )
 const panel = panels(s, { readShip:transmitOrder, send, toast, act, select, cue: audio.cue, route, view, compact, audio })
+const industryDesk = $('#dialog')
+s.productionOpen = () => industryDesk.open && !panel.folded() && industryDesk.dataset.page === 'industry'
 const flights = (s.flights = flightControl(s, { panel, send, select, act, toast }))
 s.damageDesk = damageDesk(s, { audio, battle, line, panel, toast })
 s.calls = fleetCalls(s, { windows, toast, select, targets, transmit: transmitOrder, line })

@@ -1953,6 +1953,64 @@
 .volume span {
   width: 120px;
 }
+/* 星潮原声带 */
+[data-recordings] {
+  --track-accent: #98dddf;
+  background: linear-gradient(118deg, #1634438a, #11243045);
+  margin: 4px 0 12px;
+  padding: 12px 14px 10px;
+  border: 1px solid #6db8d837;
+  color: var(--quiet);
+}
+[data-recordings] .record-track,
+[data-recordings] .record-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+[data-recordings] .record-track {
+  flex-wrap:wrap;
+  gap: 4px 11px;
+}
+.record-track i {
+  width: 22px;
+  height: 16px;
+  background: var(--track-accent);
+  clip-path: polygon(0 38%,9% 38%,9% 76%,18% 76%,18% 11%,27% 11%,27% 60%,36% 60%,36% 34%,45% 34%,45% 90%,54% 90%,54% 0,63% 0,63% 70%,72% 70%,72% 27%,81% 27%,81% 62%,90% 62%,90% 42%,100% 42%,100% 100%,90% 100%,90% 72%,81% 72%,81% 94%,72% 94%,72% 82%,63% 82%,63% 100%,0 100%);
+}
+[data-music-name] {
+  color: var(--track-accent);
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+[data-music-place] { font-size: 12px; }
+[data-music-clock] {
+  margin-left:auto;
+  font: 12px var(--digits);
+  white-space: nowrap;
+}
+#dialog [data-recordings] input[type='range'] {
+  display: block;
+  appearance: auto;
+  width: 100%;
+  max-width:none;
+  margin: 8px 0 9px;
+  padding: 0;
+  accent-color: var(--track-accent);
+}
+#dialog [data-recordings] select { min-width: 0; flex: 1 1 0; width: 0; }
+[data-recordings] .btn { padding-inline: 10px; white-space: nowrap; }
+[data-recordings]>small {display:block; margin-top:8px; font-size:12px;line-height:1.6;}
+@media(max-width:560px){
+  [data-recordings] { padding:10px; }
+  #dialog .volume span { width: 105px; font-size: 13px; }
+  #dialog .volume input { min-width: 0; }
+  [data-recordings] .record-select{gap:5px;}
+  [data-recordings] .btn { padding-inline: 6px; }
+  [data-music-place] { order:1;flex:1 0 100%; }
+}
+
 .render-check {
   display:flex;
   align-items:baseline;

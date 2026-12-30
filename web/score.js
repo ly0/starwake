@@ -1,4 +1,5 @@
 import { driveLoad, topSpeed } from './propulsion.js'
+import { soundtrack } from './soundtrack.js'
 import { ordnance } from './concussion.js'
 // 星潮 · 远岸 / The Far Shore
 // An original 16-bar cycle, 8 beats per bar at 50 bpm. Bass, inner strings,
@@ -201,6 +202,7 @@ export function synth(ctx, withScore = true) {
   room.buffer = ir
   room.connect(gain(1.35, mix))
   const hall = filter('highpass', 160, -4, room)
+  const recordings = gain(0, mix)
   const strings = gain(0.86, mix)
   strings.connect(gain(0.95, hall))
   const keys = gain(0.82, mix)
@@ -911,8 +913,16 @@ export function synth(ctx, withScore = true) {
     const t = now()
     const glide = (param, value) => param.setTargetAtTime(value, t, 0.34)
     rainOnGlass(ship.docked ? 0 : clamp(ship.rain || 0), t)
-    glide(thrust.gain, ship.docked ? 0 : 0.004 + thrustLevel * 0.015 + charge * 0.009)
-    glide(exhaust.gain, thrustLevel * 0.069 + charge * 0.035)
+    // In low flight, leave room for the jet on a powered pass. Smooth the
+    // throttle changes independently of the faster warning duck in the player.
+    const air = ship.air ? Math.max(v, boost, clamp(thrustLevel)) : 0
+    if (air !== slip) {
+      slip = air
+      glide(recordings.gain, scoreLevel())
+    }
+    const pass = 1 + air * 0.44
+    glide(thrust.gain, ship.docked ? 0 : (0.004 + thrustLevel * 0.015 + charge * 0.009) * pass)
+    glide(exhaust.gain, (thrustLevel * 0.069 + charge * 0.035) * pass)
     glide(rumble.frequency, 40 + 21 * v + 12 * boost + 19 * charge)
     glide(jet.frequency, 120 + 105 * thrustLevel + 63 * v + 245 * boost + 335 * charge)
     if (!play || !old.action) return
@@ -949,11 +959,25 @@ export function synth(ctx, withScore = true) {
     if (ship.scan && !old.scan) cue('scan')
     if (ship.signal && ship.signal !== old.signal) cue('signal')
   }
+  let procedural = withScore
+  let musicLevel = 1, effectsLevel = 1, slip = 0
+  const scoreLevel = () => 0.34 * musicLevel * (1 - 0.34 * slip * effectsLevel)
+  function classic(on) {
+    if (on === procedural) return
+    procedural = on
+    for (const [node, amount] of [[strings, 0.86], [keys, 0.82]]) {
+      node.gain.setTargetAtTime(on ? amount * musicLevel : 0, now(), on ? 0.16 : 0.09)
+    }
+    if (on) schedule()
+  }
   function volume(music, effects) {
+    musicLevel = music
+    effectsLevel = effects
     const t = now()
     for (const [channel, n] of [
-      [strings, 0.86 * music],
-      [keys, 0.82 * music],
+      [recordings, scoreLevel()],
+      [strings, procedural ? 0.86 * music : 0],
+      [keys, procedural ? 0.82 * music : 0],
       [fx, 0.9 * effects],
       [flybys, 0.9 * effects],
       [warnings, 0.9 * effects],
@@ -965,15 +989,16 @@ export function synth(ctx, withScore = true) {
         channel.gain.setValueAtTime(0,t)
       } else channel.gain.setTargetAtTime(n, t, 0.065)
   }
-  return { schedule, cue, update, master, volume }
+  return { schedule, cue, update, master, volume, recordings, classic }
 }
 
 // Only a local training session started in the launch window can
-// reserve a suspended output while loading. Playback still starts
-// with an interaction in the game.
+// reserve a suspended output while loading. The exercise may request playback
+// following the start click, subject to the browser autoplay policy.
 // A muted or background tab stops both the audio clock and the scheduler.
 export function createAudio() {
   const Context = window.AudioContext || window.webkitAudioContext
+  const music = soundtrack()
   const levels = Object.fromEntries(
     ['music', 'effects'].map((k) => [k, Math.min(100, Math.max(0, Number(localStorage['sw.' + k] ?? 100)))]),
   )
@@ -1017,6 +1042,7 @@ export function createAudio() {
     }
   }
   function sleep() {
+    music.wake(false)
     release()
     waiting.length = 0
     clearInterval(timer)
@@ -1030,7 +1056,13 @@ export function createAudio() {
     if (leaving || document.hidden) pause()
     else suspendTimer = setTimeout(pause, 95)
   }
+  let startingCourse = false
   async function wake() {
+    if (startingCourse && pending && alive() && ctx?.state === 'suspended' && navigator.userActivation?.isActive) {
+      // Browsers that wait for a gesture inside the frame can now resume.
+      ctx.resume().catch(() => {})
+      return
+    }
     if (!alive() || !Context || pending || (running && ctx?.state === 'running')) return
     clearTimeout(suspendTimer)
     pending = true
@@ -1065,14 +1097,21 @@ export function createAudio() {
       }
       await ctx.resume()
       if (!alive()) return sleep()
-      if (!engine) engine = synth(ctx)
+      if (!engine) {
+        engine = synth(ctx, false)
+        music.attach(ctx, engine)
+      }
       engine.volume(levels.music / 100, levels.effects / 100)
       if (ship) engine.update(ship, false)
       running = true
       engine.master.gain.setTargetAtTime(0.87, ctx.currentTime, 0.045)
-      engine.schedule()
+      music.volume(levels.music)
+      music.wake(true)
       clearInterval(timer)
-      timer = setInterval(engine.schedule, 750)
+      timer = setInterval(() => {
+        music.tick()
+        if (levels.music && music.read().classic) engine.schedule()
+      }, 500)
       for (const [name, sample] of waiting) engine.cue(name, sample)
     } catch {
       // Missing audio support or a denied output device must not prevent play.
@@ -1097,13 +1136,24 @@ export function createAudio() {
   })
   return {
     prepare,
+    startCourse(state) {
+      // Entering a local exercise is an explicit click in the launcher.
+      // Honour the host's autoplay policy, the master switch and the fader.
+      if (!levels.music || !alive() || window.parent === window ||
+          document.featurePolicy?.allowsFeature?.('autoplay') === false) return
+      music.update(state, performance.now() / 1000, true)
+      startingCourse = true
+      wake().finally(() => { startingCourse = false })
+    },
     volume(key, value) {
       if (!['music', 'effects'].includes(key)) return
       levels[key] = Math.max(0, Math.min(100, value))
       localStorage['sw.' + key] = levels[key]
       engine?.volume(levels.music / 100, levels.effects / 100)
+      music.volume(levels.music)
     },
     levels,
+    soundtrack: music,
     setEnabled(value) {
       if (disposed) return
       enabled = Boolean(value)
@@ -1124,6 +1174,7 @@ export function createAudio() {
         contact: p.helm?.keel || p.helm?.contact || null,
         braking: p.helm?.berth?.phase === 'brake' && !!p.helm.berth.ticks,
         shield: p.shield,
+        air: flight?.phase === 'air' && flight.height < 13000,
         boost: flight ? Number(!!flight.boost) : p.boost,
         cargo: p.cargo + (p.freight || 0),
         mining: p.mining,
@@ -1143,11 +1194,15 @@ export function createAudio() {
         signal: p.signal || 0,
         danger: !p.docked && (p.fire || p.action === 'attack' || s.scene?.sector?.security < 0.5),
       }
+      music.update(s, performance.now() / 1000)
       if (running && alive()) engine.update(ship)
     },
     cue(name, sample) {
       if (!alive()) return
-      if (running) return engine.cue(name, sample)
+      if (running) {
+        if (levels.effects) music.cue(name)
+        return engine.cue(name, sample)
+      }
       // The silent clock advances during startup. Keep the first cues
       // for the real output, with a bound for a stalled device.
       if (pending && waiting.length < 16) waiting.push([name, sample])
@@ -1155,6 +1210,7 @@ export function createAudio() {
     dispose() {
       if (disposed) return
       disposed = true
+      music.dispose()
       release()
       waiting.length = 0
       clearInterval(timer)

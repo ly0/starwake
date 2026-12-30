@@ -216,6 +216,9 @@ function review(file){
   if(file==='films/armada-5136-volley/index.html'){
     assert.deepEqual(jumps.reverse(),[0,8.867,19.85,48.65,75.783,79.783],'Volley and gallery chapter timings')
   }
+  if(file==='films/starwake-514-score/index.html'){
+    assert.deepEqual(jumps.reverse(),[0.0,20.0,61.8,105.0,121.1,217.85],'Soundtrack chapter timings')
+  }
   if(file==='films/armada-5128-pursuit/index.html'){
     assert.deepEqual(jumps.reverse(),[0,8,15.5,42,62,79],'Cruiser flight chapter timings')
   }

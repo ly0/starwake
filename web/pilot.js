@@ -1,3 +1,5 @@
+import { recordings } from './musiclist.js'
+import { displayTime } from './soundtrack.js'
 import { setSampling } from './displaybudget.js'
 import { vehicleSpec } from './capspec.js'
 import { lightControl, preloadControl, setLandLight, setPreload } from './flightcards.js'
@@ -367,6 +369,29 @@ function account(s) {
     'paper',
   )
 }
+function player(score) {
+  if(!score)return ''
+  const cue = score.read()
+  const option=(key,text)=>`<option value="${key}" ${cue.mode===key?'selected':''}>${text}</option>`
+  const entries=recordings.map((r,n)=>option(r.key,`${String(n+1).padStart(2,"0")}　${r.title}　${displayTime(r.seconds)}`)).join("")
+  return `<section data-recordings aria-label="星潮原声带">
+    <div class="record-track"><i aria-hidden="true"></i><b data-music-name>${cue.title}</b>
+      <span data-music-place>${cue.state}</span><small data-music-clock>${cue.classic?"∞":displayTime(cue.current)+" / "+displayTime(cue.duration)}</small></div>
+    <input type="range" data-music-seek min="0" max="1000" value="${cue.duration?Math.round(1000*cue.current/cue.duration):0}" aria-label="播放进度" ${cue.classic||cue.loading||!cue.playing?'disabled':''}>
+    <div class="record-select">
+      ${button("previousSong","上一首")}
+      <select data-music-pick aria-label="配乐播放方式或曲目">
+       ${option('auto','随航　跟随环境与战况')}${option('album','原声带　顺序播放')}
+       ${option('classic','远岸　原版合成配乐')}
+       <optgroup label="单曲循环">${entries}</optgroup>
+      </select>
+      ${button("nextSong","下一首")}
+    </div>
+    <small>切歌后顺序播放。选择「随航」可恢复自动选曲。</small>
+  </section>`
+}
+
+
 function preferences(s) {
   const levels = s.levels || { music: 100, effects: 100 }
   const toggle = (op, label, detail, value) =>
@@ -426,6 +451,7 @@ function preferences(s) {
       section('音频') +
       toggle('sound', '主音频', '窗口失去可见性时自动暂停。', s.sound) +
       slider('星域配乐', 'music') +
+      player(s.soundtrack) +
       slider('操作、推进与战斗', 'effects') +
       '<div class="settingrow">' + row('', '舰体告警', '按剩余比例提示护盾、装甲、结构和电容。Alt+S 打开损管。') +
         button('damageWatch', '配置告警') + '</div>' +
@@ -582,6 +608,8 @@ export function input(el, { s, audio }, which) {
     localStorage.swRoseDelay = el.value
     return
   }
+  if (which === 'change' && el.hasAttribute('data-music-pick')) return s.soundtrack.select(el.value)
+  if (which === 'input' && el.hasAttribute('data-music-seek')) return s.soundtrack.seek(+el.value)
   const key = el.dataset.volume
   if (key && which === 'input') {
     audio.volume(key, +el.value)
@@ -592,6 +620,7 @@ export function input(el, { s, audio }, which) {
 import { resetPanelPositions } from './watchlayout.js'
 import {activeSeat,charterHistory,emblem as originSeal,portrait as originArt} from './origins.js'
 export function action(op, _d, { s, act, compact, refresh, confirm, need }) {
+  if (op === 'previousSong' || op === 'nextSong') return s.soundtrack.step(op === 'previousSong' ? -1 : 1)
   if (op === 'reload') return need()
   if (op === 'refreshEdition' && s.nextEdition) {
     confirm(
