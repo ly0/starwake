@@ -48,6 +48,13 @@ try {
   const range = await fetch(lobby.origin + '/music/corona.ogg', { headers: { Range: 'bytes=24-49' } })
   assert.equal(range.status, 206)
   assert.equal((await range.arrayBuffer()).byteLength, 26)
+  // A late entry can encounter a cooling wake before it sees a live motor.
+  for (const time of [21.31, 115.44, 21.31]) {
+    await go(root + '#t=' + time)
+    await at(time)
+    await tick()
+    assert.equal(await playing(), 'false')
+  }
   await go(root + '#salvo')
   await p.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 11)
   assert.equal(await playing(), 'true')

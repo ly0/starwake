@@ -99,15 +99,37 @@ assert.equal(fired.size, 7)
 // wakes when entering after the first round, and cooling without an extra body.
 const first = { seq: 513, open: 0 },
   head = V()
-const frame = (clock, shots) => {
+const frame = (clock, shots, target = to) => {
   guns.start(camera, clock, 'exhibition')
   for (const [i, phase] of shots) {
     const q = { ship: 'carrier', mark: 'frigate', seq: first.seq + i, start: i, end: i + 25 }
-    guns.torpedo(q, from, to, phase, true, head, null, first)
+    guns.torpedo(q, from, target, phase, true, head, null, first)
   }
   guns.finish(clock)
   return head.clone()
 }
+// Start after impact with no earlier launch. All the interleaved attributes
+// of the one ribbon must match a normal pass, even after recycling a row
+// previously used at a different range.
+const wake = () => {
+  assert(!layer('Rocket bodies')?.visible)
+  const { attributes, drawRange, index } = layer('Torpedo exhaust').geometry
+  assert(drawRange.count > 0)
+  const data = attributes.position.data
+  const end = index.getX(drawRange.count - 1) + 1
+  const samples = data.array.slice(0, end * data.stride)
+  assert(samples.length > 0 && samples.every(Number.isFinite), 'post-impact exhaust')
+  return samples
+}
+frame(7, [[0, 1.05]])
+const cold = wake()
+frame(4, [[0, 0.47]])
+frame(7, [[0, 1.05]])
+assert.deepEqual(wake(), cold)
+frame(9, [[1, 0.7]], from.clone().add(V(0.25)))
+frame(7, [[0, 1.05]])
+assert.deepEqual(wake(), cold)
+
 const guide = leadFlight(from, to, first.seq)
 assert(guide(V(), 0.47).distanceTo(frame(4, [[0, 0.47]])) < 0.000001)
 frame(6, [

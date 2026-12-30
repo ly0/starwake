@@ -567,11 +567,12 @@ export function missileStream(scene) {
     row.direction.subVectors(row.head, previous)
     if (row.direction.lengthSq() < 1e-12) row.direction.subVectors(target, origin)
     row.direction.normalize()
+    // A seek can start on a cooling trail with no earlier body to set the nozzle offset.
+    row.calibre = Math.min(rack ? 0.161 : 0.056, origin.distanceTo(target) * 0.083)
     if (coast) return false
     head.copy(row.head)
     scratch.position.copy(row.head)
     scratch.quaternion.setFromUnitVectors(heading, row.direction)
-    row.calibre = Math.min(rack ? 0.161 : 0.056, origin.distanceTo(target) * 0.083)
     outNozzle.copy(row.head).addScaledVector(row.direction, -0.428 * row.calibre)
     scratch.scale.setScalar(row.calibre)
     shells.geometry.attributes.stripe.setX(count, Number(row.friendly))
