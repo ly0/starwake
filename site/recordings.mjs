@@ -1,8 +1,8 @@
 // Optional restoration for the historical local manuals and portable builds.
 import {createHash} from 'node:crypto'
-import {createReadStream,createWriteStream} from 'node:fs'
-import {lstat,link,mkdir,mkdtemp,rm} from 'node:fs/promises'
-import {dirname,join} from 'node:path'
+import {constants,createWriteStream} from 'node:fs'
+import {lstat,open,readlink,realpath,link,mkdir,mkdtemp,rm} from 'node:fs/promises'
+import {basename,dirname,isAbsolute,join} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {clips,filmURL,project} from './paths.mjs'
 
@@ -28,15 +28,32 @@ async function destination(file){
   }
   return join(project,file)
 }
+// Only the final file may be a link. A disconnected drive must never look
+// like a missing local movie to --restore. Never open a target for writing.
 async function verify(file,clip){
-  const data=await inspect(file)
-  if(!data)return false
+  const entry=await inspect(file)
+  if(!entry)return false
+  let source=file, data=entry
+  if(entry.isSymbolicLink()){
+    source=await readlink(file)
+    if(!isAbsolute(source)||basename(source)!==clip.file)throw Error('外置录像须直接指向同名发布文件')
+    data=await inspect(source)
+    if(!data)throw Error('无法找到外置录像，请连接存储设备。已保留链接')
+    if(!data.isFile()||await realpath(source)!==source)throw Error('外置录像须为原始文件，已保留链接')
+  }
   if(!data.isFile()||data.size!==clip.bytes)throw Error('文件类型或大小不匹配，已保留原文件')
-  const hash=createHash('sha256')
-  for await(const chunk of createReadStream(file))hash.update(chunk)
-  if(hash.digest('hex')!==clip.sha256)throw Error('校验值不匹配，已保留原文件')
+  const handle=await open(source,constants.O_RDONLY|(constants.O_NOFOLLOW||0)|(constants.O_NONBLOCK||0))
+  try{
+    const actual=await handle.stat()
+    if(!actual.isFile()||actual.dev!==data.dev||actual.ino!==data.ino||actual.size!==clip.bytes)
+      throw Error('录像在核对期间已更换，已保留原文件')
+    const hash=createHash('sha256')
+    for await(const chunk of handle.createReadStream({autoClose:false}))hash.update(chunk)
+    if(hash.digest('hex')!==clip.sha256)throw Error('校验值不匹配，已保留原文件')
+  }finally{await handle.close()}
   return true
 }
+
 async function restore(file,clip){
   // Use a sibling temporary file. Only create the destination once the
   // downloaded bytes have been verified, without replacing a concurrent edit.
