@@ -3,7 +3,7 @@ import { fitted, unpack, idOf } from './fitdata.js'
 import { gunMap } from './gunstock.js'
 import { stations } from './gunplan.js'
 import { flightModels } from './gunmount.js'
-import { mouths, mountScale, ordnanceMetal, seatPlates, turret } from './trunnion.js'
+import { fieldPivot, mouths, mountScale, ordnanceMetal, parkRise, seatPlates, turret } from './trunnion.js'
 import { surfaceOf } from './hardpoints.js'
 
 // A socket is measured on actual metal. The lower and upper trunnion turn
@@ -75,6 +75,66 @@ function lay(h, focus, axis, unit, port) {
     .addScaledVector(top, unit * port.y)
   return run >= Math.abs(across) && Math.abs(ratio) <= 1 && pitch === angle && radius > unit * port.z
 }
+// Cache only steel that can reach the swept volume of the tubes. Work
+// in trunnion units around the pitch axis. The luminous round, recoil
+// and departing plume are not part of the solid barrel.
+function limits(skin, pad, ports, axis, unit) {
+  const box = new T.Box3().setFromPoints(ports)
+  box.min.z = 0
+  box.expandByScalar(ports.length > 2 ? 0.135 : 0.17)
+  const radius = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.y, box.max.y), box.max.z)
+  const centre = pad.point.clone().addScaledVector(pad.normal, axis * unit)
+  const near = skin.nearbyTriangles(centre, radius * unit)
+  const candidates = []
+  const triangle = new T.Triangle()
+  const zero = new T.Vector3(),
+    closest = new T.Vector3()
+  for (let i = 0; i < near.length; i += 3) {
+    const a = near[i].sub(centre).divideScalar(unit)
+    const b = near[i + 1].sub(centre).divideScalar(unit)
+    const c = near[i + 2].sub(centre).divideScalar(unit)
+    const height = axis + Math.max(a.dot(pad.normal), b.dot(pad.normal), c.dot(pad.normal))
+    if (
+      height > 0.02 &&
+      triangle.set(a, b, c).closestPointToPoint(zero, closest).lengthSq() <= radius * radius
+    )
+      candidates.push({ height, a, b, c })
+  }
+  candidates.sort((a, b) => b.height - a.height)
+  const lateral = new T.Vector3(),
+    vertical = new T.Vector3()
+  const view = new T.Matrix3()
+  function free(direction) {
+    const rise = pad.normal.dot(direction)
+    const floor =
+      axis + box.min.y * Math.sqrt(Math.max(0, 1 - rise * rise)) + rise * (rise < 0 ? box.max.z : box.min.z)
+    if (floor < 0.02) return false
+    if (!candidates.length || candidates[0].height < floor) return true
+    lateral.crossVectors(pad.normal, direction).normalize()
+    vertical.crossVectors(direction, lateral)
+    view.set(
+      lateral.x,
+      lateral.y,
+      lateral.z,
+      vertical.x,
+      vertical.y,
+      vertical.z,
+      direction.x,
+      direction.y,
+      direction.z,
+    )
+    for (const hit of candidates) {
+      if (hit.height < floor) break
+      triangle.a.copy(hit.a).applyMatrix3(view)
+      triangle.b.copy(hit.b).applyMatrix3(view)
+      triangle.c.copy(hit.c).applyMatrix3(view)
+      if (box.intersectsTriangle(triangle)) return false
+    }
+    return true
+  }
+  return { ports, unit, free }
+}
+
 const aperture = (sequence, slot, n) => (Math.abs(sequence | 0) + slot) % n
 
 const ink = ['pulse', 'prism', 'tide', 'shard']
@@ -192,10 +252,16 @@ export function batteries(scene) {
       for (const side of [1, -1]) {
         const pad = measured.mount(i, side, stations[solid.userData.artwork])
         if (!pad) continue
+        const park = new T.Vector3(1, 0, 0)
+          .projectOnPlane(pad.normal)
+          .normalize()
+          .addScaledVector(pad.normal, parkRise)
+          .normalize()
         gun.halves.push({
           pad,
           side,
-          aim: new T.Vector3(1, side * 0.12, 0).normalize(),
+          park,
+          aim: park.clone(),
           tips: [],
           bore: new T.Vector3(),
           origin: new T.Vector3(),
@@ -278,7 +344,7 @@ export function batteries(scene) {
           ((mark && lookup(mark)) ||
             (m.sensors?.tracks?.some((c) => c.id === s.selected && !c.left && !c.waiting) &&
               lookup(s.selected)))
-        const axis = casting?.axis ?? 0.821
+        const axis = casting?.axis ?? fieldPivot
         const unit = size / length
         const exits = casting?.ports || mouths[gun.shape]
         const tube = aperture(wave?.seq ?? hit?.seq, gun.slot, exits.length)
@@ -310,7 +376,15 @@ export function batteries(scene) {
           const end = contact(hit, aim, foot)
           if (end) local.subVectors(end, ship.position).applyQuaternion(inverse).divideScalar(length)
         }
-        if (tracking) for (const h of gun.halves) h.reachable = lay(h, local, axis, unit, port)
+        if (tracking)
+          for (const h of gun.halves) {
+            h.reachable = lay(h, local, axis, unit, port)
+            if (detailed && h.reachable) {
+              if (h.travel?.ports !== exits || Math.abs(h.travel.unit - unit) > 1e-8)
+                h.travel = limits(prior, h.pad, exits, axis, unit)
+              h.reachable = h.travel.free(h.bore)
+            }
+          }
         let exposed = true
         if (tracking && (hit || launch)) {
           const clear = (h) => {
@@ -367,14 +441,26 @@ export function batteries(scene) {
           enamel.multiplyScalar(0.91 / peak).lerp(white, 0.27)
           if (casting)
             place(4 * gun.unit, foot, rot.setFromUnitVectors(up, turn), size, selected, casting.pieces[0])
-          if (tracking) target.copy(h.bore)
-          else {
-            target.copy(local).projectOnPlane(normal)
-            if (target.lengthSq() < 0.000001) target.set(0, 0, 1).projectOnPlane(normal)
-            target.normalize().addScaledVector(normal, 0.123).normalize()
+          // The opposite bank may be unable to follow a target over
+          // the horizon. Return to its surveyed heading instead of
+          // attempting to depress the other barrels into the deck.
+          const following = tracking && h.reachable
+          target.copy(following ? h.bore : h.park)
+          if (simple || (following && (hit || wave)) || h.aim.dot(target) < -0.98) h.aim.copy(target)
+          else if (h.aim.distanceToSquared(target) > 1e-12) {
+            dir
+              .copy(h.aim)
+              .lerp(target, 1 - Math.exp(-dt * 19))
+              .normalize()
+            // Two valid endpoints do not guarantee a clear turn past a
+            // mast. Lift over it, falling back to a known clear endpoint.
+            const travel = detailed && h.travel?.ports === exits && h.travel
+            if (travel && !travel.free(dir)) {
+              dir.addScaledVector(normal, 0.38).normalize()
+              if (!travel.free(dir)) dir.copy(target)
+            }
+            h.aim.copy(dir)
           }
-          if (simple || hit || wave || h.aim.dot(target) < -0.98) h.aim.copy(target)
-          else h.aim.lerp(target, 1 - Math.exp(-dt * 19)).normalize()
           dir.copy(h.aim).applyQuaternion(ship.quaternion)
           right.crossVectors(turn, dir)
           if (right.lengthSq() < 0.00001) rot.setFromUnitVectors(aft, dir)

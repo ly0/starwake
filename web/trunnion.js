@@ -218,6 +218,10 @@ function casting() {
   }
 }
 
+// The foundry survey and the flight pose use the same trunnion height
+// and rise per unit of forward travel when the director is at rest.
+export const fieldPivot = 0.821
+export const parkRise = 0.123
 export function mountScale(heavy, km) {
   return heavy ? Math.min(0.016, 0.085 / km) : Math.min(0.013, 0.048 / km)
 }
@@ -522,7 +526,7 @@ export function turret(shape, near) {
             1,
             (i, k, a) => {
               const [x, r] = rows[j - 1 + i]
-              return V(side * x, 0.821 + Math.cos(a) * r, Math.sin(a) * r)
+              return V(side * x, fieldPivot + Math.cos(a) * r, Math.sin(a) * r)
             },
             m,
             side < 0,

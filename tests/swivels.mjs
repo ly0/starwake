@@ -10,7 +10,10 @@ import { shipModel } from '../web/shipkeys.js'
 import { pack, emptyFit } from '../web/fitdata.js'
 import { unpackCasting } from '../web/partsweep.js'
 import { swivel, flightModels } from '../web/gunmount.js'
-import { turret, mouths } from '../web/trunnion.js'
+import { createShip } from '../web/ship.js'
+import { stations } from '../web/gunplan.js'
+import { stationary } from '../tools/ship/fixed.mjs'
+import { turret, mouths, fieldPivot, parkRise, mountScale } from '../web/trunnion.js'
 import { batteries } from '../web/batteries.js'
 import { surfaceOf } from '../web/hardpoints.js'
 import { battery, gunMap } from '../web/gunstock.js'
@@ -64,6 +67,7 @@ for (let i = 1; i <= 4; i++)
     assert(g.attributes.stock.count === g.attributes.position.count)
     g.dispose()
   }
+const stowed = mouths.slice(1).map((ports, i) => ({ id: i + 21, axis: fieldPivot, ports }))
 let apertures = 0
 let tris = 0,
   wide = 0
@@ -72,6 +76,7 @@ for (const w of weapons) {
   const cast = swivel(stock)
   outlets(cast.ports, counts[w.role], cast.pieces[2])
   apertures += cast.ports.length
+  stowed.push({ id: w.id, ships: w.flight.ships, ports: cast.ports, axis: cast.axis })
   assert(cast.length > 1 && cast.length < 6)
   assert(cast.axis > 1 && cast.axis < 1.5)
   let faces = 0
@@ -102,6 +107,105 @@ assert.equal(apertures, 329)
 console.log('PASS 329 physical apertures and 4 standard mounts at both detail levels')
 assert(wide > 0)
 console.log('PASS swivel castings', weapons.length, 'triangles', tris, '32-bit buffers', wide)
+
+// Regress the opposite bank through a low pass. Even a masked half must
+// keep its entire tube outside the hull between acquisition and stowage.
+let turning = 0
+function checkTravel(art, skin, id, slots, km) {
+  art.userData.artwork = shipModel(id)
+  art.scale.setScalar(km / 10)
+  const scene = new T.Scene()
+  const rack = batteries(scene)
+  const studio = { km, sockets: Array(slots).fill(22).join(',') }
+  const s = { catalog, id: 'a', self: { class: id }, impacts: [] }
+  const mark = { position: new T.Vector3() }
+  const matrix = new T.Matrix4()
+  const reach = mouths[2][0].z
+  for (let frame = 0; frame < 96; frame++) {
+    const t = frame / 60
+    const lon = frame * 2.399963
+    mark.position.set(Math.cos(lon), 0.043 * Math.sin(frame), Math.sin(lon)).multiplyScalar(km * 3)
+    s.self.fire = frame % 16 < 12 ? 'b' : null
+    s.impacts =
+      frame % 2 || !s.self.fire
+        ? []
+        : [{ victim: 'b', source: 'a', effect: 'prism', seq: frame + 1, start: t, bank: (1 << slots) - 1 }]
+    rack.draw(s, art, () => mark, t, false, art, studio)
+    const guns = scene.getObjectByName('Fitted ordnance 2')
+    assert.equal(guns.count, slots * 2)
+    for (let j = 0; j < guns.count; j++) {
+      guns.getMatrixAt(j, matrix)
+      const pivot = new T.Vector3().setFromMatrixPosition(matrix).divideScalar(km)
+      const bore = new T.Vector3(0, 0, 1).transformDirection(matrix)
+      const wall = skin.intercept(pivot, bore)
+      assert(
+        !wall || wall.point.distanceTo(pivot) > reach * mountScale(false, km) - 1e-6,
+        'tracking into hull ' + [id, frame, j],
+      )
+      turning++
+    }
+  }
+  rack.dispose()
+}
+
+// A clear camera can still hide a gun penetrating a ledge. Check the
+// segment inside each tube against the rigid hull, separately from the
+// generator's conservative slices. Include the belly and every high slot.
+let settled = 0
+for (const [id, stats] of catalog.hulls.entries()) {
+  const slots = Math.min(8, catalog.frames[id].slots[0])
+  if (!slots) continue
+  const model = shipModel(id)
+  const art = model ? new T.Group() : createShip()
+  const file = model ? '/media/hulls/' + model + '.bin' : '/media/keel.bin'
+  const { layers } = decode(
+    await load(file),
+    model ? null : art.children[0].geometry.attributes.position.count,
+  )
+  stationary(layers, model)
+  art.add(
+    new T.Mesh(layers[0], new T.MeshStandardMaterial()),
+    new T.Mesh(layers[1], new T.MeshBasicMaterial()),
+  )
+  calibrate(art)
+  const skin = surfaceOf(art)
+  if ([1, 95, 194].includes(id)) checkTravel(art, skin, id, slots, stats.length / 1000)
+  const profiles = stowed.filter((w) => !w.ships || w.ships.includes(id))
+  for (let slot = 0; slot < slots; slot++)
+    for (const side of [1, -1]) {
+      const plan = stations[model]
+      const pad = skin.mount(slot, side, plan)
+      const i = 4 * slot + (side === 1 ? 0 : 2)
+      assert(Math.abs(pad.point.x - plan[i] / 400) < 1e-6 && Math.abs(pad.point.z - plan[i + 1] / 400) < 1e-6)
+      const dir = new T.Vector3(1, 0, 0)
+        .projectOnPlane(pad.normal)
+        .normalize()
+        .addScaledVector(pad.normal, parkRise)
+        .normalize()
+      const right = new T.Vector3().crossVectors(pad.normal, dir).normalize()
+      const top = new T.Vector3().crossVectors(dir, right)
+      for (const weapon of profiles) {
+        const unit = mountScale(!!weapon.ships, stats.length / 1000)
+        const swivel = pad.point.clone().addScaledVector(pad.normal, unit * weapon.axis)
+        for (const tip of weapon.ports) {
+          const axis = swivel
+            .clone()
+            .addScaledVector(right, unit * tip.x)
+            .addScaledVector(top, unit * tip.y)
+          const wall = skin.intercept(axis, dir)
+          assert(
+            !wall || axis.distanceTo(wall.point) > unit * tip.z,
+            'blocked bore ' + [id, slot, side, weapon.id],
+          )
+          settled++
+        }
+      }
+    }
+}
+assert(turning > 3000)
+console.log('PASS clear during tracking and return', turning)
+assert(settled > 60000)
+console.log('PASS unobstructed parked bores', settled)
 
 // Each renderer owns a lease. A delayed response for a discarded ship
 // cannot replace a mount on a newly boarded ship, even with the same ID.

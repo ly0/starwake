@@ -2,6 +2,7 @@
 // X/Z are stored in 1/400 hull lengths. At run time the actual LOD must
 // still support the seat before its yaw axis or fairing can use it.
 import * as T from 'three'
+import { OBB } from 'three/addons/math/OBB.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { createShip } from '../../web/ship.js'
@@ -10,6 +11,12 @@ import { calibrate } from '../../web/keelscale.js'
 import { shipModel } from '../../web/shipkeys.js'
 import { stationary } from './fixed.mjs'
 import catalog from '../../internal/sim/catalog.json' with { type: 'json' }
+import { surfaceOf } from '../../web/hardpoints.js'
+import { fieldPivot, parkRise, mountScale, turret } from '../../web/trunnion.js'
+import { swivel } from '../../web/gunmount.js'
+import { battery } from '../../web/gunstock.js'
+import { unpackCasting } from '../../web/partsweep.js'
+import products from '../../internal/sim/territory.json' with { type: 'json' }
 
 const density = 400,
   half = 236,
@@ -175,15 +182,141 @@ function count(bits) {
   for (; bits; bits &= bits - 1) n++
   return n
 }
-function choose(bank, deck, slot, side) {
+// Work in the bearing's deck frame, +Z along the bow tangent. Slice the
+// moving assembly along that axis. A broad breech must clear nearby
+// masts without reserving its full width all the way out to the muzzle.
+// Extend every triangle into every slice it crosses, including long rails.
+const slice = 0.4
+function stowed(piece, pivot, rise) {
+  const pose = new T.Matrix4().makeRotationX(-Math.atan(rise)).setPosition(0, pivot, 0)
+  const pos = piece.attributes.position,
+    index = piece.index
+  const points = Array.from({ length: pos.count }, (_, i) =>
+    new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(pose),
+  )
+  const spans = new Map()
+  const box = new T.Box3()
+  for (let j = 0; j < (index?.count ?? pos.count); j += 3) {
+    box.makeEmpty()
+    for (let i = j; i < j + 3; i++) box.expandByPoint(points[index ? index.getX(i) : i])
+    for (let k = Math.floor(box.min.z / slice); k <= Math.floor(box.max.z / slice); k++) {
+      if (!spans.has(k)) spans.set(k, new T.Box3())
+      spans.get(k).union(box)
+    }
+  }
+  for (const [k, span] of spans) {
+    span.min.z = Math.max(span.min.z, k * slice)
+    span.max.z = Math.min(span.max.z, (k + 1) * slice)
+  }
+  return spans
+}
+
+const small = [1, 2, 3, 4].map((shape) => stowed(turret(shape, true), fieldPivot, parkRise))
+// The bottom of the yaw ring beds into the hull. Reserve the yoke
+// above its flange at the same height as the lowest part of the slide.
+const yoke = stowed(turret(0, true), 0, 0)
+for (const b of yoke.values()) b.min.y = Math.max(0.35, b.min.y)
+small.push(yoke)
+const heavy = products.articles.filter(battery).map((item) => {
+  const bytes = readFileSync(new URL('../art/mill/' + item.id + '.bin', root))
+  const packet = unpackCasting(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+    10000 + item.id,
+  )
+  const { pieces, axis } = swivel(packet)
+  const moving = stowed(pieces[2], axis, parkRise)
+  const table = stowed(pieces[1], 0, 0)
+  return { ships: item.flight.ships, moving, table }
+})
+
+function fitVolumes(hull) {
+  const km = catalog.hulls[hull].length / 1000
+  const boxes = []
+  function add(parts, unit) {
+    const spans = new Map()
+    for (const part of parts)
+      for (const [k, box] of part) {
+        if (!spans.has(k)) spans.set(k, new T.Box3())
+        spans.get(k).union(box)
+      }
+    for (const span of spans.values()) {
+      span.expandByScalar(0.035)
+      span.min.multiplyScalar(unit)
+      span.max.multiplyScalar(unit)
+      boxes.push(span)
+    }
+  }
+  add(small, mountScale(false, km))
+  add(
+    heavy.filter((x) => x.ships.includes(hull)).flatMap((x) => [x.moving, x.table]),
+    mountScale(true, km),
+  )
+  return boxes
+}
+
+// Test only the best seats against real plating. A projected depth sample
+// can miss a thin aerial or a lintel several metres ahead of the base.
+function reservations(ship, hull) {
+  const taken = []
+  const surface = surfaceOf(ship)
+  const boxes = fitVolumes(hull)
+  const radius = Math.max(
+    ...boxes.map((b) => b.getBoundingSphere(new T.Sphere()).radius + b.getCenter(new T.Vector3()).length()),
+  )
+  const point = new T.Vector3(),
+    up = new T.Vector3()
+  const forward = new T.Vector3(),
+    right = new T.Vector3(),
+    local = new T.Matrix4()
+  const triangle = new T.Triangle()
+  const bounds = new T.Box3()
+  return (p, side) => {
+    point.set(p.x / density, 0, p.z / density)
+    const pad = surface.bore(point, up.set(0, side, 0))
+    if (!pad || pad.normal.y * side < 0.67) return false
+    forward.set(1, 0, 0).projectOnPlane(pad.normal).normalize()
+    right.crossVectors(pad.normal, forward)
+    local.makeBasis(right, pad.normal, forward).setPosition(pad.point).invert()
+    const near = surface.nearbyTriangles(pad.point, radius)
+    for (let i = 0; i < near.length; i += 3) {
+      triangle.set(near[i], near[i + 1], near[i + 2])
+      triangle.a.applyMatrix4(local)
+      triangle.b.applyMatrix4(local)
+      triangle.c.applyMatrix4(local)
+      bounds.set(triangle.a, triangle.a).expandByPoint(triangle.b).expandByPoint(triangle.c)
+      for (const box of boxes) if (box.intersectsBox(bounds) && box.intersectsTriangle(triangle)) return false
+    }
+    // A free berth must also leave space for every other accepted
+    // mount. Use the true local axes on both decks, including slopes.
+    const frame = new T.Matrix3().setFromMatrix4(local).transpose()
+    const solids = boxes.map(
+      (box) =>
+        new OBB(
+          box.getCenter(new T.Vector3()).applyMatrix3(frame).add(pad.point),
+          box.getSize(new T.Vector3()).multiplyScalar(0.5),
+          frame,
+        ),
+    )
+    for (const neighbour of taken) {
+      if (neighbour.point.distanceToSquared(pad.point) > 4 * radius * radius) continue
+      for (const x of neighbour.solids) for (const y of solids) if (x.intersectsOBB(y)) return false
+    }
+    taken.push({ point: pad.point, solids })
+    return true
+  }
+}
+
+function choose(bank, deck, slot, side, held = []) {
   const wing = slot % 2 === 0 ? 1 : -1
   const other = side === 1 ? null : bank.at(-1)
   const mate = wing < 0 ? bank[bank.length - 2] : null
   let best = -Infinity,
     selected = null
+  const reserved = bank.concat(held)
   for (const p of deck) {
+    if (p.denied) continue
     let gap = 39
-    for (const seat of bank)
+    for (const seat of reserved)
       if (seat) {
         const dy = seat.side === side ? seat.h - p.h : seat.h + p.h
         gap = Math.min(gap, Math.hypot(p.x - seat.x, p.z - seat.z, dy))
@@ -203,7 +336,8 @@ function choose(bank, deck, slot, side) {
       selected = p
     }
   }
-  return selected && { ...selected, side }
+  if (selected) selected.side = side
+  return selected
 }
 function stations(hull) {
   const model = shipModel(hull),
@@ -216,6 +350,26 @@ function stations(hull) {
     bank.push(choose(bank, bottom, i, -1))
   }
   assert(bank.every(Boolean), 'No supported bearing on model ' + model)
+  // Keep every sound mounting fixed, including higher slots. Re-seat
+  // only an obstructed bearing, respecting the other bank and its mate.
+  const reserve = reservations(ship, hull)
+  const sound = bank.map((p) => reserve(p, p.side))
+  for (let k = 0; k < bank.length; k++) {
+    if (sound[k]) continue
+    const side = bank[k].side,
+      deck = side > 0 ? top : bottom
+    const held = bank.slice(k + 1).filter((p, i) => sound[k + 1 + i])
+    const earlier = bank.slice(0, k)
+    for (;;) {
+      const candidate = choose(earlier, deck, k >> 1, side, held)
+      assert(candidate, 'No clear stowage on model ' + model + ' bearing ' + k)
+      if (reserve(candidate, side)) {
+        bank[k] = candidate
+        break
+      }
+      candidate.denied = true
+    }
+  }
   return bank.flatMap((p) => [p.x, p.z])
 }
 const rows = []

@@ -270,7 +270,7 @@ function build(parts, hull) {
   // A skirt needs a fan of short probes in the same neighbourhood.
   // Cull the rest of the ship once, then reuse just those triangles.
   // The ordinary strike and through-bore tests still see the whole ship.
-  function bedding(centre, radius) {
+  function nearbyTriangles(centre, radius) {
     const near = []
     const sphere = new T.Sphere()
     const box = new T.Box3()
@@ -292,6 +292,10 @@ function build(parts, hull) {
         }
       }
     }
+    return near
+  }
+  function bedding(centre, radius) {
+    const near = nearbyTriangles(centre, radius)
     return (from, axis) => {
       ray.set(from, axis)
       let d = Infinity
@@ -318,7 +322,7 @@ function build(parts, hull) {
       bore(new T.Vector3(0.16, 0.017 * side, slot % 2 ? -0.037 : 0.037), direction) || strike(direction, slot)
     )
   }
-  return { mount, strike, size, survey, bore, intercept, bedding, muzzle, bow: hull.max.x }
+  return { mount, strike, size, survey, bore, intercept, nearbyTriangles, bedding, muzzle, bow: hull.max.x }
 }
 
 const orientation = new T.Quaternion(),
