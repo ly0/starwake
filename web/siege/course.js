@@ -1,5 +1,6 @@
 // Local exhibition time in seconds. No server, profile or weapon orders.
 import { Vector3, Quaternion, Euler, MathUtils } from 'three'
+import { revealAt } from '../portflash.js'
 
 export const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 export const sunBearing = V(0.771, 0.205, -0.61).normalize()
@@ -16,6 +17,12 @@ export const altar = fortress(0, -29, 35)
 export const cutStart = 64.61
 export const portBreak = 68.4
 export const towerBreak = 111.8
+// One intact pose through contact, one settled wreck after exposure.
+// A backwards seek reconstructs exactly the same image as normal playback.
+export function structureTime(t, impact) {
+  if (t < impact + revealAt) return Math.min(t, impact)
+  return impact + (impact === portBreak ? 8.6 : 18.75)
+}
 export const coreFlight = 1.56
 export const span = 132
 export const smooth = MathUtils.smoothstep
@@ -35,7 +42,7 @@ export const reels = [
     'station',
     '环港断裂',
     '扫掠武器',
-    '光束沿十四号泊位切入主轴。检修板先脱落，输送桁架下折，近侧环段和泊位相继撕开。',
+    '光束沿十四号泊位切入主轴。白光退去，环港熄灯，断开的泊位悬在轨道上。',
   ],
   [77, 'pulse', '电磁脉冲', '区域压制', '球形波面扫过前锋，拦截舰的尾焰随之消退。'],
   [89, 'cone', '锥形投射', '扇面火力', '重型投射器向外展开，扫过驶向天堡的拦截舰群。'],
@@ -44,7 +51,7 @@ export const reels = [
     'citadel',
     '天堡陷落',
     '定向末日',
-    '暗核将闸芯打入连桥。外锁环反冲，两侧桥段先后错开，左塔承力脊从基座剥离。',
+    '暗核击穿连桥。白光退去，舰队从天垒的废墟前驶过。',
   ],
 ]
 // J stops at a representative point within the selected chapter.

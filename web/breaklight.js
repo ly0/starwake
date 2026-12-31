@@ -588,9 +588,7 @@ export function breakLight(scene, canvas, prepare, collapse) {
     if (b.fall) {
       b.fall.dispose()
       b.fall = null
-      // A reduced-motion toggle can happen midway through a breakup.
-      // Only the ordinary short flash is eligible after releasing the mesh.
-      b.duration = 1.34
+      // The new contact owns the wreck mesh, independent of this flash.
     }
     debris.delete(b)
   }
@@ -637,9 +635,9 @@ export function breakLight(scene, canvas, prepare, collapse) {
       const source = b.victim === s.id ? model === b.model && ship : actor?.model === b.model && actor.obj
       // Detached metal stays in the scene, outside the actor map. The
       // target, its pick surface, lock channels and controls retire now.
-      if (!quiet && collapse && b.type === 'structure' && actor && debris.size < plateLimit) {
+      if (b.ruin && collapse && actor && (quiet || debris.size < plateLimit)) {
         b.fall = collapse(scene, b, actor, s)
-        if (b.fall) debris.set(b, { actor })
+        if (b.fall && !quiet) debris.set(b, { actor })
       }
       if (!quiet && b.type === 'ship' && source && actor && actor.prior?.kind !== 'player') {
         const mesh = source.userData.solid?.userData.outerPlate?.()
@@ -747,7 +745,7 @@ export function breakLight(scene, canvas, prepare, collapse) {
           }
         }
       }
-      if (b.fall) {
+      if (b.ruin) {
         if (!pending) mark = 'citadel'
         continue
       }

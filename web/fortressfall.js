@@ -1,8 +1,6 @@
 import * as T from 'three'
-import { fixturePoint, fixtureMesh } from './hardpoints.js'
-import { splitInstallation, fallSeconds } from './xlfracture.js'
-import { castFragments } from './siege/spall.js'
-import { depressurize } from './siege/outgassing.js'
+import { fixturePoint } from './hardpoints.js'
+import { revealAt } from './portflash.js'
 
 const apertures = new WeakMap()
 const retired = new WeakMap()
@@ -36,62 +34,31 @@ export function travelTime(id, length) {
   return T.MathUtils.clamp(length / (id === 7651 ? 396 : 611), 0.13, 0.6)
 }
 
+// The new wreck is already a selectable server entity. Only the image of
+// the live station waits for the round to reach the last steel triangle.
 export function loseCitadel(scene, b, actor, state) {
-  const body = actor.obj,
-    art = body.userData.solid?.userData
-  if (!art?.citadel || !art.heat || !b.from) return
+  const body = actor.obj
   const event = state.impacts.findLast(
     (e) =>
-      e.start === b.start &&
-      e.burst?.shape === 'daystar' &&
-      e.burst.mark === b.victim &&
-      e.source === b.source,
+      e.start === b.start && e.burst?.shape === 'daystar' && e.burst.mark === b.victim && e.source === b.source,
   )
   const shot = event?.burst
   const cached = shot && apertures.get(body)?.get(shot.sender + '/' + shot.key)
-  const from = cached?.origin || V().fromArray(b.from).add(body.position)
-  const face = exposedPlate(body, shot, from)
-  if (!face) return
-  const { point } = face
-  const fall = splitInstallation(art.citadel, actor.prior.variant, body.position, face, fixtureMesh(face))
-  if (!fall) return
-  if (shot) {
+  const from = cached?.origin || (b.from && V().fromArray(b.from).add(body.position))
+  const face = from && exposedPlate(body, shot, from)
+  b.flashPoint = face?.point.clone() || body.position.clone()
+  if (shot && face) {
     retired.set(shot, face)
-    b.ignite = b.start + travelTime(shot.weapon, from.distanceTo(point))
+    b.ignite = b.start + travelTime(shot.weapon, from.distanceTo(b.flashPoint))
   }
-  b.duration = fallSeconds
-  const debris = new T.Group()
-  debris.name = '驻港城塞 · 失压区'
-  const shards = castFragments(debris, fall.sites)
-  const gas = depressurize(debris, fall.sites)
-  scene.add(debris)
-  const heat = art.heat
-  let lights
-  const glow = {
-    light(p, r, hue, k) {
-      lights.light(p, r, hue, k)
+  return {
+    update(age, camera, coil) {
+      body.visible = age < revealAt
+      if (age < 0 || age > 0.81 || !camera) return
+      const light = 1 - T.MathUtils.smoothstep(age, 0.11, 0.81)
+      coil.light(b.flashPoint, b.radius * 0.65, 0xffeac4, 4.2 * light)
+      coil.flood(b.flashPoint, b.radius * 1.35, 0xffe3c4, 8.4 * light)
     },
-    flood(p, r, hue, k) {
-      heat.light(p, r * 1.79, hue, k * 0.166)
-      lights.flood(p, r * 1.12, hue, k * 0.75)
-    },
+    dispose() {},
   }
-  function update(age, cam, coil) {
-    debris.visible = !!cam && age >= 0 && age < fallSeconds
-    if (!debris.visible) return
-    lights = coil
-    fall.move(age)
-    heat.loss(point, age)
-    gas(age, cam, glow, false)
-    shards.update(age)
-  }
-  function dispose() {
-    debris.removeFromParent()
-    debris.traverse((node) => {
-      if (!node.isMesh) return
-      node.geometry.dispose()
-      node.material.dispose()
-    })
-  }
-  return { update, dispose }
 }

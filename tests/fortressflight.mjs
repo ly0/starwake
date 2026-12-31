@@ -56,6 +56,21 @@ try {
     await tick()
     assert.equal(await playing(), 'false')
   }
+  // Scrub through both large impacts and back with motion reduced.
+  for (const reduced of [false, true]) {
+    await p.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+    for (const t of [68.62, 112.02, 113.5, 68.62]) {
+      await go(root + '#t=' + t)
+      await at(t)
+      await tick()
+      assert.equal(
+        await p.getAttribute('#battle', 'data-exposure'),
+        reduced || t === 113.5 ? null : 'white',
+        'time ' + t + ' reduce ' + reduced,
+      )
+    }
+  }
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
   await go(root + '#salvo')
   await p.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 11)
   assert.equal(await playing(), 'true')

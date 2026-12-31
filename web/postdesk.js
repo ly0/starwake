@@ -16,7 +16,7 @@ import { assemblyHeading, hasKeel } from './yardmanifest.js'
 import { materialSelection, materialPanel, receiving } from './materialdesk.js'
 import { chosenDossier, dossierPicker } from './pressdoses.js'
 import { batchProblem, productionTraining } from './tooling.js'
-import { hasDock, harborName } from './berthspec.js'
+import { hasDock, harborName, ruinNumber } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
 import {depot} from './depot.js'
 import { automatedWell, wellMount } from './welldesk.js'
@@ -1105,6 +1105,48 @@ function policy(s, v, b, y, d) {
  ${users.map(([id, n]) => pair(esc(id), pads(note(n === 1 ? '允许' : '拒绝', n === 1 ? 'ct-good' : 'ct-bad'), work('移除', 'yardGuest', d, { aim: id, slot: 0 }, 0, 'small')))).join('') || note('未单独指定权限的驾驶员按默认策略访问。')}`}
  </div></div>`
 }
+// The contact and the asset desk spend the same lot tickets. Never offer a
+// protected delivery, a nearby wreck with the same name, or a second roll.
+function claimCargo(s, v, y, o, why, fromRuin = false) {
+  if (o.piece?.serial)
+    return line(s, item(s, o.piece.base), pads(
+      jump('systems', '序号 #' + o.piece.serial, { sysTab: 'prism', psMode: 'vault', psId: o.piece.serial }, 'small'),
+      quote(o.free ? '拾取' : '提取', 'prismClaim', { ticket: o.id, profile: o.piece.serial }, 0, 'small', why),
+    ), '重构')
+  const rows = rowsOf(o.sealed)
+  const limit = ([id, n]) => Math.min(n, y.ruinRoom?.[id] ?? n)
+  if (fromRuin) rows.sort((a, b) => Number(!limit(a)) - Number(!limit(b)) || a[0] - b[0])
+  return rows.map(([id, n]) => {
+    const a = item(s, id)
+    const key = 'lot' + o.id + '-' + id
+    const fit = fromRuin ? limit([id, n]) : n
+    const initial = fit || 1
+    const count = number(v, key, initial, 1, n)
+    const blocked = why || (count > fit ? '可装载 ' + num(fit) + ' 件' : '')
+    const measure = fromRuin ? '　' + cubic(a.volume) + ' / 件' +
+      (fit < n ? (fit ? '　可装 ' + num(fit) : '　舱容不足') : '') : ''
+    return line(s, a, pads(
+      qty(v, key, initial, n),
+      work(o.free ? '拾取' : '提取', 'yardRelease', o, { count }, id, fromRuin ? 'small primary' : 'small', blocked),
+    ), '× ' + num(n) + measure, '', fromRuin ? key : '')
+  }).join('')
+}
+
+function wreckHold(s, v, b, y) {
+  const e = s.entities.find((entity) => ruinNumber(entity) === v.ruin)
+  const crates = (y.claims || []).filter((o) => o.free && o.ruin === v.ruin && o.drop + 7200 > s.now())
+  const atSite = e && !b.docked
+  const cargo = atSite ? crates.sort((a, b) => a.id - b.id).map((o) => claimCargo(s, v, y, o, '', true)).join('') : ''
+  const until = crates.length ? '剩余 ' + when(s, crates[0].drop + 7200) : ''
+  return `<section class="ct-card" data-port-ruin="${v.ruin}">
+    ${title(esc(e?.name || '城塞废墟'), atSite && cargo ? until : '')}
+    ${note('同航区内可以拾取。物资由在场驾驶员共享，确认后装入本舰。')}
+    ${pair('货舱剩余', num(b.room) + ' m³')}
+    ${cargo || empty(b.docked ? '请先离港' : e ? '现场物资已拾空' : '废墟已消散或不在本航区', 'cargo')}
+    ${pads(jump('cargo', '查看货舱'), tab('postTab', '全部资产转移', { k: 'safety' }, 'small'))}
+  </section>`
+}
+
 function safety(s, v, b, y) {
   return `<div class="ct-dual">
  <div class="ct-card">
@@ -1128,22 +1170,7 @@ function safety(s, v, b, y) {
        return `<div class="ct-card">
   ${title((o.corp ? '军团 · ' : '') + esc(o.title), o.free ? '剩余 ' + when(s, o.drop + 7200) : when(s, end, '可以领取'))}
   ${pair('原星系', esc(o.realm < 4096 ? stars[o.realm].name : seaName(o.realm)))}
-  ${o.piece?.serial?line(s,item(s,o.piece.base),pads(jump('systems','序号 #'+o.piece.serial,{sysTab:'prism',psMode:'vault',psId:o.piece.serial},'small'),quote(o.free?'拾取':'提取','prismClaim',{ticket:o.id,profile:o.piece.serial},0,'small',why)),'重构'):' '}
-  ${rowsOf(o.sealed)
-    .map(([id, n]) => {
-      const key = 'lot' + o.id + '-' + id,
-        count = number(v, key, n, 1, n)
-      return line(
-        s,
-        item(s, id),
-        pads(
-          qty(v, key, n, n),
-          work(o.free ? '拾取' : '提取', 'yardRelease', o, { count }, id, 'small', why),
-        ),
-        '× ' + num(n),
-      )
-    })
-    .join('')}
+  ${claimCargo(s, v, y, o, why)}
   </div>`
      })
      .join('') || empty('暂无待领物资', 'cargo')
@@ -1178,6 +1205,7 @@ const panes = {
 export function render(s, v, b) {
   const y = b.pages?.stead
   if (!y) return empty('正在读取设施清单', 'habitat')
+  if (v.yardTab === 'safety' && v.ruin) return wreckHold(s, v, b, y)
   const d = y.current
   let k = byDefault(s, v, y)
   if(!d && k==='workshop' && item(s,v.product)?.fabrication?.formula) return head(s,v,b,y,d,'home') + chooseReactor(s,y,item(s,v.product))
@@ -1256,7 +1284,7 @@ export function receive(c, m) {
   if (m.type !== 'workshop' || m.request.action || m.request.page !== 'stead') return
   const { v } = c,
     y = m.pages?.stead
-  if (!y || y.current || !y.list?.length || (m.request.ticket && v.focusPost !== m.request.ticket)) return
+  if (!y || v.ruin || y.current || !y.list?.length || (m.request.ticket && v.focusPost !== m.request.ticket)) return
   const a = item(c.s, v.product)
   if (!v.yardTab && deployable(a)) v.yardTab = 'deploy'
   if (!v.yardTab && linked(a)) v.yardTab = 'rack'
@@ -1384,6 +1412,7 @@ export function action(cmd, x, c, ev) {
   if (cmd === 'postTab') {
     clearDraft(v)
     if(x.k==='archives')v.archiveKind=x.model||0
+    delete v.ruin
     v.yardTab = x.k
     v.historyPage = 0
     v.moonPage = 0

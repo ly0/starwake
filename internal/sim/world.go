@@ -78,6 +78,7 @@ type sector struct {
 	charging          map[int64]int64
 	antenna           postProgress
 	pickets           [3]*orbitalPicket
+	ruins             map[int64]*Entity
 	posts             map[int64]*yardActor
 	defenseSlots      [4]int
 	operator          string
@@ -1001,6 +1002,7 @@ func (w *World) advanceStep(send func(string, []byte), lanes *LaneSet, every int
 	w.ageProbes(w.frame)
 	if w.frame%5 == 0 {
 		w.hub.Lock()
+		w.hub.expireRuins(w.now())
 		w.settleAlliances(w.now())
 		w.hub.Unlock()
 	}

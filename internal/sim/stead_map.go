@@ -254,6 +254,7 @@ type yardDetails struct {
 	Field       fieldStrength             `json:"waves"`
 	Key         fieldAccess               `json:"relayKey"`
 	Beacons     beaconDesk                `json:"beacons"`
+	RuinRoom    map[int]int               `json:"ruinRoom,omitempty"`
 	Claims      []safetyLot               `json:"claims,omitempty"`
 	List        []yardCard                `json:"list"`
 	Current     *yardCard                 `json:"current,omitempty"`
@@ -545,12 +546,13 @@ func (t *workTx) listYards() {
 		return int(a.ID - b.ID)
 	})
 	for id, b := range h.Safety {
-		if b.Free && b.Drop+7200 <= now {
+		if b.Free && b.Drop+wreckLifetime <= now {
 			delete(h.Safety, id)
 			continue
 		}
 		if !b.Free && b.entitled(h, p.ID) || b.Free && b.Realm == v.System && b.Way == v.Here {
 			v.Claims = append(v.Claims, b)
+			v.planRuinLoad(p, b)
 		}
 	}
 	v.Navigation = h.radioStatus(v.System, now)

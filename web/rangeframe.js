@@ -1,6 +1,6 @@
 import { coastFor } from './coast.js'
 import { sectionOf, crossRadius, centerRange, rim as hullRim } from './spatial.js'
-import { hasDock } from './berthspec.js'
+import { hasDock, ruinNumber } from './berthspec.js'
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const stops = [0.5, 1, 2, 3, 5, 8, 12, 16, 20, 30, 40, 60, 80, 120, 160, 240, 320, 480, 640, 800]
@@ -49,6 +49,7 @@ export function workVolume(e, bands) {
     case 'flotsam':
       return { label: '取货', radius: 2.5 }
     case 'wreck':
+      if (ruinNumber(e)) return null
       if (e.livery & 4) return { label: '取货', radius: 2.5 }
       return { label: '打捞', radius: 1.65 }
     case 'breach':

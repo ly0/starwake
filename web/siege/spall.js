@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, dice, port, ringAngle, tower, wallAngle, cutStart, portBreak, towerBreak } from './course.js'
+import { V, dice, port, ringAngle, tower, wallAngle, cutStart, portBreak, towerBreak, structureTime } from './course.js'
 import { X, Y, Z, tau, tracer, pose } from './foundry.js'
 
 // Sample a point on a moving compartment at release. A loose plate
@@ -295,8 +295,11 @@ export function castFragments(scene, sites, cut = null) {
   const flakes = fragmentLayer(scene, fragments, '断裂蒙皮', cold, false)
   const drops = fragmentLayer(scene, new T.PlaneGeometry(2, 2), '高温溅射', hot, true)
   function update(t) {
-    flakes(t, !cut || t >= cutStart && (t < portBreak + 14 || t >= towerBreak))
-    drops(t, !cut || t >= cutStart && (t < portBreak + 9 || t >= towerBreak))
+    const impact = t < towerBreak ? portBreak : towerBreak
+    const pose = cut ? structureTime(t, impact) : t
+    const wreck = cut && pose > impact
+    flakes(pose, !cut || (t >= cutStart && t < 77) || (wreck && impact === towerBreak))
+    drops(t, !cut || (t >= cutStart && t < portBreak))
   }
   return { sites, update }
 }

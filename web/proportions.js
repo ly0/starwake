@@ -1,3 +1,4 @@
+import { ruinNumber } from './berthspec.js'
 import { labModel, operationModel } from './sortietags.js'
 import { stationRadii, stationElevations, serviceBay } from './stationgauge.js'
 // Shared drawing conventions for the external camera and the local map.
@@ -38,7 +39,7 @@ export function objectScale(e, tier = e.kind === 'station' ? (e.style ?? e.varia
   if (e.kind === 'station') return stationRadii[tier] * 0.001
   if (e.kind === 'beacon' && (e.variant === 7316 || e.variant === 7317)) return .89
   if(e.kind==='billow')return (e.livery||9)*.86
-  if (e.kind==='habitat'||e.kind==='depot')return Math.max(.05,(e.rimM||650)/1000)
+  if (e.kind==='habitat'||e.kind==='depot'||ruinNumber(e))return Math.max(.05,(e.rimM||650)/1000)
   if (e.kind==='drone'&&e.variant>=5000)return isFighterWing(e) ? .082 : .028
   if (e.kind === 'gate') return radii.gate * tiers[tier]
   if (e.kind === 'landmark') return facilityScales[e.variant] || 1
@@ -46,7 +47,7 @@ export function objectScale(e, tier = e.kind === 'station' ? (e.style ?? e.varia
 }
 export function installedYaw(e, sector, way) {
   if (e.kind === 'beacon' && e.variant === 9182) return 0
-  if(e.kind==='habitat' && e.variant>=5332 && e.variant<=5343 && e.face?.[0]) return Math.PI - e.face[0] * Math.PI / 18000
+  if((e.kind==='habitat' || ruinNumber(e)) && e.variant>=5332 && e.variant<=5343 && e.face?.[0]) return Math.PI - e.face[0] * Math.PI / 18000
   if (e.kind === 'station') {
     const x = Math.sign(e.x)*Math.round(Math.abs(e.x)*100)
     const y = Math.sign(e.y)*Math.round(Math.abs(e.y)*100)

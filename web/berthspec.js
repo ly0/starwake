@@ -3,6 +3,11 @@
 export const sizeName = n => ({ 2:'M', 3:'L', 4:'XL' })[n] || 'XL'
 export const industrialDock = v => v >= 5341 && v <= 5345
 export const hasDock = v => v >= 5332 && v <= 5345
+// Ruins share the wreck filter, but never a docking ticket or a survey/ship hold.
+export const ruinNumber = e =>
+  e?.kind === 'wreck' && hasDock(e.variant) && /^ruin-[1-9a-f][0-9a-f]*$/.test(e.id)
+    ? parseInt(e.id.slice(5), 16)
+    : 0
 export function berthType(x) {
   const id = x?.variant ?? x?.item
   return id >= 5341 && id <= 5343 ? 'works' :

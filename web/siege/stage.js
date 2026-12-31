@@ -1,6 +1,7 @@
 import { singularity } from './singularity.js'
 import * as T from 'three'
-import { V } from './course.js'
+import { V, altar, portBreak, towerBreak } from './course.js'
+import { portExposure } from '../portflash.js'
 import { eclipse } from './eclipse.js'
 import { arm } from './artillery.js'
 import { alloys } from './cladding.js'
@@ -15,7 +16,7 @@ import { orbitalFragments } from '../ejecta.js'
 import { gasField } from '../astralfog.js'
 import { breakLight } from '../breaklight.js'
 
-export async function theatre(canvas, simple) {
+export async function theatre(canvas, simple, reduced) {
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(46, 1, 0.014, 1900)
@@ -29,6 +30,8 @@ export async function theatre(canvas, simple) {
   const { ships } = fleet
   arm(ships)
   const complexes = facilities(scene, maps, ships)
+  const flare = portExposure(canvas)
+  const portHit = complexes.cut.aim(portBreak)
   const firstLoss = Math.min(...Array.from(ships.values(), (ship) => ship.death))
   const { play, followMissile } = choreography(guns, breakup, ships, core, complexes)
   let quality,
@@ -73,6 +76,11 @@ export async function theatre(canvas, simple) {
     const opening = cut === 2 ? 0.0038 : t >= 114.58 ? 0.00084 : camera.focus < 28 ? 0.00208 : 0.00124
     glass.focus(camera.focus, quality ? opening : 0)
     glass.draw(scene, camera, sun.source)
+    const wall = t >= towerBreak
+    const point = wall ? altar : portHit
+    const age = t - (wall ? towerBreak : portBreak)
+    const visible = !reduced.matches && !document.hidden && flare.inSight(camera, point, wall ? 76 : 8)
+    flare.expose(renderer, camera, age, visible ? point : null)
     return cut
   }
   return { resize, draw }

@@ -938,11 +938,18 @@ form {
   #battle-bar { transition: opacity .3s; }
 }
 @media (max-width: 540px) {
-  #stage.armada .strip { gap: 5px; }
-  #stage.armada .strip button { padding: 3px 6px; }
+  #stage:is(.armada,.siege-finished) .strip { gap: 5px; }
+  #stage:is(.armada,.siege-finished) .strip button { padding: 3px 6px; }
   #stage.armada #metrics { display: none; }
+  #stage.siege-finished #metrics { min-width: 0; }
+  #stage.siege-finished #next { padding-inline: 4px; }
   #battle-bar button { padding: 6px 10px; }
   #battle-result { font-size: 13px; }
+}
+@media (max-width: 444px) {
+  #stage.siege-finished[data-progress='3'] #exit { margin-right: auto; }
+  #stage.siege-finished[data-progress='3'] #tip { flex: 1 0 178px; }
+  #stage.siege-finished[data-progress='3'] #metrics { order: 2; flex: 0 0 auto; }
 }
 #camera-bank {
   display: flex;

@@ -38,6 +38,7 @@ type ledger struct {
 	Readers      map[string]map[int64]bool   `json:"readers,omitempty"`
 	Airwaves     map[int]fieldStrength       `json:"airwaves,omitempty"`
 	Yards        map[int64]*stead            `json:"yards,omitempty"`
+	Ruins        map[int64]portRuin          `json:"ruins,omitempty"`
 	Safety       map[int64]safetyLot         `json:"safety,omitempty"`
 	Tunnels      map[int]tunnel              `json:"tunnels,omitempty"`
 	Sites        map[areaID]surveySite       `json:"sites,omitempty"`
@@ -112,7 +113,15 @@ func (l *ledger) validate(known map[string]string) error {
 			}
 		}
 	}
+	for id, r := range l.Ruins {
+		if id < 1 || id > l.Serial || l.Yards[id] != nil || !r.valid() {
+			return errors.New("invalid port ruin")
+		}
+	}
 	for id, x := range l.Safety {
+		if !x.matchesRuin(l) {
+			return errors.New("invalid port salvage")
+		}
 		if id != x.ID || id < 1 || id > l.Serial || known[x.Owner] == "" || x.Corporation != 0 && (x.Free || l.Network.Charters[x.Corporation] == nil) || !knownRealm(x.Realm) || !validPosition(hostStar(x.Realm), x.Way) || !x.Sealed.valid(maxDeposit) || len(x.Sealed) == 0 && x.Piece.Serial == 0 || x.Drop <= 0 || x.Drop > 1<<52 {
 			return errors.New("invalid escrow")
 		}
@@ -383,6 +392,7 @@ func (h *clearingHouse) frozen() ledger {
 	l.Yards = maps.Clone(l.Yards)
 	l.Districts = maps.Clone(l.Districts)
 	l.Safety = maps.Clone(l.Safety)
+	l.Ruins = maps.Clone(l.Ruins)
 	l.PrismBank = maps.Clone(l.PrismBank)
 	l.Packages = maps.Clone(l.Packages)
 	m := &l.Markets

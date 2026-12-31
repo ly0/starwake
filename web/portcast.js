@@ -1,3 +1,5 @@
+import { ruinNumber } from './berthspec.js'
+import { restPort, ruinFinish } from './fallenport.js'
 import { squadronVisual } from './fighterformation.js'
 import { picketModel } from './picket.js'
 import { castingMetal } from './castfinish.js'
@@ -278,8 +280,9 @@ export function postCasting(e, scale) {
   const root = new T.Group(),
     lod = new T.LOD(),
     body = new T.Group()
+  const ruin = ruinNumber(e)
   const flight = e.kind === 'drone',
-    large = e.kind === 'habitat'
+    large = e.kind === 'habitat' || !!ruin
   const envelope = new T.Mesh(core, coaming)
   envelope.scale.set(1, flight ? 0.18 : 0.95, flight ? 0.53 : 0.76)
   let lamp,
@@ -294,6 +297,8 @@ export function postCasting(e, scale) {
   root.add(lod)
   lod.addLevel(envelope, 0)
   let closed = false,
+    disposeRuin,
+    cool,
     handle,
     plating,
     links,
@@ -332,14 +337,14 @@ export function postCasting(e, scale) {
       const ports = large && b.parts[0]?.ports
       const field = inFieldbook(article.id)
       if (ports?.length || field) root.userData.eye = b.eye
-      if (ports?.length) {
+      if (ports?.length && !ruin) {
         // Express the service emitters in the same unit sphere as the
         // casting. The parent carries the installation yaw and radius.
         root.userData.ports = (b.parts[0].emitters || ports).map(([x, y, z]) =>
           new T.Vector3(x - b.center.x, z - b.center.z, b.center.y - y).divideScalar(b.radius),
         )
       }
-      const quarters = !!ports?.length || inhabited(article.id)
+      const quarters = !!ruin || !!ports?.length || inhabited(article.id)
       if (quarters || field) {
         const radius = e.rimM || installationRadius(article.id) || fieldRim(article.id, article.stats?.rim)
         plating = castingMetal(article.id, radius, b.radius, quarters)
@@ -358,16 +363,22 @@ export function postCasting(e, scale) {
         optics = commissionOptics(article.id, b.parts, body)
         optics?.update(actor.machinery, 0, still)
       }
-      if (large && plating && (article.id === 5334 || article.id === 5340)) {
+      if (!ruin && large && plating && (article.id === 5334 || article.id === 5340)) {
         root.userData.citadel = body
         root.userData.heat = heatMaterial(plating)
       }
-      if (large) installScreen(body)
+      if (large && !ruin) installScreen(body)
       body.position.copy(b.center).negate()
       pedestal.scale.setScalar(1 / b.radius)
       lod.removeLevel(0)
       lod.addLevel(pedestal, 0)
-      if (field || ports?.length) {
+      if (ruin) {
+        cool = ruinFinish(plating, b, ruin)
+        cool(actor.ttl || 0)
+        disposeRuin = restPort(body, article.id, scale, b, ruin)
+        root.userData.ruin = true
+        links = undefined
+      } else if (field || ports?.length) {
         b.distant ??= distantFrame(
           optics ? { ...b, parts: b.parts.filter((p, i) => i !== optics.index) } : b, large,
         )
@@ -401,6 +412,7 @@ export function postCasting(e, scale) {
     still = reduced
     if (!entity) return
     actor = entity
+    cool?.(entity.ttl || 0)
     optics?.read?.(entity)
     if(large&&actor.variant>=5346&&actor.variant<=5349&&actor.immortal&&actor.badge==='强化防护') {
       screen ||= breakwater(root)
@@ -444,6 +456,7 @@ export function postCasting(e, scale) {
     screen?.close()
     optics?.close()
     squad?.dispose()
+    disposeRuin?.()
     plating?.dispose()
     if (handle) {
       handle.use--

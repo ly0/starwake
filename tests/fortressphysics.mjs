@@ -12,6 +12,7 @@ import {
   cutStart,
   portBreak,
   towerBreak,
+  structureTime,
 } from '../web/siege/course.js'
 import { workshop, assemble, finish, pose, coast, tracer } from '../web/siege/foundry.js'
 import { incision } from '../web/siege/incision.js'
@@ -21,6 +22,24 @@ import { bastion } from '../web/siege/bastion.js'
 import { vents, detach } from '../web/siege/spall.js'
 import { aperture } from '../web/siege/singularity.js'
 import { blade, optics, classLength } from '../web/siege/ships.js'
+import { exposureAt, revealAt, whiteoutTime } from '../web/portflash.js'
+
+for (const contact of [portBreak, towerBreak]) {
+  assert.equal(structureTime(contact - 0.1, contact), contact - 0.1)
+  assert.equal(structureTime(contact + revealAt - 0.001, contact), contact)
+  const ruin = structureTime(contact + revealAt, contact)
+  assert(ruin > contact + whiteoutTime)
+  assert.equal(structureTime(contact + 1.8, contact), ruin)
+  assert.equal(structureTime(contact + 19.1, contact), ruin)
+}
+assert.equal(exposureAt(revealAt), 1)
+assert.equal(exposureAt(-0.001), 0)
+assert.equal(exposureAt(whiteoutTime), 0)
+for (let i = 0; i < 100; i++) {
+  const t = (i / 100) * whiteoutTime
+  assert(exposureAt(t) >= 0 && exposureAt(t) <= 1)
+  if (t > revealAt) assert(exposureAt(t) >= exposureAt(t + 0.001))
+}
 
 const near = (a, b, tol = 1e-6) => assert(a.distanceTo(b) < tol, JSON.stringify([a, b]))
 const grid = workshop()

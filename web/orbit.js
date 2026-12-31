@@ -2,7 +2,7 @@ import { flagContact, observerScope } from './flagbridge.js'
 import { commandTier } from './galleryframe.js'
 import { bridgeGlass } from './bridgeglass.js'
 import { infrastructure } from './fieldtypes.js'
-import { hasDock } from './berthspec.js'
+import { hasDock, ruinNumber } from './berthspec.js'
 import { shipModel } from './shipkeys.js'
 import { localDeck } from './runway.js'
 import { capsuleModel } from './capspec.js'
@@ -85,6 +85,7 @@ import { pulses } from './plasma.js'
 import { lossInView, lossEnd, lossPosition } from './rupture.js'
 import { breakLight } from './breaklight.js'
 import { loseCitadel } from './fortressfall.js'
+import { portExposure, revealAt } from './portflash.js'
 import { netGlass } from './netglass.js'
 import { bombFlight, trajectoryView } from './bombflight.js'
 import { shotField } from './shotfield.js'
@@ -143,6 +144,8 @@ function buildObject(e, catalog, tier) {
   const length = wreck ? shipLength(shipModel(e.class || 0), catalog) : 0
   if (operationModel(e)) {
     art = operationModel(e) === 9182 ? skyTerminal(e) : installation(operationModel(e), objectScale(e, tier) * 1000)
+  } else if (ruinNumber(e)) {
+    art = postCasting(e, objectScale(e, tier))
   } else if (wreck) {
     art = wreckage(e, length)
     g.userData.wreck = true
@@ -413,6 +416,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const drawPulses = pulses(scene, prepare, canvas)
   const siteSignals = operationEffects(scene,canvas)
   const breakup = breakLight(scene, canvas, prepare, loseCitadel)
+  const portLight = portExposure(canvas)
   const nets = netGlass(scene)
   const fuzes = bombFlight(scene,canvas)
   const dropCamera = trajectoryView(canvas)
@@ -752,13 +756,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch = Math.atan2(z, Math.hypot(x, y))
       wantRange = Math.max(.135, (3.18 + .16 * portrait) * station.obj.scale.x)
     }
-    if (station.kind === 'habitat' && (hasDock(station.prior.variant) || infrastructure(station.prior.variant)) && !axis) {
+    if ((station.kind === 'habitat' || ruinNumber(station.prior)) && (hasDock(station.prior.variant) || infrastructure(station.prior.variant)) && !axis) {
       // Use the casting's three-quarter view, even when the approach
       // comes in on the narrow edge of a civil ring. Only V sets this.
       const [x, y, z] = station.obj.userData.solid.userData.eye || [3.2, -6.9, 2.7]
       wantYaw = -station.obj.rotation.y - Math.atan2(x, -y)
       wantPitch = Math.atan2(z, Math.hypot(x,y))
-      wantRange = (3.49 + 0.69 * portrait) * station.obj.scale.x
+      wantRange = ((ruinNumber(station.prior) ? 2.8 : 3.49) + 0.69 * portrait) * station.obj.scale.x
     }
     if (!axis && portWorker(station.prior)) {
       // An axial escort shot points away from the harbour for half a run.
@@ -959,7 +963,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (watchLane?.bay) return zoomBay(Math.exp(amount * 0.00175))
     if (amount && !follow && !watchLane) userZoom = true
     const watched = follow ? actors.get(follow) : null
-    const far = watched?.kind === 'habitat' ? Math.max(360, watched.obj.scale.x * 6.2) : 360
+    const far = watched?.kind === 'habitat' || ruinNumber(watched?.prior) ? Math.max(360, watched.obj.scale.x * 6.2) : 360
     // A followed subject uses kilometres. The pilot's own orbit
     // uses a 164 m reference length, rescaled in the camera pass.
     const close = watchLane?.mode === 'arm' ? Math.min(.135, watchLane.range * .35) :
@@ -1137,7 +1141,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     return {
       obj,
       fixed:
-        fixed ||
+        fixed || !!ruinNumber(e) ||
         [
           'habitat',
           'depot',
@@ -2902,6 +2906,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     else siteSignals.draw(s,actors,t,h,s.saver || reduced.matches,ship)
     if (crossing || inside || plate || guideLens?.active?.() || m.docked) breakup.clear()
     else breakup.draw(s, cam, t, h, reduced.matches || s.saver, keyLight.position)
+    // Keep the live shell in front until the last round reaches its plate.
+    // Never hide an authoritative wreck for late arrivals or after a camera reset.
+    for (const b of s.ruptures || []) {
+      if (!b.ruin || !b.fall || reduced.matches || s.saver || t >= b.ignite + revealAt) continue
+      const remnant = actors.get(b.wreck)
+      if (remnant) remnant.obj.visible = false
+    }
     // The exercise opens under a cover. Keep the two viewing positions
     // resident across camera cuts, with lazy loading in economy mode.
     if (battle && vehicle >= 0 && !inside && !m.docked) readyDeck(commandTier(length), s.saver)
@@ -2983,6 +2994,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       if (guest) guest.visible = true
       relief.release()
     }
+    portLight.battle(renderer, cam, s, t, reduced.matches || s.saver || crossing || inside || plate || guideLens?.active?.() || m.docked)
     gridMesh?.hide()
     hullGuide.hide()
     for (const p of points) {

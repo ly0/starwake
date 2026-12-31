@@ -67,6 +67,9 @@ for (const model of types) {
     assert(!(await p.locator('#shore-link').isVisible()))
     await snapshot('city-' + model.id)
     await p.keyboard.press('Control+F9')
+    // Launching close to the hull puts the ship inside the docking ring.
+    // Wait for the actual handoff, even if both views finished loading early.
+    await wait(() => !messages.self.portClock?.hold)
     await row.click({ button: 'right' })
     await p.locator('#context [data-context=citadelDock]').click()
     await berth()

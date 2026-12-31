@@ -593,6 +593,7 @@
   }
   const citadelID = course === 'titan' ? 'yard-' + home.fort.toString(16) : ''
   const siegeTarget = () => s.entities.find((e) => e.id === citadelID && e.kind === 'habitat' && e.variant === 5340)
+  const siegeRuin = () => s.entities.find((e) => e.kind === 'wreck' && e.id === 'ruin-' + home.fort.toString(16))
   let siegeRoute = 0
   function siegeStatus() {
     const own = s.impacts?.filter((e) => e.source === s.id) || []
@@ -602,7 +603,10 @@
       sessionStorage.setItem(key+'-hit', String(damage.amount))
       advance(3)
     }
-    if (stage === 3) return '结构命中　'+Number(sessionStorage.getItem(key+'-hit')).toLocaleString('zh-CN')
+    if (stage === 3) {
+      siegeRoute = siegeRuin() ? 0 : 19
+      return '结构命中　'+Number(sessionStorage.getItem(key+'-hit')).toLocaleString('zh-CN')
+    }
     const tower = siegeTarget()
     const lock = s.self.sensors?.tracks?.find((t) => t.id === citadelID)
     const run = s.self.systems?.runs?.find((r) => r.id === 7651 && r.slot === 0)
@@ -626,6 +630,12 @@
   function openBrief() {
     if (course === 'titan') {
       if (siegeTarget()) select(citadelID)
+      else if (stage === 3) {
+        const ruin = siegeRuin()
+        if (!ruin || document.querySelector('.ct-veil')) return
+        select(ruin.id)
+        act('salvage')
+      }
       if (innerWidth < 900) fold('List', true)
       return
     }

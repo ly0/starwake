@@ -76,7 +76,7 @@ const vertex =
   }
 `
 const light = `
-  uniform float clockTime,scaleKm;
+  uniform float clockTime,scaleKm,blackout;
   uniform mat3 toWorld;
   uniform vec3 keyLight;
   uniform mat4 shadowMatrix;
@@ -300,8 +300,13 @@ const fragment =
       albedo*=1.-.743*recess;
     }else if(type==7||type==0)lamps=gallery*.094*inset;
 
-    // Power trips through the feeder. Heat stays at the actual
-    // rupture and on the newly exposed faces, in rest coordinates.
+    if(blackout>.5){
+      power=0.;
+      albedo*=vec3(.38,.421,.456);
+      rough=mix(rough,.82,.48);
+      metal*=.72;
+    }
+    // Residual heat stays on the exposed faces, in rest coordinates.
     float d1=length(restPoint-ruptureA.xyz)/max(.001,ruptureA.w);
     float d2=length(restPoint-ruptureB.xyz)/max(.001,ruptureB.w);
     float radius=min(d1,d2);
@@ -406,6 +411,7 @@ export function foundryLight(grid, maps, angle, extent, scale, incision) {
     gas: { value: gasField() },
     joints: { value: joints },
     clockTime: { value: 0 },
+    blackout: { value: 0 },
     scaleKm: { value: scale },
     keyLight: { value: key },
     toWorld: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(angle)) },
@@ -433,8 +439,9 @@ export function foundryLight(grid, maps, angle, extent, scale, incision) {
   metal.onBeforeRender = (_, s) => fire.use(s)
   const begin = Math.min(...grid.sections.map((s) => s.at))
   let previous
-  function update(t, renderer, high) {
+  function update(t, renderer, high, ruined) {
     uniforms.clockTime.value = t
+    uniforms.blackout.value = ruined ? 1 : 0
     if (high && !sky.isReady()) {
       data.fill(0)
       for (const part of bodies) data[20 * part.id + 3] = 1

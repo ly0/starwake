@@ -214,7 +214,8 @@ function progress(step, detail, ready, route = 0) {
     if (route === 17 && step < 3) steps[step] = '本轮未能摧毁天垒。可等冷却结束再开火，或点「再战」重新出航。'
     if (route === 18 && step < 3) steps[step] = '守军已完成修复。点「再战」回到最后的攻城窗口。'
     if (route === 19 && step < 3) steps[step] = '已离开攻城现场。点「再战」重新出航。'
-    if (step === 3) steps[3] = '星髓天垒已解体。可以继续驾驶，或点「再战」。'
+    if (step === 3) steps[3] = route === 19 ? '天垒已摧毁。当前航区内没有它的废墟。'
+      : '天垒已摧毁。点「拾取」查看物资。'
   }
   const over = battle && (route === 15 || route === 16)
   if (battle) {
@@ -305,7 +306,9 @@ function progress(step, detail, ready, route = 0) {
     row.classList.toggle('done', i < step)
     if (row.textContent !== steps[i]) row.textContent = steps[i]
   }
+  one('#loot-port').hidden = !titan || !ready || step !== 3 || route === 19
   one('#next').hidden = step < 3
+  one('#next').classList.toggle('primary', one('#loot-port').hidden)
   one('#panel').disabled = !ready
   one('#panel').textContent = titan ? retry ? '再战' : '选中天垒' : battle ? over ? '再战' : '选敌旗舰' : '任务面板'
   one('#watch-battle').hidden = !battle || over || !ready
@@ -570,8 +573,12 @@ one('#take-helm').onclick = () => watchBattle(false)
 one('#quit-battle').onclick = () => leave(0)
 one('#again').onclick = () => active && switchTo(active.plan)
 one('#panel').onclick = () => {
-  guide(false)
   if (stage.matches('.ended,.siege-finished') && active) return switchTo(active.plan)
+  openTask()
+}
+one('#loot-port').onclick = openTask
+function openTask() {
+  guide(false)
   if (active) {
     frame.contentWindow.postMessage({ type: 'yard-panel', exercise: active.id }, active.origin)
     if (selected.course === 'titan') frame.focus()

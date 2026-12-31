@@ -45,6 +45,7 @@ import {
 } from './mandate.js'
 import { updateDOM } from './controls.js'
 import * as charter from './charterdesk.js'
+import { ruinNumber } from './berthspec.js'
 import { showFrequency } from './radioboard.js'
 import { focalPoint, nearVerb, jobFor, watchField, ticketOf } from './deepguide.js'
 import { practicing, clinicDesk } from './clinicdesk.js'
@@ -1226,7 +1227,12 @@ function receiveScene(m) {
     else if (sec > 0 && sec < 0.5 && gateArea) toast('低安星系 · 门区设有哨卫')
     else if (sectorCaution(sec)) toast(sectorCaution(sec), true, true)
   }
-  if (!s.target()) s.selected = ''
+  if (!s.target()) {
+    // Carry only a pilot's existing selection to this exact port's wreck.
+    // Never inherit its lock, firing orders, or a different pilot's target.
+    const lost = !changed && ticketOf(previous?.get(s.selected))
+    s.selected = lost ? s.entities.find((e) => ruinNumber(e) === lost)?.id || '' : ''
+  }
   s.vertical.render()
   s.vicinity.render()
   set('#locals', abyss ? '—' : (s.scene?.local?.length ?? population(s)))
@@ -2023,6 +2029,7 @@ function commands() {
       } else if (e.kind === 'asteroid') options.push(['mine', '采矿', circuits.plan() ? '2' : 'F2'])
       else if (e.kind === 'flotsam' || (e.kind === 'wreck' && e.livery & 4))
         options.push(['salvage', e.kind === 'wreck' ? '查看残骸' : '打开货柜', 'A'])
+      else if (ruinNumber(e)) options.push(['salvage', '拾取', 'A', 'cargo'])
       else if (e.kind === 'wreck') options.push(['salvage', '打捞', 'A'])
       else if (e.kind === 'echo') options.push(['recover', '解码', 'A', 'echo'])
       else if (e.kind === 'breach') options.push(['scan', '裂隙', 'X', 'breach'])
@@ -2942,6 +2949,11 @@ function act(op, subject, offsetKM = 0) {
     return send('cycle', { target: s.selected })
   if (op === 'salvage') {
     const e = s.target()
+    const ruin = ruinNumber(e)
+    if (ruin) {
+      if (document.body.classList.contains('cinema')) act('hide')
+      return charter.access(panel, 'stead', { yardTab: 'safety', ruin, focusPost: 0 })
+    }
     if (e?.kind === 'flotsam' || (e?.kind === 'wreck' && e.livery & 4)) {
       if (document.body.classList.contains('cinema')) act('hide')
       return charter.access(panel, 'survey', { signalPane: 'recovery', chosenWreck: e.id })

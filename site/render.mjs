@@ -141,7 +141,7 @@ export function exhibit(x){
   return `<div class="feature" data-filter="${h(title+genre+deck)}"><a class="feature-img" href="${href(url)}"><img src="${cover(key)}" width="600" height="338" loading="lazy" alt="${title}"><b>${icon('up')}</b></a><div class="feature-body"><span>${genre}</span><h3>${anchor(href(url),title)}</h3><p>${deck}</p>${anchor(guide(id),'阅读手册 '+arrows,'trail')}</div></div>`
 }
 function row(item,n,here=''){
-  return `<a href="${guide(item.key)}" ${item.key===here?'aria-current="true"':''}><span>${count(n+1)}</span>${h(item.name)}</a>`
+  return `<a href="${guide(item.key)}"${item.key===here?' aria-current="true"':''}><span>${count(n+1)}</span>${h(item.name)}</a>`
 }
 function back(item,scope){
   const at=scope.entries.indexOf(item)
@@ -159,7 +159,7 @@ export function chapter(origin,item,docs,films){
   const related=exhibits.filter(x=>x[4]===item.key)
   const extras=archives.filter(x=>x[3]===item.key)
   const tocs=(numbered.length&&toc.length>18?numbered:toc)
-  const links=tocs.map(t=>`<a href="#${h(t.id)}" class="${t.sub?'sub':''}">${h(t.name)}</a>`).join('')
+  const links=tocs.map(t=>`<a href="#${h(t.id)}"${t.sub?' class="sub"':''}>${h(t.name)}</a>`).join('')
   const details=`<details class="narrow-toc"><summary>本页目录</summary>${links}</details>`
   const part=changelog?'版本记录':groupInfo.name
   const pinned=origin.startsWith('site/')?undefined:item.original?.match(/0\.\d{2,3}(?:\.\d+)?/)?.[0]||item.key.match(/-(1\d\d)$/)?.[1]
@@ -219,7 +219,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦攻城</h2><p>登上「初始奇点」，锁定星髓天垒。守军的导弹正在逼近，保持锁定 12 秒，让「坠星」完成最后一击。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦攻城</h2><p>锁定星髓天垒，让「坠星」完成最后一击。白光退去后，选中废墟按 A，看看货舱还能装下多少战利品。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }

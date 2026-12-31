@@ -6,7 +6,7 @@ import { gimbal } from './gimbal.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('battle')
 const body = document.body
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const digits = (n) => String(n).padStart(2, '0')
 const stamp = (t) => digits(Math.floor(t / 60)) + ':' + digits(Math.floor(t % 60))
 const clamp = (t) => Math.max(0, Math.min(span, t))
@@ -281,9 +281,10 @@ function player(viewer, simple) {
     }
     e.preventDefault()
   })
+  reduced.addEventListener('change', request)
   addEventListener('hashchange', () => {
     camera.reset()
-    jump(entry(), !location.hash.startsWith('#t=') && !reduced)
+    jump(entry(), !location.hash.startsWith('#t=') && !reduced.matches)
   })
   addEventListener('resize', () => {
     viewer.resize(Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight))
@@ -312,12 +313,12 @@ function player(viewer, simple) {
   display()
   body.classList.remove('loading')
   canvas.dataset.ready = 'true'
-  play(!reduced && !location.hash.startsWith('#t=') && t < span)
+  play(!reduced.matches && !location.hash.startsWith('#t=') && t < span)
 }
 
 try {
   const simple = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 800
-  player(await theatre(canvas, simple), simple)
+  player(await theatre(canvas, simple, reduced), simple)
 } catch (error) {
   console.error(error)
   failure('无法载入战场，请确认浏览器已启用 WebGL 2，并检查本机服务')

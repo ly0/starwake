@@ -4,6 +4,7 @@ import { capsuleModel } from './capspec.js'
 import { objectScale } from './proportions.js'
 import { operationModel } from './sortietags.js'
 import { faceAngles } from './spatial.js'
+import { whiteoutTime } from './portflash.js'
 
 // The destruction receipt carries a position and a sequence number, not a
 // second copy of the ship. Resolve it against the *previous* local view.
@@ -45,7 +46,8 @@ export function destruction(state, effect, previous, start) {
   // Only the last shot can delay the flash, and only for its remaining
   // time in flight. A missile impact already arrived at the server tick.
   const ignite = last ? Math.max(start, last.start + (last.bloom || 0)) : start
-  const duration = scrap ? 1.16 : light ? 1.34 : Math.min(4.6, 1.72 + 1.05 * Math.pow(size, 0.47))
+  const ruin = type === 'structure' && !!effect.wreck && effect.wreck.startsWith('ruin-')
+  const duration = ruin ? whiteoutTime : scrap ? 1.16 : light ? 1.34 : Math.min(4.6, 1.72 + 1.05 * Math.pow(size, 0.47))
   const focus =
     victim === state.id
       ? 4
@@ -60,6 +62,8 @@ export function destruction(state, effect, previous, start) {
     victim,
     contact: lostContact(state, e, seq, start),
     wreck: effect.wreck,
+    ruin,
+    radius: length,
     model,
     type,
     size,

@@ -1,3 +1,4 @@
+import { ruinNumber } from './berthspec.js'
 import { canRecruit } from './muster.js'
 import { stationIssue, stationReadout, canMeasurePort } from './stationpass.js'
 import { portSignal, portWorker } from './harborcraft.js'
@@ -618,7 +619,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if (!s.self.docked && s.features?.playerWrecks && (e.kind === 'flotsam' || (e.kind === 'wreck' && e.livery & 4)))
         opts.push(['markWreck',e.kind === 'flotsam' ? '保存货柜位置' : '保存残骸位置','flag'])
       if (e.kind === 'flotsam') opts.push(['salvage', '打开货柜'])
-      if (e.kind === 'wreck') opts.push(['salvage', e.livery & 4 ? '回收残骸' : '打捞残骸'])
+      if (e.kind === 'wreck') opts.push(['salvage', ruinNumber(e) ? '拾取废墟物资' : e.livery & 4 ? '回收残骸' : '打捞残骸'])
       if (e.kind === 'echo') opts.push(['recover', '解码遗迹', 'echo'])
       if (e.kind === 'breach') opts.push(['scan', '查看裂隙难度', 'breach'])
       if (e.kind === 'relay') opts.push(['guild', '领地状态'])

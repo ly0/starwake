@@ -16,6 +16,7 @@ import { circleStats, selectedPower } from './governor.js'
 import { topSpeed } from './propulsion.js'
 import { wingPace, circleBudget } from './wingpace.js'
 import { citadel, dockIssue, dockLabel, berthHint } from './citadel.js'
+import { ruinNumber } from './berthspec.js'
 import { ticketOf } from './deepguide.js'
 
 const option = (op, label, glyph, detail, reason = '', range = null) => ({
@@ -167,6 +168,7 @@ function primary(s, e) {
       )
     case 'flotsam':return option('salvage','取货','flotsam','检查漂浮货柜与归属')
     case 'wreck':
+      if (ruinNumber(e)) return option('salvage', '拾取', 'cargo', '查看这座废墟留在现场的物资')
       if(e.livery&4)return option('salvage','回收','wreck','检查货物与高槽打捞器')
       return option('salvage', '打捞', 'wreck', '接近并打捞残骸')
     case 'echo':

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { revealAt } from '../portflash.js'
 import { V, smooth, towerBreak, altar, coreFlight } from './course.js'
 import { siege, optics, classLength } from './ships.js'
 
@@ -18,7 +19,7 @@ export function singularity() {
     const elapsed = t - towerBreak
     const birth = smooth(t, 105.74, 109.98)
     const travel = T.MathUtils.clamp(1 + elapsed / coreFlight, 0, 1)
-    const rupture = 1 - smooth(elapsed, 0.15, 1.38)
+    const rupture = 1 - smooth(elapsed, 0.085, revealAt)
     const r = birth * (0.824 + 5.86 * travel + 4.7 * smooth(elapsed, -0.11, 0.54)) * rupture
     corePosition.value.w = r
     centre

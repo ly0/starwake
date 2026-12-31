@@ -157,6 +157,16 @@ func (z *sector) showPosts(show func(Entity)) {
 			show(a.Entity)
 		}
 	}
+	if len(z.ruins) > 0 {
+		ids := make([]int64, 0, len(z.ruins))
+		for id := range z.ruins {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			show(*z.ruins[id])
+		}
+	}
 	if len(z.posts) == 0 {
 		return
 	}
@@ -183,6 +193,7 @@ func (z *sector) checkYards(frame uint64) {
 	h := &z.world.hub
 	h.Lock()
 	defer h.Unlock()
+	z.syncRuins(h, now)
 	z.sweepPickets(h, now)
 	z.inspectCitadelBerths(h, now)
 	z.inspectWakes(h, now)
@@ -486,6 +497,10 @@ func (z *sector) applyPostDamage(h *clearingHouse, raw *stead, now int64, p *pil
 			h.removeSectorRoutes(x.Realm, now)
 		}
 		z.impact(source, e, "shatter", 0)
+		ruined := h.leaveRuin(x, now)
+		if ruined != "" {
+			z.effects[len(z.effects)-1].Wreck = ruined
+		}
 		if x.model().Branch == "orbit" && x.built(now) {
 			h.loseCustoms(x)
 		}
@@ -508,7 +523,12 @@ func (z *sector) applyPostDamage(h *clearingHouse, raw *stead, now int64, p *pil
 		}
 		h.dismissPost(x, now)
 		z.removePost(x.ID)
-		z.announce(x.Title + " 已解体")
+		if ruined != "" {
+			z.syncRuins(h, now)
+			z.announce(x.Title + " 已被摧毁 · 废墟保留 2 小时")
+		} else {
+			z.announce(x.Title + " 已解体")
+		}
 		if p != nil {
 			p.cease(e.ID)
 		}
@@ -524,6 +544,7 @@ func (z *sector) applyPostDamage(h *clearingHouse, raw *stead, now int64, p *pil
 }
 
 type safetyLot struct {
+	Ruin        int64      `json:"ruin,omitempty"`
 	Piece       prismPiece `json:"piece,omitzero"`
 	Corporation int64      `json:"corp,omitempty"`
 	ID          int64      `json:"id"`
@@ -540,15 +561,21 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 	if h.Safety == nil {
 		h.Safety = map[int64]safetyLot{}
 	}
+	var ruin int64
+	if _, ok := h.Ruins[x.ID]; ok {
+		ruin = x.ID
+	}
 	pack := func(owner string, corp int64, b stockpile, free bool) {
 		if len(b) == 0 {
 			return
 		}
+		origin := int64(0)
 		if free {
+			origin = ruin
 			corp = 0
 		}
 		k := h.next()
-		h.Safety[k] = safetyLot{ID: k, Owner: owner, Corporation: corp, Realm: x.Realm, Way: x.Way, Drop: now, Sealed: b, Title: x.Title, Free: free}
+		h.Safety[k] = safetyLot{Ruin: origin, ID: k, Owner: owner, Corporation: corp, Realm: x.Realm, Way: x.Way, Drop: now, Sealed: b, Title: x.Title, Free: free}
 	}
 	lost := x.Realm >= SectorCount || x.stripped(now) || x.mobile() || x.starbase()
 	if len(x.PrismLoads) > 0 {
@@ -557,7 +584,11 @@ func (h *clearingHouse) evacuate(x *stead, now int64) {
 				continue
 			}
 			k := h.next()
-			h.Safety[k] = safetyLot{ID: k, Owner: b.Owner, Realm: x.Realm, Way: x.Way, Drop: now, Title: x.Title, Free: lost, Piece: b.Piece}
+			origin := int64(0)
+			if lost {
+				origin = ruin
+			}
+			h.Safety[k] = safetyLot{Ruin: origin, ID: k, Owner: b.Owner, Realm: x.Realm, Way: x.Way, Drop: now, Title: x.Title, Free: lost, Piece: b.Piece}
 			h.leaveShelf(id)
 		}
 	}
@@ -619,7 +650,7 @@ func (t *workTx) releaseLot() string {
 		return "未找到安全转移包裹"
 	}
 	if b.Free {
-		if t.p.Docked || t.z.realm() != b.Realm || t.z.info.Orbit != b.Way || b.Drop+7200 <= now {
+		if t.p.Docked || t.z.realm() != b.Realm || t.z.info.Orbit != b.Way || b.Drop+wreckLifetime <= now {
 			return "残存物资已经失效或不在当前航区"
 		}
 	} else {

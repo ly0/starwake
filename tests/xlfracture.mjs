@@ -5,6 +5,8 @@ import { unpackCasting, template, castingBounds } from '../web/partsweep.js'
 import { fixtureMesh } from '../web/hardpoints.js'
 import { exposedPlate, travelTime } from '../web/fortressfall.js'
 import { initialYaw } from '../web/proportions.js'
+import { restPort } from '../web/fallenport.js'
+import { ruinNumber } from '../web/berthspec.js'
 import { splitInstallation, fallSeconds } from '../web/xlfracture.js'
 import { rotateTensor } from '../web/siege/momentum.js'
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -36,8 +38,41 @@ async function casting(id) {
   actor.rotation.y = initialYaw
   actor.scale.setScalar(150)
   actor.updateMatrixWorld()
-  return { actor, body }
+  return { actor, body, center, radius }
 }
+
+// The public landmark can enter the scene after a reconnect, with no
+// detonation, live model or previous camera. Both observers must see
+// exactly the same placement of the surviving banks and loose plates.
+for (let variant = 5332; variant <= 5345; variant++) {
+  const wreck = { kind: 'wreck', id: 'ruin-f3', variant }
+  const seed = ruinNumber(wreck)
+  assert.equal(seed, 243)
+  for (const change of [{ kind: 'habitat' }, { id: 'yard-f3' }, { variant: 5346 }])
+    assert.equal(ruinNumber({ ...wreck, ...change }), 0)
+  const first = await casting(variant)
+  const second = await casting(variant)
+  const pose = ({ actor, body, center, radius }) => {
+    const count = body.children.length
+    const release = restPort(body, variant, actor.scale.x, { center, radius }, seed)
+    actor.updateMatrixWorld()
+    assert.equal(body.children.length, count + 1)
+    const plates = body.children.at(-1)
+    assert(plates.isInstancedMesh && plates.count > 0)
+    const state = body.children.flatMap((part) => part.matrix.elements)
+    assert(state.every(Number.isFinite))
+    const origin = new T.Matrix4()
+    assert(body.children.slice(0, count).some((part) => !part.matrix.equals(origin)), 'intact port ' + variant)
+    assert(plates.instanceMatrix.array.every(Number.isFinite))
+    release()
+    return { state, plates: plates.instanceMatrix.array }
+  }
+  const a = pose(first)
+  const b = pose(second)
+  assert.deepEqual(a.plates, b.plates)
+  assert.deepEqual(a.state, b.state)
+}
+console.log('PASS independent wreck placement for all 14 port models')
 
 // Use the actual two dockyard meshes at an off-axis berth. Check both
 // a direct shot and one through the hollow central approach. A loose

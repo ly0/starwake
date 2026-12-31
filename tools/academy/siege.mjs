@@ -7,12 +7,12 @@ import { join } from 'node:path'
 // Explicit entry points and rendering dependencies, never the client,
 // save directory, an account endpoint or an arbitrary filesystem path.
 const modules = `
-  astralfog battlelight baydoors breaklight broadside capspec castfinish casttextures coil
+  astralfog battlelight baydoors berthspec breaklight broadside capspec castfinish casttextures coil
   coldstore concussion contactlabels crucible daylight depthrange diaphragm ejecta enamel
   exhaustarc familycount fieldmetal finlight flareglass fleetshadow fleetshapes foldspeed
   harborcraft hardpoints heatwings hulls icons iondrive keel keelscale kilnlight lamps limbfix
   missilestream modelrequest optics orbitaddress orbitalframe orbitdust orbitfinish
-  partsweep phasearray plating pressmetal projectorlight proportions quaymetal reach
+  partsweep phasearray plating portflash pressmetal projectorlight proportions quaymetal reach
   rotors runway rupture salvos shatteredrelay shear ship shipkeys
   siege/artillery siege/bastion siege/cladding siege/collapse siege/couplers siege/course siege/eclipse siege/focusing
   siege/foundry siege/gallery siege/gimbal siege/incision siege/lenses siege/loft siege/main siege/momentum siege/outgassing
