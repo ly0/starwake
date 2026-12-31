@@ -203,6 +203,7 @@ export function choreography(guns, breakup, ships, core, installations) {
     // including the ones that enter the frame later. Cloud budgets stay fixed.
     breakup.snapshot(active, ships, null, null, quiet, patrols.length)
     breakup.draw(active, camera, t, h, false, sun, quiet ? 2 : 6)
+    if (!quiet && field.length) breakup.prepareNext(t)
   }
   // Moving escorts fire from their pose at release. A projectile does
   // not continue to move sideways with the firing ship after that frame.

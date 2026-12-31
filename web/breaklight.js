@@ -612,7 +612,9 @@ export function breakLight(scene, canvas, prepare) {
       pool[i].shell()
     }
   }
+  let lastCut
   const clear = () => {
+    lastCut = undefined
     hide(0)
     trim()
     if (canvas?.dataset.rupture) delete canvas.dataset.rupture
@@ -647,6 +649,23 @@ export function breakLight(scene, canvas, prepare) {
         : new T.Quaternion().setFromEuler(
             new T.Euler(0, face ? Math.PI / 2 - face.bearing : 0.65, face?.pitch || 0, 'YZX'),
           )
+    }
+  }
+  function split(b, part, t) {
+    part.geometry = partingHull(part.mesh, b.seq)
+    part.mesh = null
+    lastCut = t
+  }
+  // Exhibition cameras can reveal a group of already burning ships in a
+  // single cut. Use spare frames to split one hidden hull at a time, after
+  // its actual loss. The normal draw pass always takes precedence on seek.
+  function prepareNext(t) {
+    if (lastCut === t) return
+    for (const [b, part] of debris) {
+      if (part.mesh && t >= b.ignite && t < b.ignite + 0.98 * b.duration) {
+        split(b, part, t)
+        break
+      }
     }
   }
   function draw(s, cam, t, h, quiet, sunlight, volumeLimit = 6) {
@@ -718,10 +737,7 @@ export function breakLight(scene, canvas, prepare) {
       let plates
       if (!quiet && px > 24 && (age < 0.98 || debris.get(b)?.linger)) {
         const part = debris.get(b)
-        if (part?.mesh) {
-          part.geometry = partingHull(part.mesh, b.seq)
-          part.mesh = null
-        }
+        if (part?.mesh) split(b, part, t)
         plates = part?.geometry
       }
       // Prepare the cut in advance, but never light the seams or
@@ -778,5 +794,5 @@ export function breakLight(scene, canvas, prepare) {
       } else if (canvas.dataset.rupture !== mark) canvas.dataset.rupture = mark
     }
   }
-  return { snapshot, coast, draw, clear }
+  return { snapshot, coast, draw, clear, prepareNext }
 }

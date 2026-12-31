@@ -166,11 +166,23 @@ for (const p of patrols) {
 // behind the action to count surface leases independently of frustum culling.
 const plates = new Set()
 const guards = new Map()
+const cuts = []
+const slab = new T.BoxGeometry(6, 2, 2)
+slab.setAttribute(
+  'color',
+  new T.BufferAttribute(new Float32Array(slab.attributes.position.count * 3).fill(0.48), 3),
+)
 for (const [i, start] of patrols.entries()) {
   const obj = new T.Group()
   const skin = new T.Group()
   obj.userData.solid = skin
-  skin.userData.outerPlate = () => ({})
+  skin.userData.outerPlate = () => ({
+    scale: 1,
+    get geometry() {
+      cuts.push(i)
+      return slab
+    },
+  })
   skin.userData.borrowOuter = () => {
     assert(!plates.has(i))
     plates.add(i)
@@ -195,12 +207,41 @@ function armour(t, light = false) {
   return plates.size
 }
 assert.equal(armour(97.8), 12)
+assert.equal(cuts.length, 1)
+assert.equal(armour(97.8), 12)
+assert.equal(cuts.length, 1)
+for (let i = 1; i < 12; i++) {
+  assert.equal(armour(97.8 + i / 60), 12)
+  assert.equal(cuts.length, i + 1)
+}
+assert.equal(new Set(cuts).size, 12)
 assert.equal(armour(97.8, true), 0)
+assert.equal(cuts.length, 12)
+console.log('PASS one hidden hull per advancing frame, paused and lightweight holds')
 assert.equal(armour(97.8), 12)
 const rear = armour(100.97)
 assert(rear > 0 && rear < 12)
 assert.equal(armour(101.6), 0)
 assert.equal(armour(100.97), rear)
 assert.equal(armour(92), 0)
+// A direct seek can still require the entire visible formation at once.
+camera.position.set(94, 2, 52)
+camera.lookAt(94, 2, -6)
+camera.updateMatrixWorld()
+cuts.length = 0
+assert.equal(armour(97.8), 12)
+const detached = new Set()
+scene.traverseVisible((o) => {
+  if (o.geometry?.userData.fracture) detached.add(o.geometry)
+})
+assert.equal(cuts.length, 12)
+assert.equal(detached.size, 12)
+let retired = 0
+for (const g of detached) g.addEventListener('dispose', () => retired++)
+assert.equal(armour(97.8), 12)
+assert.equal(cuts.length, 12)
+assert.equal(armour(92), 0)
+assert.equal(retired, 12)
+slab.dispose()
 console.log('PASS overlapping interceptor armour, quality changes, rewind and release')
 console.log('PASS owner-only battery receipts, four warheads, charge, sabot, rail and reversible salvos')
