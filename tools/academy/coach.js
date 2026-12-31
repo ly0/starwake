@@ -591,7 +591,44 @@
     }
     return '白昼 ' + allies + '　蚀日 ' + enemies
   }
+  const citadelID = course === 'titan' ? 'yard-' + home.fort.toString(16) : ''
+  const siegeTarget = () => s.entities.find((e) => e.id === citadelID && e.kind === 'habitat' && e.variant === 5340)
+  let siegeRoute = 0
+  function siegeStatus() {
+    const own = s.impacts?.filter((e) => e.source === s.id) || []
+    const fire = own.some((e) => e.burst?.shape === 'daystar' && e.burst.mark === citadelID)
+    const damage = own.find((e) => e.victim === citadelID && e.effect === 'nova' && e.amount > 0)
+    if (fire && damage && own.some((e) => e.victim === citadelID && e.effect === 'shatter')) {
+      sessionStorage.setItem(key+'-hit', String(damage.amount))
+      advance(3)
+    }
+    if (stage === 3) return '结构命中　'+Number(sessionStorage.getItem(key+'-hit')).toLocaleString('zh-CN')
+    const tower = siegeTarget()
+    const lock = s.self.sensors?.tracks?.find((t) => t.id === citadelID)
+    const run = s.self.systems?.runs?.find((r) => r.id === 7651 && r.slot === 0)
+    const fixed = lock && !lock.left && !lock.waiting
+    const aiming = run && !run.cold && run.target === citadelID
+    const next = aiming ? 2 : fixed ? 1 : 0
+    if (stage !== next && !run?.cold) {
+      stage = next
+      sessionStorage.setItem(key, String(stage))
+    }
+    const recovered = tower?.hp === tower?.maxHp && tower?.maxHp > 0
+    siegeRoute = recovered ? 18 : !tower || s.self.class !== 199 ? 19 : run?.cold ? 17 : 0
+    if (siegeRoute === 18) return '天垒已修复'
+    if (siegeRoute === 19) return '目标不在本航区'
+    if (siegeRoute === 17) return '冷却　'+Math.ceil(((run.left || 0) + (run.cool || 0))/5)+' 秒'
+    if (run?.delay) return '蓄能　'+(run.delay/5).toFixed(1)+' 秒'
+    if (lock?.left) return '锁定　'+(lock.left/5).toFixed(1)+' 秒'
+    if (!fixed) return '泰坦 · 初始奇点'
+    return '结构　'+Number(lock.layers?.left?.[2] ?? tower.hp).toLocaleString('zh-CN')
+  }
   function openBrief() {
+    if (course === 'titan') {
+      if (siegeTarget()) select(citadelID)
+      if (innerWidth < 900) fold('List', true)
+      return
+    }
     if (course === 'armada') {
       selectFlag()
       // Open the same tray a pilot would use to lock on a touch screen.
@@ -818,6 +855,7 @@
     }
   }
   function status() {
+    if (course === 'titan') return siegeStatus()
     if (course === 'armada') return battleStatus()
     if (course === 'quarry') return quarryStatus()
     if (course === 'charter') return charterStatus()
@@ -1027,7 +1065,7 @@
   let awaitingBattle = course === 'armada'
   setInterval(() => {
     const scenic = !!document.querySelector('#sw-landing[open].da-hidden') ||
-      (course === 'tidal' && document.body.matches('.cinema.clean-view')) ||
+      ((course === 'tidal' || course === 'titan') && document.body.matches('.cinema.clean-view')) ||
       (course === 'armada' && document.body.classList.contains('cinema'))
     if (scenic !== clear) {
       clear = scenic
@@ -1057,7 +1095,7 @@
     }
     if (course === 'armada' && scenic) reportCamera()
     const detail = status()
-    const route = course === 'armada'
+    const route = course === 'titan' ? siegeRoute : course === 'armada'
       ? resultAt && performance.now() - resultAt > 4990 ? (stage === 3 ? 15 : 16) : 0
       : landing
       ? flightRoute

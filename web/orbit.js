@@ -84,6 +84,7 @@ import { finch } from './finch.js'
 import { pulses } from './plasma.js'
 import { lossInView, lossEnd, lossPosition } from './rupture.js'
 import { breakLight } from './breaklight.js'
+import { loseCitadel } from './fortressfall.js'
 import { netGlass } from './netglass.js'
 import { bombFlight, trajectoryView } from './bombflight.js'
 import { shotField } from './shotfield.js'
@@ -411,7 +412,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const rule = volumeField(scene)
   const drawPulses = pulses(scene, prepare, canvas)
   const siteSignals = operationEffects(scene,canvas)
-  const breakup = breakLight(scene, canvas, prepare)
+  const breakup = breakLight(scene, canvas, prepare, loseCitadel)
   const nets = netGlass(scene)
   const fuzes = bombFlight(scene,canvas)
   const dropCamera = trajectoryView(canvas)
@@ -590,6 +591,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     climbAngle = 0,
     priorCourse,
     waitingHarbor = 0,
+    assaultFrame = false,
     berthFrame,
     gateCoast = false,
     sweep,
@@ -627,6 +629,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   }
 
   function reset() {
+    assaultFrame = false
     leaveSeat()
     dropCamera.release()
     releaseExit()
@@ -653,6 +656,19 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     const offset = actors.get(site.id).obj.position
     const inclination = Math.atan2(center.y - offset.y, Math.hypot(offset.x - center.x, offset.z - center.z))
     const wide = site.kind === 'habitat' && hasDock(site.variant)
+    // Keep both the emitter and the city in the arrival shot, including
+    // the first volley against fresh shields. This is not target tracking.
+    if (
+      wide && (site.variant === 5334 || site.variant === 5340) &&
+      vehicle >= 206 && vehicle <= 213 &&
+      site.distance > 24 && site.distance < 320 && site.hp > 0 && !site.immortal
+    ) {
+      assaultFrame = true
+      wantYaw = bearing(center, offset) + 0.678 - 0.454 * portrait
+      wantPitch = clamp(inclination + 0.195 + 0.129 * portrait, -1.17, 1.31)
+      wantRange = 0.347 + 0.054 * portrait
+      return
+    }
     // An axial view foreshortens an outbound capital into a stern plate.
     // Frame its flank against the open water beyond the nearest pier.
     const bank = wide ? .834 - .326 * portrait : late ? .2 - .11 * portrait : .233 - .14 * portrait
@@ -1533,6 +1549,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       reset()
       berthFrame = arrived
       gateCoast = false
+      assaultFrame = false
       waitingHarbor = reachKind(grid) === 20 || reachKind(grid) === 12 ? t + 4 : 0
       first = true
       for (const { obj } of actors.values()) release(obj)
@@ -2369,6 +2386,13 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       wantPitch = aimAt.pitch
       if (canvas.dataset.sightSubject !== s.selected) canvas.dataset.sightSubject = s.selected
     }
+    if (assaultFrame) {
+      if (manual || userZoom || watched || instrument || aimed || pairView || m.docked || levelTarget || action !== 'idle') assaultFrame = false
+      else {
+        const clear = document.body.classList.contains('clean-view')
+        frameSlide = Math.min((clear ? 0.38 : 0.236) * h, (clear ? 0.214 : 0.134) * w) * (1 - portrait)
+      }
+    }
     const instant = reduced.matches || first
     const pairX = pairView
       ? pairView.ox - cx
@@ -2514,7 +2538,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       cam.translateY(-range * railY)
     }
     framing = damp(framing, watched ? 1 : 0, 5.4, dt)
-    const zoom = pairView?.fov ? Math.log(baseFov / pairView.fov) : 0
+    const zoom = pairView?.fov ? Math.log(baseFov / pairView.fov)
+      : assaultFrame && !small ? Math.log(baseFov / 64) : 0
     opticalZoom =
       instant || battleView?.lock || action === 'cross' || action === 'slip'
         ? zoom

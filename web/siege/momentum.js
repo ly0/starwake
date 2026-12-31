@@ -237,11 +237,11 @@ function sample(s, t) {
 
 // Build once and keep short, seekable inertial tracks per assembly.
 // Until a joint fails all its sections share precisely the same transform.
-export function fracture(grid, start) {
+export function fracture(grid, start, duration = span + 7 - start) {
   weigh(grid)
   const links = [],
     sites = grid.marks
-  const limit = Math.ceil((span + 7 - start) * hz)
+  const limit = Math.ceil(duration * hz)
   const score = { start, limit, links }
   const root = weld(grid.sections, null, 0)
   const bodies = [root]

@@ -159,18 +159,10 @@ func (z *sector) checkHeavy(p *pilot, a *article, r *systemRun, c Command) strin
 		}
 		d = separationVector(&p.ship, e)
 		if a.Role == "daystar" {
-			q := z.players[c.Target]
-			if q == nil || !(capital(q.Active) || freighter(q.Active)) || !z.hasFix(p, e) {
-				return "定向末日需要锁定一艘旗舰"
-			}
-			if risk := z.liability(p, e, z.world.now()); risk == forbidden || risk != r.risk || !p.Safety.permits(risk) {
-				return "该目标的交战授权不足"
-			}
-			r.source = e
-			return ""
+			return z.aimDaystar(p, e, r)
 		}
 	} else if a.Role == "daystar" {
-		return "定向末日需要锁定旗舰目标"
+		return daystarTargets
 	}
 	if d.length() < .001 {
 		d = p.face.vector()
@@ -218,6 +210,12 @@ func (z *sector) launchHeavy(p *pilot, a *article, r *systemRun) {
 	now := z.world.now()
 	p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 	r.lastTick = -1
+	if r.siege != nil {
+		if d := z.fireDecks[r.siege.post]; d != nil && d.helm != nil {
+			d.helm.notice(fmt.Sprintf("驻港火控预警 · %s 正瞄准 %s，%.1f 秒后释放 %s", p.ship.Name, r.source.Name, flightStep*float64(r.Delay), a.Name))
+			d.helm.fresh = true
+		}
+	}
 	for _, q := range z.pilots {
 		if q == p || q.Docked || q.crossing() {
 			continue
@@ -275,7 +273,7 @@ func (z *sector) signatureScale(e *Entity, required float64) float64 {
 	return min(1., float64(z.signature(e))/required)
 }
 
-func (z *sector) capitalDamage(p *pilot, a *article, e *Entity) {
+func (z *sector) capitalYield(p *pilot, a *article, e *Entity) (int, float64) {
 	amount := a.factor("emDamage") + a.factor("explosiveDamage") + a.factor("thermalDamage") + a.factor("kineticDamage")
 	if a.Branch == "solar" {
 		amount *= 1 + .1*float64(p.subject(166))
@@ -288,6 +286,11 @@ func (z *sector) capitalDamage(p *pilot, a *article, e *Entity) {
 	if q := z.players[e.ID]; q != nil {
 		n = q.localHealth(adjusted(n, q.weatherDamage(a)), -1)
 	}
+	return n, scale
+}
+
+func (z *sector) capitalDamage(p *pilot, a *article, e *Entity) {
+	n, scale := z.capitalYield(p, a, e)
 	z.weaponHit(p, &p.ship, e, n, "nova", scale)
 }
 
@@ -334,6 +337,13 @@ func (z *sector) castPulse(p, q *pilot, a *article, r *systemRun) {
 }
 
 func (z *sector) advanceHeavy(p *pilot, a *article, r *systemRun, now int64) {
+	if a.Role == "daystar" && (r.source == nil || z.objects[r.Target] != r.source || !z.hasFix(p, r.source)) {
+		// Reacquiring the contact cannot resume a broken charge.
+		r.Cold, r.Repeat, r.Delay = true, false, 0
+		p.notice("定向末日中断 · 已丢失锁定")
+		p.fresh, z.fresh = true, true
+		return
+	}
 	if r.Delay > 0 {
 		return
 	}
@@ -346,13 +356,12 @@ func (z *sector) advanceHeavy(p *pilot, a *article, r *systemRun, now int64) {
 	r.lastTick = age
 	if a.Role == "daystar" {
 		r.Cold = true
-		e := r.source
-		if e == nil || z.objects[r.Target] != e || !z.hasFix(p, e) {
-			p.notice("定向末日未命中 · 已丢失锁定")
+		if r.siege != nil {
+			z.strikeCitadel(p, a, r, now)
 			return
 		}
-		q := z.players[e.ID]
-		if q == nil || !(capital(q.Active) || freighter(q.Active)) || !z.commitAuthorized(p, e, now, r.risk) {
+		e := r.source
+		if !z.daystarHull(e) || !z.commitAuthorized(p, e, now, r.risk) {
 			return
 		}
 		z.discharge(p, a, r)

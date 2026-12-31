@@ -101,6 +101,7 @@ const paths = [
   'M12 2 21 6V12Q20 18 12 22Q4 18 3 12V6Z M5 12H9 M15 12H19 M12 5V9 M12 15V19 M15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12Z',
   'M16 1v9m-3 0h6l2 6H11zM8 28l5-12m11 12-5-12M1 23h30M4 14q12-9 24 0M3 29h26',
   'M16 2l3 13-3-2-3 2zM4 12l4 7-4-1-2 3zM28 12l2 9-2-3-4 1zM5 30l8-12m14 12-8-12m-3 3v7',
+  'M3 17V8l6 3 7-7 7 7 6-3v9l-8 8-5-4-5 4zM16 11v10m0 4v6M6 16h5m10 0h5',
 ]
 const num = (id) => String(id).padStart(2, '0')
 function render() {
@@ -193,7 +194,7 @@ function pick(card) {
   }
   revealCourse()
   const body = surveys.get(course)?.body ?? (['dew', 'cordon', 'cask'].includes(course) ? '青鸟峭壁' : '霜降峰')
-  one('#location').textContent = course === 'armada' ? '曙光星系 I · 白昼舰队' : body + ' · 北辰航路署'
+  one('#location').textContent = course === 'armada' ? '曙光星系 I · 白昼舰队' : course === 'titan' ? '霜降峰 · 晨星远征军' : body + ' · 北辰航路署'
   instructions(one('#walk ol'), plan.steps)
 }
 function guide(visible) {
@@ -205,6 +206,16 @@ function guide(visible) {
 function progress(step, detail, ready, route = 0) {
   const steps = selected.plan.steps.slice()
   const battle = selected.course === 'armada'
+  const titan = selected.course === 'titan'
+  const retry = titan && ([17, 18, 19].includes(route) || step === 3)
+  if (titan) {
+    if (ready && stage.dataset.ready !== 'true') frame.focus()
+    stage.classList.toggle('siege-finished', retry)
+    if (route === 17 && step < 3) steps[step] = '本轮未能摧毁天垒。可等冷却结束再开火，或点「再战」重新出航。'
+    if (route === 18 && step < 3) steps[step] = '守军已完成修复。点「再战」回到最后的攻城窗口。'
+    if (route === 19 && step < 3) steps[step] = '已离开攻城现场。点「再战」重新出航。'
+    if (step === 3) steps[3] = '星髓天垒已解体。可以继续驾驶，或点「再战」。'
+  }
   const over = battle && (route === 15 || route === 16)
   if (battle) {
     one('#battle-result').textContent = over ? (route === 15 ? '蚀日旗舰沉没 · 航线保全' : '白昼旗舰沉没') : ''
@@ -296,7 +307,7 @@ function progress(step, detail, ready, route = 0) {
   }
   one('#next').hidden = step < 3
   one('#panel').disabled = !ready
-  one('#panel').textContent = battle ? over ? '再战' : '选敌旗舰' : '任务面板'
+  one('#panel').textContent = titan ? retry ? '再战' : '选中天垒' : battle ? over ? '再战' : '选敌旗舰' : '任务面板'
   one('#watch-battle').hidden = !battle || over || !ready
   stage.dataset.progress = String(step)
   stage.dataset.ready = String(ready)
@@ -391,7 +402,7 @@ setInterval(() => {
   if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
 }, 175)
 function show(value) {
-  stage.classList.remove('scenic', 'ended', 'show-battle')
+  stage.classList.remove('scenic', 'ended', 'show-battle', 'siege-finished')
   const battle = catalog[value?.plan - 1]?.course === 'armada'
   stage.classList.toggle('armada', battle)
   one('#camera-bank').hidden = true
@@ -560,8 +571,11 @@ one('#quit-battle').onclick = () => leave(0)
 one('#again').onclick = () => active && switchTo(active.plan)
 one('#panel').onclick = () => {
   guide(false)
-  if (stage.classList.contains('ended') && active) return switchTo(active.plan)
-  if (active) frame.contentWindow.postMessage({ type: 'yard-panel', exercise: active.id }, active.origin)
+  if (stage.matches('.ended,.siege-finished') && active) return switchTo(active.plan)
+  if (active) {
+    frame.contentWindow.postMessage({ type: 'yard-panel', exercise: active.id }, active.origin)
+    if (selected.course === 'titan') frame.focus()
+  }
 }
 button.onclick = () => switchTo(selected.plan.id)
 function leave(n) {

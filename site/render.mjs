@@ -3,9 +3,9 @@ import {archives,chapters,entries,exhibits,rootURL,repo,sections} from './catalo
 import {source,out,get,href,resource,guide,movie,filmURL,slug,thumb,time,cover,clips,resolveLink,text as h,edition,external} from './paths.mjs'
 
 const md=new MarkdownIt({html:false,typographer:false,linkify:false})
-const anchor=(path,body,cls='')=>`<a class="${cls}" href="${h(path)}">${body}</a>`
+const anchor=(path,body,cls='')=>`<a${cls?` class="${cls}"`:''} href="${h(path)}">${body}</a>`
 const count=x=>String(x).padStart(2,'0')
-const icon=(id,cls='')=>`<svg class="ico ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`
+const icon=(id,cls='')=>`<svg class="${cls?'ico '+cls:'ico'}" aria-hidden="true"><use href="#i-${id}"/></svg>`
 const arrows=icon('arrow')
 const logo=`<img src="${href('web/logo.svg')}" width="33" height="30" alt=""><span>星潮 <b>STARWAKE</b></span>`
 export const group=id=>sections.find(s=>s.key===id)||{name:'版本记录',entries:[chapters.changes]}
@@ -219,7 +219,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>日冕会战</h2><p>白昼与蚀日各有 56 艘战舰。第 113 艘交给你。随重型导弹穿过火线，登上永昼王座，或接管恒火级无畏舰率先击毁敌方旗舰。</p></div>${linkArrow(guide('armada-512'),'查看观战与驾驶图解')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦攻城</h2><p>登上「初始奇点」，锁定星髓天垒。守军的导弹正在逼近，保持锁定 12 秒，让「坠星」完成最后一击。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }

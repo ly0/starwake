@@ -359,7 +359,12 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 	}
 	h.Lock()
 	defer h.Unlock()
-	raw := h.yard(post.id, now)
+	z.applyPostDamage(h, h.yard(post.id, now), now, p, e, n, source, label)
+}
+
+// The caller holds the exchange lock. All incoming fire shares this
+// second's budget, reinforcement boundaries and evacuation transaction.
+func (z *sector) applyPostDamage(h *clearingHouse, raw *stead, now int64, p *pilot, e *Entity, n int, source *Entity, label string) {
 	if raw == nil || raw.expired(now) {
 		return
 	}

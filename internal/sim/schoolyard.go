@@ -281,7 +281,7 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	var lead int64
 	switch course {
 	case "tidal", "picket", "charter", "quarry", "frontier", "cast", "contract", "relay":
-	case "dew", "cordon", "armada":
+	case "dew", "cordon", "armada", "titan":
 	case "cask":
 		lead = labLead
 	case "salvage", "furnace", "slipway", "retort":
@@ -304,6 +304,12 @@ func NewRehearsal(course string) (Rehearsal, error) {
 	r := &harborClass{World: New(), now: time.Now().Unix() - anchorWeek - 10*sovDay - lead - 3, syllabus: Rehearsal{Course: course}}
 	r.World.now = func() int64 { return r.now }
 	r.World.millis = func() int64 { return r.now * 1000 }
+	if course == "titan" {
+		if err := r.enterSiege(); err != nil {
+			return Rehearsal{}, err
+		}
+		return r.packClass()
+	}
 	if course == "armada" {
 		if err := r.enterBattle(); err != nil {
 			return Rehearsal{}, err
@@ -412,7 +418,7 @@ func (r *harborClass) packClass() (Rehearsal, error) {
 	}
 	chapter.Ledger = shared
 	// Chrome always occupies the first seat. Leave stops in route order.
-	if course == "undertow" {
+	if course == "undertow" || course == "titan" {
 		chapter.IDs[0], chapter.IDs[1] = chapter.IDs[1], chapter.IDs[0]
 		chapter.Names[0], chapter.Names[1] = chapter.Names[1], chapter.Names[0]
 		chapter.Data[0], chapter.Data[1] = chapter.Data[1], chapter.Data[0]

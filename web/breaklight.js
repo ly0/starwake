@@ -554,7 +554,7 @@ function poolItem(scene) {
     },
   }
 }
-export function breakLight(scene, canvas, prepare) {
+export function breakLight(scene, canvas, prepare, collapse) {
   const pool = []
   const at = new T.Vector3(),
     ndc = new T.Vector3(),
@@ -569,7 +569,7 @@ export function breakLight(scene, canvas, prepare) {
   // and selection release the actor immediately, even if its id is reused.
   function coast(actor, t, release) {
     for (const [b, part] of debris) {
-      if (part.actor !== actor || t >= b.ignite || part.release) continue
+      if (part.actor !== actor || (!b.fall && t >= b.ignite) || part.release) continue
       lossPosition(actor.obj.position, b)
       part.release = release
       return true
@@ -585,13 +585,21 @@ export function breakLight(scene, canvas, prepare) {
     finish(part)
     part.geometry?.dispose()
     part.detail?.release()
+    if (b.fall) {
+      b.fall.dispose()
+      b.fall = null
+      // A reduced-motion toggle can happen midway through a breakup.
+      // Only the ordinary short flash is eligible after releasing the mesh.
+      b.duration = 1.34
+    }
     debris.delete(b)
   }
   function trim(s, t, quiet) {
     cooled.length = 0
     for (const [b, part] of debris) {
       const active = s?.ruptures?.includes(b)
-      if (part.actor && (!active || quiet || t >= b.ignite)) finish(part)
+      if (part.actor && (!active || quiet || (!b.fall && t >= b.ignite))) finish(part)
+      if (quiet && b.fall) { drop(b); continue }
       if (active) continue
       if (
         s &&
@@ -627,6 +635,12 @@ export function breakLight(scene, canvas, prepare) {
       if (b.rotation) continue
       const actor = actors.get(b.victim)
       const source = b.victim === s.id ? model === b.model && ship : actor?.model === b.model && actor.obj
+      // Detached metal stays in the scene, outside the actor map. The
+      // target, its pick surface, lock channels and controls retire now.
+      if (!quiet && collapse && b.type === 'structure' && actor && debris.size < plateLimit) {
+        b.fall = collapse(scene, b, actor, s)
+        if (b.fall) debris.set(b, { actor })
+      }
       if (!quiet && b.type === 'ship' && source && actor && actor.prior?.kind !== 'player') {
         const mesh = source.userData.solid?.userData.outerPlate?.()
         if (mesh) {
@@ -732,6 +746,10 @@ export function breakLight(scene, canvas, prepare) {
             vents: debris.has(b) ? b.duration : 0,
           }
         }
+      }
+      if (b.fall) {
+        if (!pending) mark = 'citadel'
+        continue
       }
       const { root, clouds, metal, flash, relay, shell, u } = get(used++)
       let plates

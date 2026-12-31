@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.520.1",
+  "version": "0.521.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -491,6 +491,7 @@
     "test:terminal": "python3 -B tools/yard/haven.py --check && node tests/portworks.mjs && node tests/quaynames.mjs && node tests/satelliteports.mjs && node tests/portpreview.mjs && node tests/pairedports.mjs && node tests/sectionmath.mjs && node tests/stationclearance.mjs && node tests/medicalport.mjs && node tests/medicalport.mjs --small",
     "test:score": "node tests/music.mjs && node tests/scoreyard.mjs",
     "test:flagbridge": "node tests/flagbridge.mjs",
+    "test:titan-assault": "go test ./internal/sim -run '^Test(TitanSiege|Daystar)' -count=1 && node tests/xlfracture.mjs && node tests/titanassault.mjs --source",
     "test:fortress": "node tests/batteryoptics.mjs && node tests/fortressphysics.mjs && node tests/fortressflight.mjs --source",
     "test:armada": "go test ./internal/sim -run '^TestArmada' -count=1 && node tests/fleetview.mjs && node tests/shipfocus.mjs && node tests/citadeldepth.mjs && node tests/flightjets.mjs && node tests/hullsparks.mjs && node tests/battlelight.mjs && node tests/orbitaldust.mjs && node tests/missilestream.mjs && node tests/battleaudio.mjs && node tests/armadaflight.mjs --source --outcome && node tests/armadaflight.mjs --source --watch && node tests/armadaflight.mjs --source --touch && node tests/armadaflight.mjs --source --calm && node tests/armadaflight.mjs --source --saver",
     "test:engagement": "node tests/engagement.mjs && node tests/missionrail.mjs && node tests/engageflight.mjs --layout && node tests/engageflight.mjs --reduced && node tests/engageflight.mjs --flat",

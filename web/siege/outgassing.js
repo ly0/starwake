@@ -193,7 +193,7 @@ export function depressurize(scene, sites, cut) {
   const parcels = [],
     lights = []
   for (const [i, site] of sites.entries()) {
-    const wall = site.at >= towerBreak
+    const wall = site.wall ?? (site.at >= towerBreak)
     const size = site.radius
     const primary = !site.cold && site.exact && size > (wall ? 6 : 1)
     const rupture = primary || size > (wall ? 3 : 0.64)
@@ -235,7 +235,7 @@ export function depressurize(scene, sites, cut) {
     }
   }
   // Vaporised plating originates where the beam actually landed.
-  for (let i = 0; i < cut.contacts.length; i += 5) {
+  for (let i = 0; cut && i < cut.contacts.length; i += 5) {
     const c = cut.contacts[i]
     const axis = c.normal.clone().applyQuaternion(ringAngle)
     const p = c.point.clone().applyQuaternion(ringAngle).add(port)

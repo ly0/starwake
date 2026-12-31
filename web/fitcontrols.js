@@ -21,7 +21,8 @@ import { timeNumber, loadNumber, fmt, numbers } from './fitphysics.js'
 
 import {dropData} from './dropdata.js'
 import { launchState } from './probes.js'
-import { deviceButton, hotCycle, rackState } from './shipdevices.js'
+import { at, deviceButton, hotCycle, rackState } from './shipdevices.js'
+import { reviewCitadel } from './siegeorder.js'
 const runAt = (s, i) => s.self.sensors?.runs?.[i === 27 ? 8 : i] || ''
 const settings = {
   flare: 'module-1',
@@ -283,6 +284,8 @@ export function fittedControls(s, { panel, act, law, send, toast, invalidTarget,
       const part = carriedAt(s, v.hull, i)
       if (!part) return
       if (m.docked || carried(s, v.hull)[i] < 0 || shift) return scienceDesk(i)
+      if (part.role === 'daystar' && !at(s, i) && !invalidTarget() && s.target()?.kind === 'habitat')
+        return reviewCitadel(s, i, part, { send, act, toast, invalidTarget })
       if(part.group==='capital')return hotCycle(s,i,part,{send,toast,panel,invalidTarget})
       if (part.group==='electronic') return pulse(i,part)
       if (part.role==='reclaimer'){

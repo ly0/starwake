@@ -460,7 +460,7 @@ export function broadside(scene) {
     wash(actors, t)
     for (const q of losses || []) {
       const age = t - q.ignite
-      if (age < 0 || age > q.duration || !q.rotation || q.type === 'scrap') continue
+      if (age < 0 || age > q.duration || !q.rotation || q.fall || q.type === 'scrap') continue
       const pulse = (1.52 * Math.exp(-age * 8.4) + 0.16) * Math.max(0, 1 - age / q.duration)
       const r = Math.min(15, 0.29 + q.size * 1.21)
       a.fromArray(q.center)

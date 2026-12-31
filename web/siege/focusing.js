@@ -3,6 +3,18 @@ import { V, smooth } from './course.js'
 import { X, Z, tau } from './foundry.js'
 import { castings } from './loft.js'
 
+// Calibrated exit planes on the six principal hulls. Local coordinates
+// are fractions of hull length. Flight and exhibition emitters
+// use these same dimensions.
+export const optics = {
+  beam: { x: 0.46, y: -0.0114, bore: 0.018, radius: 14.1, hue: 0xff6431 },
+  lance: { x: 0.508, y: 0.048, bore: 0.015, radius: 13.6, hue: 0x62ccff },
+  cone: { x: 0.508, y: 0.048, bore: 0.015, radius: 13.6, hue: 0xff883e },
+  pulse: { x: 0.268, y: -0.00897, bore: 0.01, radius: 24.1, hue: 0x648aff },
+  spool: { x: 0.268, y: -0.00897, bore: 0.01, radius: 24.1, hue: 0xff4836 },
+  end: { x: 0.513, y: 0, bore: 0.018, radius: 14.15, hue: 0xbb90ff },
+}
+
 // Paint and edge stock follow each shipyard. A taper is built in hull
 // coordinates and stays fixed while the small optical train traverses.
 const gold = 0xb38445,

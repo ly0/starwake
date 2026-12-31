@@ -454,6 +454,10 @@ function exposedPanel(parts, sight) {
   }
   return null
 }
+// The same hit can subsequently belong to a detached station section.
+export function fixtureMesh(fx) {
+  return fixtures.get(fx)?.plate?.node
+}
 export function fixturePoint(fx, body, source, outward, origin, out, axis) {
   const art = body?.userData?.solid
   if (!art) return false

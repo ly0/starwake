@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as T from 'three'
+import { unpackCasting, template, castingBounds } from '../web/partsweep.js'
+import { fixtureMesh } from '../web/hardpoints.js'
+import { exposedPlate, travelTime } from '../web/fortressfall.js'
+import { initialYaw } from '../web/proportions.js'
+import { splitInstallation, fallSeconds } from '../web/xlfracture.js'
+import { rotateTensor } from '../web/siege/momentum.js'
+const V = (x, y, z) => new T.Vector3(x, y, z)
+async function casting(id) {
+  const file = await readFile(new URL('../web/art/mill/' + id + '.bin', import.meta.url))
+  const { parts } = unpackCasting(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    10000 + id,
+  )
+  const frames = parts.map(template)
+  const { center, radius } = castingBounds(frames)
+  const actor = new T.Group(),
+    art = new T.Group(),
+    pedestal = new T.Group(),
+    body = new T.Group()
+  actor.add(art)
+  actor.userData.solid = art
+  art.add(pedestal)
+  pedestal.add(body)
+  const metal = new T.MeshStandardMaterial()
+  for (const [i, geometry] of frames.entries()) {
+    const mesh = new T.Mesh(geometry, metal)
+    mesh.name = parts[i].role
+    body.add(mesh)
+  }
+  body.position.copy(center).negate()
+  pedestal.scale.setScalar(1 / radius)
+  pedestal.rotation.x = -Math.PI / 2
+  actor.rotation.y = initialYaw
+  actor.scale.setScalar(150)
+  actor.updateMatrixWorld()
+  return { actor, body }
+}
+
+// Use the actual two dockyard meshes at an off-axis berth. Check both
+// a direct shot and one through the hollow central approach. A loose
+// bounding box cannot identify the failed deck in the latter case.
+function near(a, b, d = 1e-7) {
+  assert(a.distanceTo(b) <= d, a.toArray() + ' != ' + b.toArray())
+}
+let total = 0
+for (const id of [5334, 5340]) {
+  const { actor, body } = await casting(id)
+  actor.position.set(4731.7, 521.1, -166.34)
+  const point = V(0.76, 0.114, 1).setLength(244).add(actor.position)
+  let face, plate
+  for (const [key, start] of [V(-107, 84, -193).add(actor.position), point].entries()) {
+    const shot = { sender: 'titan', key }
+    face = exposedPlate(actor, shot, start)
+    plate = fixtureMesh(face)
+    assert(body.children.includes(plate))
+    const incident = V().subVectors(face.point, start).normalize()
+    const ray = new T.Raycaster(start, incident)
+    const hit = ray.intersectObject(actor, true)[0]
+    assert.equal(hit.object, plate)
+    near(hit.point, face.point, 1e-4)
+    assert(face.normal.dot(incident) < 0)
+    const fixed = face.point.clone()
+    assert.equal(exposedPlate(actor, shot, start), face)
+    near(face.point, fixed)
+  }
+  const before = body.children.map((m) => m.matrixWorld.clone())
+  assert(!splitInstallation(body, 5333, actor.position, face, plate))
+  const { grid, sites, move } = splitInstallation(body, id, actor.position, face, plate)
+  const {
+    sections,
+    mass,
+    score: { links },
+  } = grid
+  assert.equal(sections.length, id === 5334 ? 19 : 23)
+  assert.equal(sites[0].part.mesh, plate)
+  near(sites[0].p, face.point)
+  assert.equal(sites.filter((s) => s.primary).length, 1)
+  assert(links[0].at > 2.8 && links.at(-1).at > 10)
+  const budget = links.reduce((n, e) => n + e.work, 0)
+  for (const s of sites) {
+    near(s.emit(s.at).p, s.p)
+    assert(Math.abs(s.axis.length() - 1) < 1e-6)
+    assert(s.at < fallSeconds)
+  }
+  for (const t of [
+    0,
+    0.75,
+    2.78,
+    11,
+    fallSeconds - 1,
+    1,
+    ...links.flatMap((e) => [e.at - 1e-6, e.at, e.at + 0.017]),
+    ...Array.from({ length: 172 }, (_, i) => i * 0.18),
+  ]) {
+    move(t)
+    actor.updateMatrixWorld(true)
+    const P = V(),
+      L = V(),
+      drift = V()
+    let energy = 0
+    for (const s of sections) {
+      const c = s.center.clone().applyQuaternion(s.rotation).add(s.offset)
+      const spin = rotateTensor(V(), s.rotation, s.tensor, s.angular)
+      const w = s.mass / mass
+      P.addScaledVector(s.instant, w)
+      L.addScaledVector(V().crossVectors(c, s.instant), w).addScaledVector(spin, 1 / mass)
+      drift.addScaledVector(c.sub(s.center), w)
+      energy += 0.5 * (s.instant.lengthSq() * s.mass + spin.dot(s.angular))
+      assert(s.mesh.matrixWorld.elements.every(Number.isFinite))
+      if (t < links[0].at) {
+        before[s.id].elements.forEach((v, n) => assert(Math.abs(v - s.mesh.matrixWorld.elements[n]) < 1e-6))
+      }
+    }
+    near(P, V())
+    near(L, V())
+    near(drift, V())
+    assert(energy >= 0 && energy < budget * 1.001)
+    if (t < links[0].at) assert(energy < 1e-14)
+    if (t > 25) assert(energy > budget * 0.91)
+    total++
+  }
+}
+assert(travelTime(7651, 150) > travelTime(7651, 85))
+assert(travelTime(7648, 150) < travelTime(7651, 85))
+console.log('XL citadel meshes, contact, inertia and energy verified at', total, 'poses')

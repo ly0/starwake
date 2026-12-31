@@ -259,9 +259,15 @@ function fragmentLayer(scene, base, name, data, plasma) {
 }
 export function spall(scene, ring, wall, cut) {
   const sites = [...vents(ring, ringAngle, port, 32), ...vents(wall, wallAngle, tower, 330)]
+  return castFragments(scene, sites, cut)
+}
+
+// A live loss supplies only its measured vents. Its clock starts at the
+// confirmed impact and has no association with an exhibition chapter.
+export function castFragments(scene, sites, cut = null) {
   const { hot, cold, eject } = population()
   let seed = 37
-  for (const contact of cut.contacts) {
+  for (const contact of cut?.contacts || []) {
     const { point, normal, incident, at } = contact
     eject(
       {
@@ -276,7 +282,7 @@ export function spall(scene, ring, wall, cut) {
       0,
     )
   }
-  for (const site of sites) if (!site.cold) eject(site, seed++, site.radius, site.at >= towerBreak ? 2 : 1)
+  for (const site of sites) if (!site.cold) eject(site, seed++, site.radius, (site.wall ?? (site.at >= towerBreak)) ? 2 : 1)
   const fragments = new T.BoxGeometry()
   const vertex = fragments.attributes.position
   for (let i = 0; i < vertex.count; i++) {
@@ -289,8 +295,8 @@ export function spall(scene, ring, wall, cut) {
   const flakes = fragmentLayer(scene, fragments, '断裂蒙皮', cold, false)
   const drops = fragmentLayer(scene, new T.PlaneGeometry(2, 2), '高温溅射', hot, true)
   function update(t) {
-    flakes(t, t >= cutStart && (t < portBreak + 14 || t >= towerBreak))
-    drops(t, t >= cutStart && (t < portBreak + 9 || t >= towerBreak))
+    flakes(t, !cut || t >= cutStart && (t < portBreak + 14 || t >= towerBreak))
+    drops(t, !cut || t >= cutStart && (t < portBreak + 9 || t >= towerBreak))
   }
   return { sites, update }
 }

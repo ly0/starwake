@@ -1,10 +1,11 @@
 // A local range officer and instrumented ships. They connect as ordinary
-// pilots to this one private sortie. Only an explicit "start" request can
-// arm the range officer. No URL, credentials or aim are taken from Chrome.
+// pilots to this one private sortie. The range officer requires "start".
+// The XL gunner only returns fire on a confirmed hostile projector charge.
+// No URL, credentials or aim are taken from Chrome.
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
 
-const classes = new Set(['signal', 'ripple', 'undertow'])
+const classes = new Set(['signal', 'ripple', 'undertow', 'titan'])
 const tests = new Set(['rippleWeb', 'rippleIlluminate', 'rippleDampen', 'rippleDistort', 'rippleJammer'])
 const age = () => performance.now()
 const point = (e) => [e.x, e.y, e.z || 0]
@@ -52,6 +53,7 @@ class Receiver {
       throw Error('陪练席离开演习场')
   }
   sample() {
+    if (this.team.course === 'titan') return this.defend()
     if (this.team.patrol) return this.supervise()
     const incoming = this.me.waves?.in || []
     for (const effect of incoming) {
@@ -67,18 +69,62 @@ class Receiver {
       }
     }
   }
+  defend() {
+    const deck = this.me.defenseDeck
+    if (
+      !deck ||
+      deck.post !== this.team.packet.stops[0].fort ||
+      deck.reason ||
+      age() - (this.sent || 0) < 390
+    )
+      return
+    const ref = deck.post
+    if (!deck.session) return this.send({ mode: 'claim', ref })
+    const target = this.team.packet.pilotIds[0]
+    const track = deck.contacts?.find((e) => e.id === target)
+    if (!track || track.reason) return
+    const args = { ref, runId: deck.session, trade: deck.sequence, target }
+    if (track.left < 0) return this.send({ ...args, mode: 'lock' })
+    if (track.left) return
+    const warning = this.scene.hazards?.find(
+      (h) => h.shape === 'daystar' && h.sender === target && h.mark === this.team.host && h.delay > 0,
+    )
+    if (!warning) return
+    // One salvo from three different launchers, each with its own
+    // ammunition, delay and flight. A warning is not proof of a hit.
+    if (this.charge !== warning.key) {
+      this.charge = warning.key
+      this.fired = new Set()
+    }
+    const racks = (deck.racks || []).filter(
+      (r) =>
+        [5397, 5393].includes(r.mount) &&
+        !r.block &&
+        !r.loading &&
+        !r.next &&
+        r.clip?.units &&
+        !this.fired.has(r.slot),
+    )
+    const rack = racks.find((r) => r.mount === 5397) || racks[0]
+    if (!rack) return
+    this.fired.add(rack.slot)
+    this.send({
+      ...args,
+      mode: 'once',
+      slot: rack.slot,
+      item: rack.mount,
+      charge: rack.clip.charge,
+      value: rack.clip.units,
+      price: rack.clip.stamp || 0,
+    })
+  }
   supervise() {
     const group = this.team
     const deck = this.me.defenseDeck
     if (!deck || deck.post !== group.packet.stops[0].fort) return
-    if (
-      this.scene.hazards?.some(
-        (h) => h.shape === 'ripple' && h.sender === group.host && h.weapon === 5364,
-      )
-    )
+    if (this.scene.hazards?.some((h) => h.shape === 'ripple' && h.sender === group.host && h.weapon === 5364))
       group.armed = true
-    if (this.scene.hazards?.some((h) => h.shape === 'rippleField' && h.weapon === 5364))
-      group.field = true
+    if (this.scene.hazards?.some((h) => h.shape === 'rippleField' && h.weapon === 5364)) group.field = true
     if (!group.requested || group.armed || age() - (this.sent || 0) < 1200) return
     if (!deck.session) {
       if (deck.reason) return
@@ -143,13 +189,7 @@ export async function receivers(base, decode, packet, tokens) {
   const { course } = packet
   if (!classes.has(course)) return null
   const env = new URL(base)
-  if (
-    env.hostname !== '127.0.0.1' ||
-    env.protocol !== 'http:' ||
-    !env.port ||
-    env.username ||
-    env.password
-  )
+  if (env.hostname !== '127.0.0.1' || env.protocol !== 'http:' || !env.port || env.username || env.password)
     throw Error('只支持本机演习')
   const team = {
     course,
@@ -177,6 +217,7 @@ export async function receivers(base, decode, packet, tokens) {
     close,
     update(_pilot, order) {
       if (team.error) throw Error(team.error)
+      if (course === 'titan') return {}
       if (team.patrol) {
         const officer = seats[0]
         const ship = officer.lookup(packet.pilotIds[0]),

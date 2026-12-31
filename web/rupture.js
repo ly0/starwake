@@ -56,6 +56,7 @@ export function destruction(state, effect, previous, start) {
           : 1
   return {
     seq,
+    source,
     victim,
     contact: lostContact(state, e, seq, start),
     wreck: effect.wreck,
@@ -97,7 +98,7 @@ export function lossInView(s, id, t, reduced) {
   if (!b || t >= lossEnd(b)) return
   return b
 }
-export const lossEnd = (b) => b.ignite + Math.min(1.32, b.duration * 0.39)
+export const lossEnd = (b) => b.ignite + (b.fall ? b.duration : Math.min(1.32, b.duration * 0.39))
 // The salvage lot rests at the simulation's final position. Bind the
 // flash to that point. Only the detached plates and trails inherit motion.
 export const lossPosition = (out, b) => out.fromArray(b.center)

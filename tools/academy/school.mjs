@@ -466,6 +466,18 @@ const courses = [
       '持续攻击，守住己方旗舰「永昼王座」。点「会战镜头」可回到观战。',
     ],
   ],
+  [
+    'titan',
+    '泰坦攻城',
+    '攻坚',
+    '约 1 分钟',
+    '驾驶泰坦「初始奇点」突入霜降峰。星髓天垒已熬过两轮强化，结构仅剩 68,400 点。守军的反旗舰发射器仍在运转。你有两轮燃料，第一轮失锁就要等武器冷却。',
+    [
+      '已选中天垒。按 L 锁定，或点 F1 高槽，再点「锁定目标」。',
+      '按 F1 或点「坠星」高槽，核对目标和燃料后点「确认开火」。',
+      '保持锁定 12 秒。守军会发射导弹。按 0 可切换驾驶席。',
+    ],
+  ],
 ]
 // The catalogue may be read before the first local simulation has started.
 // Check the actual charter against this briefing before opening the seat.

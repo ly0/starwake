@@ -11,18 +11,13 @@ import (
 const watchLead = sovDay + 2*900 + 181
 
 func (r *harborClass) raiseWatch() error {
-	stop := &r.syllabus.Stops[0]
-	initial := r.now
-	const (
-		fort     = 5334
-		core     = 5422
-		exchange = 5406
-	)
-	fuel := pickArticle("stores", "fuel")
+	const exchange = 5406
 	fit := []int{exchange, 5393, 5385, 5376, 5395, 5397, 5377, 5393, 5374, 5381, 5372, 5389}
 
 	locker := stockpile{8324: 600, 8325: 450, 8326: 120, 8327: 120, 8328: 90, 8329: 15, 8330: 10, flakID: 4000}
 	switch r.syllabus.Course {
+	case "titan":
+		return r.buildWatch(0, 5340, int((r.now/3600+23)%24), "星髓天垒", fit, locker, stockpile{})
 	case "aircover":
 		fit = append(fit, 5468)
 	case "arc":
@@ -44,6 +39,14 @@ func (r *harborClass) raiseWatch() error {
 		private.add(5390, 1)
 		locker.add(5392, 1)
 	}
+	return r.buildWatch(0, 5334, 0, "归潮堡", fit, locker, private)
+}
+
+func (r *harborClass) buildWatch(i, fort, hour int, name string, fit []int, locker, private stockpile) error {
+	stop := &r.syllabus.Stops[i]
+	initial := r.now
+	const core, exchange = 5422, 5406
+	fuel := pickArticle("stores", "fuel")
 	material := locker.copy()
 	for id, n := range private {
 		material.add(id, n)
@@ -58,8 +61,8 @@ func (r *harborClass) raiseWatch() error {
 	for _, id := range fit {
 		material.add(id, 1)
 	}
-	r.station(0, material)
-	ticket, err := r.order(0, fort, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1, Aim: "归潮堡"})
+	r.station(i, material)
+	ticket, err := r.order(i, fort, workRequest{Action: "yardDeploy", Mode: "corp", Planet: 1, Aim: name, Slot: hour})
 	if err != nil {
 		return err
 	}
@@ -69,7 +72,7 @@ func (r *harborClass) raiseWatch() error {
 		if action == "yardKeep" {
 			req.Mode = "shared"
 		}
-		_, err := r.order(0, id, req)
+		_, err := r.order(i, id, req)
 		return err
 	}
 	r.now = r.hub.Yards[ticket].Finish
@@ -95,7 +98,7 @@ func (r *harborClass) raiseWatch() error {
 	}
 
 	for _, id := range slices.Sorted(maps.Keys(private)) {
-		if _, err := r.order(0, id, workRequest{Action: "yardKeep", Ticket: ticket, Count: private[id]}); err != nil {
+		if _, err := r.order(i, id, workRequest{Action: "yardKeep", Ticket: ticket, Count: private[id]}); err != nil {
 			return err
 		}
 	}
@@ -112,8 +115,8 @@ func (r *harborClass) raiseWatch() error {
 	return nil
 }
 
-func (r *harborClass) joinWatch() error {
-	ticket := r.syllabus.Stops[0].Fort
+func (r *harborClass) moorWatch(i int) error {
+	ticket := r.syllabus.Stops[i].Fort
 	// Arrive along an actual modelled side pier, then ask the normal
 	// harbour controller to brake, check access and transfer custody.
 	x := r.hub.Yards[ticket]
@@ -121,12 +124,12 @@ func (r *harborClass) joinWatch() error {
 	if !ok {
 		return fmt.Errorf("missing training pier")
 	}
-	p := r.passengers[0]
+	p := r.passengers[i]
 	start, ok := pier.threshold(x.rim() + p.ship.rim() + .86)
 	if !ok {
 		return fmt.Errorf("training entrance")
 	}
-	r.launch(0, ticket, start)
+	r.launch(i, ticket, start)
 	r.Tick(nil)
 	r.Command(p.ID, Command{Op: "dock", Mode: "citadel", Origin: p.sector + 1, Item: p.grid.info.Orbit, Ref: x.ID})
 	for n := 0; n < 1800 && (!p.Docked || p.PortClock.Hold > 0); n++ {
@@ -135,6 +138,15 @@ func (r *harborClass) joinWatch() error {
 	if !p.Docked || p.Citadel != ticket {
 		return fmt.Errorf("training berth %s %v", p.Action, p.notices)
 	}
+	return nil
+}
+
+func (r *harborClass) joinWatch() error {
+	if err := r.moorWatch(0); err != nil {
+		return err
+	}
+	p, ticket := r.passengers[0], r.syllabus.Stops[0].Fort
+	x := r.hub.Yards[ticket]
 	r.Command(p.ID, Command{Op: "gunnery", Mode: "claim", Ref: ticket})
 	loads := []int{8324, flakID, 0, 8329, 8327, 0, 8325}
 	if r.syllabus.Course == "arc" {

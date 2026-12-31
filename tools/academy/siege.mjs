@@ -47,7 +47,11 @@ export async function exhibition(web, assets) {
     add('media/hulls/' + code + '-far.bin', 'application/octet-stream')
     add('media/hulls/' + code + '.bin', 'application/octet-stream')
   }
-  const html = await readFile(join(web, 'siege.html'), 'utf8')
+  // The standalone game links to the default local training port. A
+  // running lobby (including one on a custom port) is already here.
+  const html = (await readFile(join(web, 'siege.html'), 'utf8')).replace(
+    'href="http://127.0.0.1:8793/?yard=titan"', 'href="/?yard=titan"',
+  )
   const map = html.match(/<script type="importmap">([^<]+)<\/script>/)[1]
   const digest = createHash('sha256').update(map).digest('base64')
   const policy =

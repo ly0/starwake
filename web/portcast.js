@@ -1,6 +1,7 @@
 import { squadronVisual } from './fighterformation.js'
 import { picketModel } from './picket.js'
 import { castingMetal } from './castfinish.js'
+import { heatMaterial } from './fortressheat.js'
 import { installationRadius } from './stationgauge.js'
 import {breakwater} from './breakwater.js'
 import { modelRequest } from './modelrequest.js'
@@ -357,6 +358,10 @@ export function postCasting(e, scale) {
         optics = commissionOptics(article.id, b.parts, body)
         optics?.update(actor.machinery, 0, still)
       }
+      if (large && plating && (article.id === 5334 || article.id === 5340)) {
+        root.userData.citadel = body
+        root.userData.heat = heatMaterial(plating)
+      }
       if (large) installScreen(body)
       body.position.copy(b.center).negate()
       pedestal.scale.setScalar(1 / b.radius)
@@ -407,6 +412,7 @@ export function postCasting(e, scale) {
     squad?.read(entity)
   }
   root.userData.animate = (t, power) => {
+    root.userData.heat?.reset()
     if (squad) {
       const course=root.parent?.rotation
       squad.thrust(power,t,course?.y,course?.z,still)

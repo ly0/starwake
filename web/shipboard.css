@@ -272,3 +272,45 @@ body.cinema #firing-zone:not([hidden]){display:none}
 .rs-contacts b{display:block;margin-top:3px;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
 .rs-thermal>div:nth-child(2){height:3px;margin:4px 0 10px;background:#6486a130}
 .rs-thermal i{display:block;height:100%;background:#ef9b6d;box-shadow:0 0 4px #eba44f77}
+
+/* The live rack leaves the target visible around its firing review. */
+#siege-order{
+  margin:auto;width:min(414px,calc(100vw - 24px));max-height:calc(100dvh - 28px);
+  padding:0;color:#edf4fa;background:linear-gradient(120deg,#192937f5,#08121bf7 82%);
+  border:1px solid #829bae6b;border-top:2px solid #dfa55d;
+  border-radius:3px;box-shadow:0 16px 72px #000a;overflow:auto;
+  font-variant-numeric:tabular-nums
+}
+#siege-order::backdrop{background:#00081354}
+#siege-order :is(header,section>div,footer){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#siege-order header{padding:8px 12px 8px 20px;color:var(--gold);font-size:12px;letter-spacing:.1em;border-bottom:1px solid var(--edge)}
+#siege-order header button{font-size:21px;line-height:25px;min-width:30px;padding:0;border:none;background:transparent;color:#b3c7d3}
+#siege-order section{padding:18px 20px 10px}
+#siege-order h2{font-size:22px;line-height:1.22;overflow-wrap:anywhere}
+#siege-order strong{color:#c6d8e4;white-space:nowrap;font:18px var(--digits)}
+#siege-order p{color:var(--dim);font-size:13px;margin-top:3px}
+#siege-order dl{margin:16px 0;display:grid;gap:13px 6px;grid-template-columns:1.15fr 1fr;padding:13px 0;border-block:1px solid var(--edge)}
+#siege-order dt{font-size:11px;color:#9fb6c6}
+#siege-order dd{color:#edf4fa;font-size:14px;margin-top:2px;line-height:1.3}
+#siege-order aside{font-size:12px;color:#bed0dd;line-height:1.65}
+#siege-order output{display:block;color:var(--green);font-size:12px;margin-top:10px}
+#siege-order output.warning{color:var(--gold)}
+#siege-order footer{padding:6px 20px 19px;justify-content:flex-end}
+#siege-order footer button{border-radius:2px;min-height:36px;height:auto;min-width:85px;padding:8px 14px}
+#siege-order footer button:last-child{min-width:142px;background:#e8b065;color:#17140f;font-weight:650;border-color:#ffcf93}
+#siege-order footer button:enabled:hover{filter:brightness(1.19)}
+#siege-order button:disabled{opacity:.46}
+@media(max-height:490px){
+  #siege-order section{padding-block:10px 6px}
+  #siege-order dl{margin:7px 0;gap:6px;padding:6px 0}
+}
+@media(min-width:550px) and (max-height:410px){
+  #siege-order{width:min(584px,calc(100vw - 24px));max-height:calc(100dvh - 16px)}
+  #siege-order header{padding-block:4px}
+  #siege-order h2{font-size:19px}
+  #siege-order dl{grid-template-columns:1.05fr 1fr 1.35fr .88fr}
+  #siege-order dd{font-size:13px}
+  #siege-order aside{line-height:1.45}
+  #siege-order output{margin-top:6px}
+  #siege-order footer{padding-block:4px 10px}
+}

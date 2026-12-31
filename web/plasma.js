@@ -12,6 +12,7 @@ import { batteries } from './batteries.js'
 import { aidSignals } from './aidsignal.js'
 import { breaches } from './ablation.js'
 import { destruction, storeRupture, stillBurning } from './rupture.js'
+import { axialFire } from './axialfire.js'
 import { novaMesh, novaRadius } from './surge.js'
 
 const quad = new T.PlaneGeometry(1, 1)
@@ -112,6 +113,7 @@ const dir = new T.Vector3(),
 export function pulses(scene, prepare, canvas) {
   const support = aidSignals(scene, canvas)
   const guns = broadside(scene)
+  const project = axialFire(scene, canvas)
   const echo = gunEcho()
   const mounts = batteries(scene)
   const scars = breaches(scene)
@@ -265,6 +267,11 @@ export function pulses(scene, prepare, canvas) {
       }
     for (const b of foreground(s, t)) {
       const age = t - b.start
+      // The axial renderer already shows a deflection at the surface
+      // when the shared damage budget is exhausted.
+      if (b.effect === 'limit' && b.victim?.startsWith('yard-') && s.impacts.some(e =>
+        e.start === b.start && e.source === b.source && e.burst?.shape === 'daystar' &&
+        e.burst.mark === b.victim)) continue
       if (b.effect === 'nova') {
         if (!b.radius || k >= 2) continue
         const mesh = pick(surges, k++, novaMesh),
@@ -557,6 +564,8 @@ export function pulses(scene, prepare, canvas) {
     }
     echo.pass(s, camera, actors, t)
     echo.finish(s, t)
+    project(s, actors, ship, active, guns.coil, t, camera, calm)
+    for (const q of s.ruptures || []) q.fall?.update(t - q.ignite, lit ? camera : null, guns.coil)
     guns.finish(t, lit ? s.ruptures : null, lit && s.features?.wakes ? actors : null)
     support.finish()
   }

@@ -265,6 +265,9 @@ export function shotField(scene,canvas,notice){
     const col=tone(x),armed=!x.delay
     const charge=telegraph(x,now-timeRead)
     const pulse=x.shape==='pulse',beam=x.shape==='daystar'
+    // A citadel strike has measured launch and contact planes in axialFire.
+    // Retain the HUD warning, but never draw a second centre-to-centre beam.
+    if(beam&&x.mark?.startsWith('yard-'))return
     space(origin,z.a)
     space(end,z.b)
     space(axis,z.unit)

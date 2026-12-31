@@ -98,6 +98,7 @@ button:disabled {
   transition: opacity 0.44s;
 }
 .hud button,
+.hud a,
 .controls,
 #rail {
   pointer-events: auto;
@@ -145,6 +146,17 @@ nav {
   margin-left: 5px;
   border-left: 1px solid #a3c3cf94;
   font-size: 14px;
+}
+#pilot-titan {
+  padding: 0 14px;
+  color: #c8f4ff;
+  background: #102632d9;
+  border-color: #6495a786;
+  letter-spacing: .08em;
+}
+#pilot-titan:hover {
+  border-color: var(--ice);
+  background: #1b485e;
 }
 #browse,
 #reset,
@@ -459,6 +471,10 @@ body:not(.loading) #gate {
   nav {
     gap: 2px;
   }
+  #pilot-titan {
+    padding: 0 8px;
+    font-size: 13px;
+  }
   #browse {
     padding: 0 10px;
     gap: 4px;
@@ -517,6 +533,9 @@ body:not(.loading) #gate {
   }
 }
 @media (max-width: 355px) {
+  .brand span {
+    display: none;
+  }
   #moment {
     display: none;
   }
