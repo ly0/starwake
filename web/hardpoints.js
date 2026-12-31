@@ -64,7 +64,7 @@ function triangle(vertices, index, j) {
   v2.fromBufferAttribute(vertices, index ? index[j + 1] : j + 1)
   v3.fromBufferAttribute(vertices, index ? index[j + 2] : j + 2)
 }
-function punch(ray, parts) {
+function punch(ray, parts, finish = false) {
   let travel = Infinity,
     closest
   for (const m of parts) {
@@ -88,6 +88,12 @@ function punch(ray, parts) {
         if (normal.dot(ray.direction) > 0) normal.negate()
         closest ??= { point: new T.Vector3(), normal: new T.Vector3() }
         if (m.fixture) closest.part = m
+        if (finish && m.paint) {
+          const tone = (closest.paint ??= new T.Color())
+          // Keep broad equipment shoulders in the enamel of the plate
+          // they actually sit on. No extra query is made for a hit.
+          tone.fromBufferAttribute(m.paint, index ? index[j] : j)
+        } else if (finish) closest.paint = undefined
         closest.point.copy(at)
         closest.normal.copy(normal)
       }
@@ -133,7 +139,7 @@ export function surfaceOf(art) {
       norm = new T.Matrix3().getNormalMatrix(toShip)
     const data = clusters(mesh.geometry)
     hull.union(data.bounds.clone().applyMatrix4(toShip))
-    parts.push({ data, toShip, inv, norm })
+    parts.push({ data, toShip, inv, norm, paint: mesh.geometry.attributes.color })
   })
   const surface = parts.length && !hull.isEmpty() ? build(parts, hull) : null
   cache.set(art, { rev, surface })
@@ -145,16 +151,23 @@ function build(parts, hull) {
   const size = hull.getSize(new T.Vector3())
   const reach = Math.max(1, size.length() * 1.3)
   const ray = new T.Ray()
-  const cast = (aim, out) => {
+  const cast = (aim, out, finish = false) => {
     ray.origin.copy(aim).addScaledVector(out, reach)
     ray.direction.copy(out).negate()
-    return punch(ray, parts)
+    return punch(ray, parts, finish)
   }
   const bank = new Map()
   const onDeck = new T.Vector3()
   // Opposite broadside batteries share a high slot. Only the exposed
   // half fires. The breech and the turret head use separate matrices.
-  function mount(slot, side = 1) {
+  let plan
+  function mount(slot, side = 1, layout = plan) {
+    // A fitted ship may be inspected after a generic contact already
+    // used the same hull. Keep exact strikes and refresh only the seats.
+    if (layout !== plan) {
+      bank.clear()
+      plan = layout
+    }
     const k = slot * 2 + (side < 0 ? 1 : 0)
     if (bank.has(k)) return bank.get(k)
     const rank = slot >> 1
@@ -164,6 +177,20 @@ function build(parts, hull) {
     // Compute in a fixed order. Removing one gun must not move the other
     // sockets. Thin vanes and through-holes require a second bearing.
     if (k > 0 && !bank.has(k - 1)) mount((k - 1) >> 1, (k - 1) % 2 === 1 ? -1 : 1)
+    // Authored station coordinates describe the paired banks, not a
+    // floating transform. Measure them afresh on the actual rigid skin.
+    if (plan && plan[2 * k] != null) {
+      onDeck.set(plan[2 * k] / 400, 0, plan[2 * k + 1] / 400)
+      const pad = cast(onDeck, outward, true)
+      if (
+        pad &&
+        side * pad.normal.y >= 0.67 &&
+        [...bank.values()].every((other) => !other || other.point.distanceToSquared(pad.point) > 0.04 ** 2)
+      ) {
+        bank.set(k, pad)
+        return pad
+      }
+    }
     let pad,
       best = -Infinity
     const offsets = [
@@ -188,7 +215,7 @@ function build(parts, hull) {
     let clearance = 0
     function trySocket(dx, v) {
       onDeck.set(x + dx, 0, wing * v)
-      const candidate = cast(onDeck, outward)
+      const candidate = cast(onDeck, outward, true)
       if (!candidate) return false
       let gap = 0.05
       for (const used of bank.values()) if (used) gap = Math.min(gap, used.point.distanceTo(candidate.point))
@@ -240,6 +267,40 @@ function build(parts, hull) {
     ray.direction.copy(direction).normalize()
     return punch(ray, parts)
   }
+  // A skirt needs a fan of short probes in the same neighbourhood.
+  // Cull the rest of the ship once, then reuse just those triangles.
+  // The ordinary strike and through-bore tests still see the whole ship.
+  function bedding(centre, radius) {
+    const near = []
+    const sphere = new T.Sphere()
+    const box = new T.Box3()
+    for (const m of parts) {
+      sphere.set(centre, radius).applyMatrix4(m.inv)
+      const { vertices, index, bounds, ranges } = m.data
+      if (!bounds.intersectsSphere(sphere)) continue
+      for (const run of ranges) {
+        if (!run.box.intersectsSphere(sphere)) continue
+        for (let j = run.i; j + 2 < run.end; j += 3) {
+          triangle(vertices, index, j)
+          box.set(v1, v1).expandByPoint(v2).expandByPoint(v3)
+          if (!box.intersectsSphere(sphere)) continue
+          near.push(
+            v1.clone().applyMatrix4(m.toShip),
+            v2.clone().applyMatrix4(m.toShip),
+            v3.clone().applyMatrix4(m.toShip),
+          )
+        }
+      }
+    }
+    return (from, axis) => {
+      ray.set(from, axis)
+      let d = Infinity
+      for (let i = 0; i < near.length; i += 3)
+        if (ray.intersectTriangle(near[i], near[i + 1], near[i + 2], false, tip))
+          d = Math.min(d, from.distanceToSquared(tip))
+      return Math.sqrt(d)
+    }
+  }
   // A ship without a replicated fitting still fires from a stable pair
   // of sockets. The shot sequence must never scatter a muzzle over the skin.
   function muzzle(direction, mask = 0) {
@@ -257,7 +318,7 @@ function build(parts, hull) {
       bore(new T.Vector3(0.16, 0.017 * side, slot % 2 ? -0.037 : 0.037), direction) || strike(direction, slot)
     )
   }
-  return { mount, strike, size, survey, bore, intercept, muzzle, bow: hull.max.x }
+  return { mount, strike, size, survey, bore, intercept, bedding, muzzle, bow: hull.max.x }
 }
 
 const orientation = new T.Quaternion(),

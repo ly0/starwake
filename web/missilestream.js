@@ -536,6 +536,16 @@ export function leadFlight(start, target, seq) {
   return flightPath(start, target, { seq, start: 0 })
 }
 
+// A local XL feed is visible inside the hull's transponder rim. Blend
+// only its photographed nose and exhaust into the existing track. The
+// chart, fuze, range and the underlying step never see this offset.
+export function clearTube(out, track, release, age) {
+  const blend = T.MathUtils.smootherstep(age, 0.065, release.join)
+  if (blend >= 1) return out.copy(track)
+  const stroke = Math.max(0, age) * release.calibre * 22
+  return out.copy(release.origin).addScaledVector(release.bore, stroke).lerp(track, blend)
+}
+
 export function missileStream(scene) {
   const trails = gasRibbon()
   const tracks = new Map()
@@ -652,6 +662,18 @@ export function missileStream(scene) {
     shells.setMatrixAt(count++, scratch.matrix)
     return true
   }
+  function tracked(nose, bore, calibre, burn, nozzle) {
+    if (count >= liveLimit) return false
+    scratch.position.copy(nose).addScaledVector(bore, -rackRound.nose * calibre)
+    scratch.quaternion.setFromUnitVectors(heading, bore)
+    nozzle.copy(scratch.position).addScaledVector(bore, rackRound.tail * calibre)
+    scratch.scale.setScalar(calibre)
+    shells.geometry.attributes.stripe.setX(count, 0)
+    shells.geometry.attributes.thrust.setX(count, burn)
+    scratch.updateMatrix()
+    shells.setMatrixAt(count++, scratch.matrix)
+    return true
+  }
   function finish() {
     for (const [key, row] of tracks) {
       const coast = Math.max(0, elapsed - row.last)
@@ -697,5 +719,5 @@ export function missileStream(scene) {
       return (out, now) => point(out, course, target, Math.max(0, Math.min(1, (now - release) / life)))
     }
   }
-  return { begin, fly, finish, cameraPass }
+  return { begin, fly, tracked, finish, cameraPass }
 }

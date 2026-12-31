@@ -137,37 +137,69 @@ function scene(s, v, w) {
   const paint = s.brief.career.paints?.[p.hull] || 0
   const id = v.preview
   const live = id ? s.catalog.hardware[id] : null
-  const points = p.slots.slice(0,8).flatMap((_,i)=>battery(carriedAt(s,p.hull,i))?[i]:[])
-  const close = !id && v.gunHull===p.hull && points.includes(v.gunSeat)
+  const points = p.slots.slice(0, 8).flatMap((raw, i) => {
+    const part = idOf(raw)
+    return battery(carriedAt(s, p.hull, i)) || (part >= 21 && part <= 24) ? [i] : []
+  })
+  const close = !id && v.gunHull === p.hull && points.includes(v.gunSeat)
   const seat = close ? v.gunSeat : points.includes(v.focus) ? v.focus : points[0]
-  const target = close && carriedAt(s,p.hull,seat)
-  const abeam = v.gunSide===-1 ? -1 : 1
+  const target = close && carriedAt(s, p.hull, seat)
+  const heavy = battery(target)
+  const inspected = close && (heavy ? target : s.catalog.hardware[idOf(p.slots[seat])])
+  const powered = heavy ? carried(s, p.hull)[seat] > 0 : !off(p.slots[seat])
+  const abeam = v.gunSide === -1 ? -1 : 1
   const holder = id
     ? specimen(id, v)
-    : `<div class="model-holder" data-persist data-key="vessel" data-model="${shipModel(p.hull)}" data-fit="${p.core}" data-hardpoints="${p.slots.slice(0,8).join(',')}" data-swivels="${gunMap(s,p.hull)}" data-aim-seat="${close?seat:v.focus}" data-optic="${close?1:0}" data-side="${abeam}" data-vessel-km="${h.length/1000}" data-paint="${paint}" style="--portrait:url('media/hulls/${shipModel(p.hull)}.webp')"></div>`
-  const title = close ? hotkey(seat)+' · '+target.name : live ? live.name : h.code + ' · ' + h.family
-  const cap = close ? (abeam===1?'背部炮位':'腹部炮位')+' · '+(carried(s,p.hull)[seat]>0?'在线':'离线') : live
-    ? live.category
-    : f.role && roleLabels[f.role]
-      ? roleLabels[f.role] + ' +' + f.bonus + '%'
-      : h.role + ' · ' + h.length + ' m'
+    : `<div class="model-holder" data-persist data-key="vessel" data-model="${shipModel(p.hull)}" data-fit="${p.core}" data-hardpoints="${p.slots.slice(0, 8).join(',')}" data-swivels="${gunMap(s, p.hull)}" data-aim-seat="${close ? seat : v.focus}" data-optic="${close ? 1 : 0}" data-side="${abeam}" data-vessel-km="${h.length / 1000}" data-paint="${paint}" style="--portrait:url('media/hulls/${shipModel(p.hull)}.webp')"></div>`
+  const title = close ? hotkey(seat) + ' · ' + inspected.name : live ? live.name : h.code + ' · ' + h.family
+  const cap = close
+    ? (abeam === 1 ? '背部炮位' : '腹部炮位') + ' · ' + (powered ? '在线' : '离线')
+    : live
+      ? live.category
+      : f.role && roleLabels[f.role]
+        ? roleLabels[f.role] + ' +' + f.bonus + '%'
+        : h.role + ' · ' + h.length + ' m'
+  const caption = close
+    ? `<button type="button" class="ft-subline ft-enlarge" title="展开炮位全景" aria-haspopup="dialog">${esc(cap)} ${icon('expand', 13)}展开</button>`
+    : `<span class="ft-subline">${esc(cap)}</span>`
   const sub = id
     ? `<div class="ft-return">${choice('ftExplode', v.explode ? '合拢' : '拆解')}${choice('ftBody', '舰船')}</div>`
     : ''
   const overlay = v.list ? listSeats(s, v, w) : ''
-  const shortcut = s.features?.workshop && p.hull===s.brief.career.active && !id && !v.list
-    ? choice('ftSystems',icon('tune',14)+(target?'操作与补给':'舰载系统'),target?`data-pos="${seat}" title="操作与补给"`:'title="舰载系统 · Shift + F"',false,'','ft-tools')
-    : ''
-  const control = !id && !s.saver && !v.list && points.length ? `
-    ${choice('ftOptic',icon(close?'ship':'target',14)+(close?'全舰':'炮位近看'),`title="${close?'全舰':'炮位近看'}" data-pos="${close?-1:seat}"`,!!close,'','ft-sight')}
-    ${close?choice('ftFlank',icon('orbit',14)+(abeam===1?'看舰腹':'看舰背'),'title="切换成对炮座"',false,'','ft-flank'):''}
-    ${close&&points.length>1?choice('ftOptic',hotkey(points[(points.indexOf(seat)+1)%points.length])+icon('right',14),
-      `title="下一组武器" data-pos="${points[(points.indexOf(seat)+1)%points.length]}"`,false,'','ft-next-gun'):''}` : ''
+  const shortcut =
+    s.features?.workshop && p.hull === s.brief.career.active && !id && !v.list
+      ? choice(
+          'ftSystems',
+          icon('tune', 14) + (heavy ? '操作与补给' : '舰载系统'),
+          heavy ? `data-pos="${seat}" title="操作与补给"` : 'title="舰载系统 · Shift + F"',
+          false,
+          '',
+          'ft-tools',
+        )
+      : ''
+  const control =
+    !id && !s.saver && !v.list && points.length
+      ? `
+    ${choice('ftOptic', icon(close ? 'ship' : 'target', 14) + (close ? '全舰' : '炮位近看'), `title="${close ? '全舰' : '炮位近看'}" data-pos="${close ? -1 : seat}"`, !!close, '', 'ft-sight')}
+    ${close ? choice('ftFlank', icon('orbit', 14) + (abeam === 1 ? '看舰腹' : '看舰背'), 'title="切换成对炮座"', false, '', 'ft-flank') : ''}
+    ${
+      close && points.length > 1
+        ? choice(
+            'ftOptic',
+            hotkey(points[(points.indexOf(seat) + 1) % points.length]) + icon('right', 14),
+            `title="下一组武器" data-pos="${points[(points.indexOf(seat) + 1) % points.length]}"`,
+            false,
+            '',
+            'ft-next-gun',
+          )
+        : ''
+    }`
+      : ''
   return `<div class="ft-scene ${id ? 'specimen' : ''}" data-zone="model">
  <div class="ft-circle" data-key="disk">
  ${face}
- <div class="ft-well${close?' ft-gun-close':''}">
- <span class="ft-callout" title="${esc(title)}">${esc(title)}</span><span class="ft-subline">${esc(cap)}</span>
+ <div class="ft-well${close ? ' ft-gun-close' : ''}">
+ <span class="ft-callout" title="${esc(title)}">${esc(title)}</span>${caption}
  ${holder}
  ${sub}
  </div>

@@ -190,6 +190,7 @@ function courierClone(far) {
 export function hull(id = 0, proxy = false, { flight = false } = {}) {
   const root = paintable(assemble(id, proxy, flight))
   const surface = root.userData
+  surface.artwork = id
   surface.modelState = 'pending'
   surface.detail = surface.detail.then((ready) => {
     surface.modelState = ready ? 'ready' : 'failed'

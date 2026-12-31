@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { warheads } from './warheads.js'
-import { missileStream, motorPower } from './missilestream.js'
+import { missileStream, motorPower, clearTube } from './missilestream.js'
 import { engineWash } from './exhaustarc.js'
 import { flashBank } from './battlelight.js'
 import { batteryLight, warheadHues } from './coil.js'
@@ -275,7 +275,7 @@ export function broadside(scene) {
   }
   // Individual pellets leave points within a finite muzzle. With no
   // steering thrust each one follows a straight segment to the contact.
-  function fire(fx, start, end, length, tint, age, transit) {
+  function fire(fx, start, end, length, tint, age, transit, fitted = false) {
     const laser = fx.effect === 'prism'
     const steel = fx.effect === 'shard'
     const size = 0.21 + Math.sqrt(Math.min(18, length)) * 0.67
@@ -319,7 +319,9 @@ export function broadside(scene) {
     const part = age / transit
     axes(axis)
     const group = length < 0.08 ? 1 : steel ? 7 : 3
-    const drift = Math.min(span * 0.002, length * 0.004, steel ? 0.018 : 0.007)
+    // A resolved physical aperture already supplies the lateral offset.
+    // Keep the launch train staggered in time along that same bore.
+    const drift = fitted ? 0 : Math.min(span * 0.002, length * 0.004, steel ? 0.018 : 0.007)
     const opening = sample(fx.seq * 37) * 6.283
     for (let i = 0; i < group; i++) {
       const seed = (fx.seq % 65521) * 57 + i * 7
@@ -378,7 +380,29 @@ export function broadside(scene) {
       trails.add(a, 0.00165 + sample(seed + 7) * 0.0026, b, 0.22, pale, 2.8 * force * (1 - age) ** 2)
     }
   }
-  function rocket(head, tail) {
+  function rocket(head, tail, release, age) {
+    if (release) {
+      // Do not leave a glowing trail inside a still occupied sleeve.
+      // Reconstruct both ends at their own ages across the hand-off.
+      clearTube(a, head, release, age)
+      clearTube(b, tail, release, Math.max(0.065, age - 0.188))
+      axis.subVectors(a, b)
+      if (age <= 0.065 || axis.lengthSq() < 1e-12) axis.copy(release.bore)
+      else axis.normalize()
+      const gain = T.MathUtils.smootherstep(age, 0.065, 0.13)
+      if (!missiles.tracked(a, axis, release.calibre, gain, ray)) return
+      activity++
+      if (!gain) return
+      hue.setHex(0xff9334)
+      const far = T.MathUtils.smoothstep(eye?.distanceTo(ray) ?? 11, 0.65, 6)
+      const width = release.calibre * 0.33 + far * 0.33
+      flare(ray, width, hue, 0.94 * gain, 0.021)
+      bank.lamp(ray, null, 0xff8833, width * 2.45, gain * 2.1)
+      if (age > 0.122 && ray.distanceToSquared(b) > 0.000001 && axis.dot(ray) > axis.dot(b)) {
+        trails.add(b, Math.min(0.014, width * 0.118), ray, 0.32, hue, 0.83 * gain)
+      }
+      return
+    }
     if (head.distanceToSquared(tail) < 0.000001) return
     hue.setHex(0xff9334)
     flare(head, 0.48, hue, 1.47, 0.027)

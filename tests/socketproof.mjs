@@ -5,6 +5,7 @@ import { createShip } from '../web/ship.js'
 import { decode } from '../web/keel.js'
 import { calibrate } from '../web/keelscale.js'
 import { anchor, breaksPerHull, clearDamage, marksFor, writeSites } from '../web/bulkheads.js'
+import { stations } from '../web/gunplan.js'
 import { surfaceOf, pointOnHull, armourContact } from '../web/hardpoints.js'
 const dir = new URL('../web/media/hulls/', import.meta.url)
 const meshes = (await readdir(dir)).filter((f) => /^\d+(-far)?\.bin$/.test(f)).sort()
@@ -55,13 +56,21 @@ for (const name of ['0', ...meshes]) {
   const pad = []
   for (let i = 0; i < 8; i++)
     for (const side of [1, -1]) {
-      const p = surface.mount(i, side)
+      const p = surface.mount(i, side, stations[parseInt(name, 10)])
       if (!p) {
         missing.push([name, i, side])
         continue
       }
       assert(p.normal.y * side >= -1e-6)
       assert.equal(p, surface.mount(i, side))
+      if (i === 0) {
+        const origin = p.point.clone().addScaledVector(p.normal, 0.005)
+        const down = p.normal.clone().negate()
+        const plated = surface.intercept(origin, down)
+        assert(plated)
+        const fit = surface.bedding(p.point, 0.035)
+        assert(Math.abs(fit(origin, down) - origin.distanceTo(plated.point)) < 1e-7, name)
+      }
       if (pad.some((q) => p.point.distanceTo(q) < 0.031)) crowds.push([name, i, side])
       pad.push(p.point)
       count++

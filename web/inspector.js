@@ -35,6 +35,41 @@ export function studio(canvas, options = {}) {
   light(0x96ccff, 1.53, -4, 1, 2)
   light(0x61bcff, 1.49, 1.5, 2, 3)
   light(0xfc8b43, 1.23, -2, -0.2, -1.9)
+  // Fit the key light to one bearing. A ship-wide shadow map would put
+  // the smallest vents, deck seam and muzzle lips in the same texel.
+  const key = lamps[0]
+  const resting = key.position.clone()
+  const arm = new T.Vector3()
+  scene.add(key.target)
+  renderer.shadowMap.type = T.PCFShadowMap
+  key.shadow.mapSize.set(1536, 1536)
+  key.shadow.radius = 2.4
+  key.shadow.bias = -0.000012
+  function lightMount(point, gauge) {
+    const shadow = key.shadow
+    const reach = gauge * 8
+    const view = shadow.camera
+    if (view.right !== reach) {
+      Object.assign(view, { left: -reach, bottom: -reach, top: reach, right: reach, near: 1, far: 29 })
+      view.updateProjectionMatrix()
+      shadow.normalBias = gauge * 0.0045
+    }
+    // Rake light across either deck. Keep the penumbra under the gun
+    // when the pilot turns from the dorsal cradle to the ventral bank.
+    arm.set(-1, 0.41, 0.57).applyQuaternion(cam.quaternion).addScaledVector(cam.up, 0.47).setLength(15)
+    key.target.position.copy(point)
+    key.position.copy(point).add(arm)
+    renderer.shadowMap.enabled = key.castShadow = true
+    scene.traverseVisible((item) => {
+      if (item.isMesh && item.material?.isMeshStandardMaterial) item.castShadow = item.receiveShadow = true
+    })
+  }
+  function restLight() {
+    if (!key.castShadow) return
+    renderer.shadowMap.enabled = key.castShadow = false
+    key.position.copy(resting)
+    key.target.position.set(0, 0, 0)
+  }
   const lighting = [
     [
       [0xffedcd, 3.72],
@@ -147,8 +182,11 @@ export function studio(canvas, options = {}) {
     )
     model.userData.animate(t, 0)
     mounts.inspect(model, previewRack, t)
-    if (previewRack?.close)
-      mounts.frameGun(model, previewRack, cam, angle + rotation + 0.63, pitch, zoom)
+    if (
+      !previewRack?.close ||
+      !mounts.frameGun(model, previewRack, cam, angle + rotation + 0.63, pitch, zoom, lightMount)
+    )
+      restLight()
     renderer.render(scene, cam)
   }
   function rotate(a, b) {
@@ -165,10 +203,14 @@ export function studio(canvas, options = {}) {
   }
   function release() {
     mounts.dispose()
+    key.shadow.dispose()
     for (const h of ships.values()) h.userData.release?.()
     renderer.dispose()
   }
-  return { select, resize, draw, rotate, dolly, home, release, renderer }
+  function flank(side) {
+    if (previewRack?.close) previewRack.side = side
+  }
+  return { select, resize, draw, rotate, dolly, home, flank, release, renderer }
 }
 
 export function inspector(game, chart) {
@@ -181,6 +223,7 @@ export function inspector(game, chart) {
     compare,
     tour,
     loft,
+    lens,
     opening,
     staticHolder,
     tool,
@@ -266,9 +309,82 @@ export function inspector(game, chart) {
       return
     }
     resize = new ResizeObserver(() => {
-      if (el && !loft)
+      if (el && !loft && !lens)
         preview.resize(el.clientWidth, el.clientHeight, Math.min(2, devicePixelRatio || 1))
     })
+  }
+  // Reuse the actual fitting canvas. No second context, duplicate hull
+  // request, separate specimen or change to the pilot's fitting.
+  function enlarge(event) {
+    if (loft || opening || lens || !el?.isConnected || !preview || el.dataset.optic !== '1') return
+    const origin = event.currentTarget
+    const holder = el
+    const modal = document.createElement('dialog')
+    modal.className = 'ft-lens'
+    modal.setAttribute('aria-label', '炮位全景')
+    const button = (cmd, name, label) =>
+      `<button type="button" data-lens="${cmd}" title="${label}" aria-label="${label}">${icon(name, 18)}</button>`
+    modal.innerHTML = `<header><div><small></small><strong></strong></div>${button('dismiss', 'close', '返回装配')}</header>
+      <div class="ft-lens-controls">
+        <button type="button" data-lens="swap">${icon('orbit', 17)}<span></span></button>
+        ${button('out', 'minus', '缩小')}${button('home', 'reset', '复位')}${button('in', 'plus', '放大')}
+      </div>`
+    const label = holder.parentElement.querySelector('.ft-callout')?.textContent
+    modal.querySelector('strong').textContent = label
+    const simulated = holder.closest('.simulation') ? '试装 · ' : ''
+    const side = Number(holder.dataset.side) === -1 ? -1 : 1
+    const update = () => {
+      modal.querySelector('small').textContent = simulated + (lens.side === 1 ? '舰背炮位' : '舰腹炮位')
+      modal.querySelector('button span').textContent = lens.side === 1 ? '看舰腹' : '看舰背'
+      preview.flank(lens.side)
+    }
+    const fitLens = () => {
+      if (lens) preview.resize(modal.clientWidth, modal.clientHeight, Math.min(2, devicePixelRatio || 1))
+    }
+    const observer = new ResizeObserver(fitLens)
+    const close = () => {
+      if (lens?.close !== close) return
+      observer.disconnect()
+      lens = null
+      drag = null
+      preview.flank(side)
+      if (modal.open) modal.close()
+      modal.remove()
+      if (el === holder && holder.isConnected) {
+        holder.prepend(canvas)
+        preview.resize(holder.clientWidth, holder.clientHeight, Math.min(2, devicePixelRatio || 1))
+        origin.focus({ preventScroll: true })
+      }
+    }
+    lens = { side, close, key: holder.dataset.aimSeat, label }
+    drag = null
+    auto = false
+    modal.addEventListener('cancel', close)
+    modal.addEventListener('close', close)
+    modal.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+      }
+    })
+    modal.addEventListener('click', (e) => {
+      const cmd = e.target.closest('button')?.dataset.lens
+      if (cmd === 'dismiss') return close()
+      if (cmd === 'swap') {
+        lens.side *= -1
+        update()
+      }
+      if (cmd === 'out') preview.dolly(1.22)
+      if (cmd === 'in') preview.dolly(1 / 1.22)
+      if (cmd === 'home') preview.home()
+    })
+    document.body.append(modal)
+    modal.prepend(canvas)
+    update()
+    modal.showModal()
+    observer.observe(modal)
+    fitLens()
   }
   // Lend the existing dock canvas to one inspection at a time. Static
   // previews have the same lifecycle even when no renderer could be made.
@@ -433,6 +549,7 @@ export function inspector(game, chart) {
     }
   }
   function stop() {
+    lens?.close()
     if (tool) {
       tool.request.abort()
       tool.resize?.disconnect()
@@ -475,11 +592,7 @@ export function inspector(game, chart) {
       staticHolder = holder
       return
     }
-    if (
-      holder.dataset.resonator != null ||
-      holder.dataset.equipment != null ||
-      holder.dataset.pair != null
-    )
+    if (holder.dataset.resonator != null || holder.dataset.equipment != null || holder.dataset.pair != null)
       return component(holder)
     if (tool) stop()
     if (model !== id) {
@@ -489,6 +602,16 @@ export function inspector(game, chart) {
     }
     fit = style
     const close = holder.dataset.optic === '1'
+    const launch = close && holder.parentElement?.querySelector('.ft-enlarge')
+    if (launch) launch.onclick = enlarge
+    if (
+      lens &&
+      (!close ||
+        el !== holder ||
+        lens.key !== holder.dataset.aimSeat ||
+        lens.label !== holder.parentElement?.querySelector('.ft-callout')?.textContent)
+    )
+      lens.close()
     if (el?.dataset.optic !== holder.dataset.optic || compare.hidden !== close) {
       phase = 0
       auto = !close
@@ -522,7 +645,7 @@ export function inspector(game, chart) {
     }
     preview.select(id, fit, +holder.dataset.paint || 0, +holder.dataset.light || 0, {
       close,
-      side: Number(holder.dataset.side) === -1 ? -1 : 1,
+      side: lens?.side ?? (Number(holder.dataset.side) === -1 ? -1 : 1),
       sockets: holder.dataset.hardpoints,
       swivels: holder.dataset.swivels,
       seat: +holder.dataset.aimSeat,

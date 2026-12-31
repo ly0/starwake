@@ -2384,6 +2384,103 @@
 }
 .ft-gun-close .ft-callout { top: 10%; }
 .ft-gun-close .ft-subline { top: auto; bottom: 9%; }
+/* The fitting ring keeps its projection tint. The optical view shows the
+   actual paint, and labels a simulated fit even with the ring hidden. */
+.simulation .ft-gun-close .model-holder canvas {
+  filter: none;
+  opacity: 1;
+}
+.simulation .ft-gun-close::after { display: none; }
+#dialog .ft-gun-close .ft-enlarge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 3px 8px;
+  cursor: pointer;
+  border: 1px solid #93d1e85c;
+  border-radius: 3px;
+  color: #dcf4ff;
+  background: #051420ed;
+}
+#dialog .ft-gun-close .ft-enlarge:is(:hover,:focus-visible) { background: #174461; }
+dialog.ft-lens {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  background: radial-gradient(ellipse at 38% 67%, #243a4f, #0b1928 54%, #02070f);
+  color: #eaf8ff;
+  font: 14px/1.45 var(--font, system-ui, sans-serif);
+  user-select: none;
+}
+.ft-lens::backdrop { background: #02060b; }
+.ft-lens canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.ft-lens canvas:active { cursor: grabbing; }
+.ft-lens header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(env(safe-area-inset-top), 18px) clamp(14px,3vw,46px) 40px;
+  background: linear-gradient(#020914e8, transparent);
+  text-shadow: 0 1px 5px #000;
+  pointer-events: none;
+}
+.ft-lens header > div { min-width: 0; }
+.ft-lens strong, .ft-lens small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ft-lens strong { font-size: clamp(15px,1.4vw,23px); font-weight: 550; }
+.ft-lens small { color: #addaef; font-size: 12px; letter-spacing: .14em; }
+.ft-lens-controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(env(safe-area-inset-bottom), 4dvh);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ft-lens button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 10px;
+  white-space: nowrap;
+  font-size: 13px;
+  cursor: pointer;
+  pointer-events: auto;
+  border: 1px solid #9ad2ef61;
+  border-radius: 4px;
+  background: #061522e8;
+  color: #d9f3ff;
+}
+.ft-lens button:is(:hover,:focus-visible) { background: #19425d; }
+
 @container disk (max-width: 388px) {
   .ft-scene > :is(.ft-tools,.ft-sight,.ft-flank) svg { display: none; }
 }

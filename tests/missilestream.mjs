@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { fleetCamera } from '../web/fleetview.js'
 import { broadside } from '../web/broadside.js'
+import { rackRound } from '../web/missilestream.js'
 
 const scene = new T.Scene()
 const guns = broadside(scene)
@@ -155,6 +156,51 @@ draw(24.4, () => contact('pulse', 0.15, true))
 assert(part('Flashover').visible && !part('Impact jets').visible)
 draw(24.9, () => contact('tide', 0.7, true))
 assert.deepEqual(visible(), [])
+// A resolved barrel must not receive a second synthetic lateral spread.
+for (const [effect, name] of [
+  ['pulse', 'Pulse train'],
+  ['shard', 'Incandescent fragments'],
+]) {
+  draw(24.96, () => guns.fire({ effect, seq: 16 }, start, end, 3.5, 0x69ccff, 0.09, 0.19, true))
+  const { attributes, instanceCount } = part(name).geometry
+  const optical = new T.Line3(start, end)
+  for (const attr of [attributes.origin, attributes.tip])
+    for (let i = 0; i < instanceCount; i++) {
+      const v = new T.Vector3().fromBufferAttribute(attr, i)
+      check(v, optical.closestPointToPoint(v, true, new T.Vector3()))
+    }
+}
+// A published XL round leaves its occupied sleeve before firing its
+// motor. Only its rendering is offset. Joining the reported step cannot
+// create a second shell, move the recorded position, or extend its life.
+const tube = {
+  origin: new T.Vector3(0, 0.7, 0),
+  bore: new T.Vector3(1, 0.1, 0).normalize(),
+  calibre: 0.052,
+  join: 0.46,
+}
+for (const age of [0, 0.019, 0.043, 0.065, 0.081, 0.14, 0.24, 0.459, 0.46, 0.67]) {
+  const point = new T.Vector3(1.3 + age, 0.2, 0)
+  const previous = point.clone().addScaledVector(tube.bore, -0.188)
+  const saved = [point.toArray(), previous.toArray()]
+  draw(25 + age, () => guns.rocket(point, previous, tube, age))
+  assert.deepEqual([point.toArray(), previous.toArray()], saved)
+  assert.equal(bodies().count, 1)
+  bodies().getMatrixAt(0, transform)
+  const tip = new T.Vector3(0, 0, rackRound.nose).applyMatrix4(transform)
+  const tail = new T.Vector3(0, 0, rackRound.tail).applyMatrix4(transform)
+  const power = bodies().geometry.attributes.thrust.getX(0)
+  if (age <= 0.065) {
+    assert.equal(power, 0)
+    check(tip, tube.origin.clone().addScaledVector(tube.bore, age * tube.calibre * 22))
+  } else {
+    assert(power > 0 && tail.sub(tube.origin).dot(tube.bore) > 0)
+  }
+  if (age >= tube.join) check(tip, point)
+}
+draw(25.72)
+assert(!bodies().visible)
+console.log('PASS cold XL departure, clear nozzle and join to published track')
 console.log(
   'PASS guided salvo, course correction, motor cut, independent trails, charge packets, inert fragments and confirmed impacts',
 )

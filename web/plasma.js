@@ -188,7 +188,29 @@ export function pulses(scene, prepare, canvas) {
     const sector = s.scene?.sector
     guns.start(lit ? camera : null, t, sector && sector.id + '/' + sector.orbit)
     echo.start()
-    mounts.draw(s, ship, lookup, t, calm, active, null, mountPixels)
+    // Follow the same cached plate or shield facet that receives the hit.
+    // The preliminary muzzle sights the fixture through any openings in it.
+    function focus(b, body, from) {
+      if (b.detached) return fallback.set(b.x, b.z || 0, -b.y)
+      if (b.effect === 'miss')
+        return passBy(from, body.position, radius(b.victim), b.seq, pos) ? pos : body.position
+      dir.subVectors(ship.position, body.position).normalize()
+      if (b.parts?.[0] > 0 || b.effect === 'immune' || b.effect === 'limit')
+        return intercept(
+          shieldSkin(model(b.victim)),
+          body,
+          skinSize(b.victim),
+          dir,
+          struck,
+          barrier,
+          b,
+          ship.position.distanceTo(body.position) * 0.85,
+        )
+      if ((b.parts?.[1] || b.parts?.[2]) && locate(b, b.victim, body, from, dir, false, contact, normal))
+        return contact
+      return body.position
+    }
+    mounts.draw(s, ship, lookup, t, calm, active, null, mountPixels, focus)
     support.start()
     scars.start()
     const line = (a, b, tint, age, feed = 0, calibre = 0) => {
@@ -272,7 +294,7 @@ export function pulses(scene, prepare, canvas) {
         linked = b.effect === 'link' || supply,
         prism = b.effect === 'prism',
         jam = b.effect === 'null'
-      const barrels = b.source === s.id && !linked ? mounts.muzzles(b.effect, b.bank) : []
+      const barrels = b.source === s.id && !linked ? mounts.muzzles(b.effect, b.bank, b.seq) : []
       let punched = false
       if (target && spentMetal) {
         punched = locate(b, b.victim, target, barrels[0] || src?.position, dir, false, contact, normal)
@@ -342,7 +364,8 @@ export function pulses(scene, prepare, canvas) {
       ) {
         const r = radius(b.source)
         const tips = barrels
-        if (!tips.length) {
+        const fitted = tips.length > 0
+        if (!fitted) {
           axis.copy(dir).negate()
           if (!locate(b, b.source, src, end, axis, true, muzzle, answer)) {
             muzzle.copy(src.position).addScaledVector(axis, Math.min(r * 0.32, 0.04))
@@ -354,9 +377,12 @@ export function pulses(scene, prepare, canvas) {
           } else tips.push(muzzle)
         }
         for (const tip of tips) {
+          // Never invent a replacement beam through the ship when both
+          // paired emplacements are masked. Keep the authoritative impact.
+          if (!mounts.clear(tip)) continue
           source.copy(tip)
           if (lit && !missed && (prism || b.effect === 'pulse' || b.effect === 'shard'))
-            guns.fire(b, source, end, length(b.source), tint, age, delay)
+            guns.fire(b, source, end, length(b.source), tint, age, delay, fitted)
           if (missed) {
             if (target && passBy(source, end, radius(b.victim), b.seq, pos)) line(source, pos, tint, age, 4)
           } else if (prism) {
@@ -432,16 +458,21 @@ export function pulses(scene, prepare, canvas) {
           [tx, ty, tz] = trace.tail
         pos.set(x, z, -y)
         source.set(tx, tz, -ty)
-        if (lit) guns.rocket(pos, source)
+        const launch = (s.scene.frame - signal.start) * 0.2 + T.MathUtils.clamp(t - s.received, 0, 0.2)
+        const release = lit && signal.ship === s.id && mounts.release(signal.seq)
+        const visibleAge = release
+          ? (s.scene.frame - release.observed) * 0.2 + T.MathUtils.clamp(t - s.received, 0, 0.2)
+          : launch
+        if (lit) guns.rocket(pos, source, release, visibleAge)
         else if (source.distanceToSquared(pos) > 0.000001) line(source, pos, pigments.tide, t, 2)
+        if (release) continue
         spark(pos, pigments.tide, 1.06)
-        // Explicit launch flash, separate from the server's moving pulse.
-        const launch = (s.scene.frame - signal.start) * 0.2 + Math.max(0, t - s.received)
-        if (launch < 0.46) {
+        // No identified local launch tube on an incoming or late record.
+        if (launch < 0.46 && s.scene.frame >= signal.start) {
           const slot =
             signal.ship === s.id && s.self.systems?.runs?.find((r) => r.launch === signal.seq)?.slot
           const emitter = lookup(signal.ship)
-          let barrel = Number.isInteger(slot) && mounts.muzzles('tide', 1 << slot)[0]
+          let barrel = Number.isInteger(slot) && mounts.muzzles('tide', 1 << slot, signal.seq)[0]
           if (!barrel && emitter) {
             axis.subVectors(target.position, emitter.position).normalize()
             if (locate(signal, signal.ship, emitter, target.position, axis, true, muzzle, answer))
@@ -461,7 +492,8 @@ export function pulses(scene, prepare, canvas) {
           const reported =
             signal.ship === s.id && s.self.systems?.runs?.find((r) => r.launch === signal.seq)?.slot
           const ignition =
-            signal.ship === s.id && mounts.muzzles('tide', Number.isInteger(reported) ? 1 << reported : 0)[0]
+            signal.ship === s.id &&
+            mounts.muzzles('tide', Number.isInteger(reported) ? 1 << reported : 0, signal.seq)[0]
           axis.subVectors(target.position, emitter.position).normalize()
           if (ignition) origin.add(answer.subVectors(ignition, emitter.position))
           else if (locate(signal, signal.ship, emitter, target.position, axis, true, muzzle, normal))
