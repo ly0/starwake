@@ -178,6 +178,54 @@ await game(
     assert.deepEqual(result.retained, [1254, 1254, 0])
     assert.deepEqual(result.end, [0, 0, 0])
     assert.deepEqual(result.closes.sort(), files)
+    // Some recessed decks have single-sided covers. Compare against a
+    // separate intersectObjects query with the real station materials.
+    const checked = await p.evaluate(async () => {
+      const T = await import('three')
+      const { createStation } = await import('./architecture.js')
+      const { fixturePoint } = await import('./hardpoints.js')
+      const ray = new T.Raycaster()
+      let count = 0
+      for (const type of [10, 15, 16]) {
+        const port = createStation(type)
+        const body = new T.Group()
+        body.add(port)
+        body.userData.solid = port
+        await port.userData.detail
+        body.position.set(-22.288, 13, 2.51)
+        body.rotation.set(0.275, 1.788, 0.076)
+        body.scale.setScalar(1.86)
+        body.updateMatrixWorld()
+        const solid = []
+        port.traverseVisible((node) => {
+          if (node.isMesh && node.material.visible && !node.material.transparent && node.material.depthWrite)
+            solid.push(node)
+        })
+        const span = new T.Box3().setFromObject(port).getSize(new T.Vector3()).length()
+        for (let k = 0; k < 10; k++) {
+          const y = (2 * (k + 0.5)) / 10 - 1
+          const r = Math.sqrt(1 - y * y)
+          const axis = new T.Vector3(Math.cos(k * 2.399) * r, y, Math.sin(k * 2.399) * r)
+          const source = body.position.clone().addScaledVector(axis, Math.max(20, 4 * span))
+          const point = new T.Vector3(),
+            normal = new T.Vector3()
+          if (!fixturePoint({}, body, source, axis, false, point, normal))
+            throw Error('Missed station ' + type)
+          ray.set(source, point.clone().sub(source).normalize())
+          const first = ray.intersectObjects(solid, false)[0]
+          if (!first || first.point.distanceTo(point) > 1e-6 || normal.dot(ray.ray.direction) > 1e-6)
+            throw Error('Contact on a hidden face of station ' + type + ' from direction ' + k)
+          count++
+        }
+        port.traverse((obj) => {
+          obj.material?.dispose()
+          obj.geometry?.dispose()
+        })
+      }
+      return count
+    })
+    assert.equal(checked, 30)
+    console.log('PASS visible station contacts', checked)
     await p.route('**/quarters.webp', (r) =>
       r.fulfill({ status: 200, contentType: 'image/webp', body: 'broken' }),
     )

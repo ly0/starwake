@@ -5,17 +5,37 @@ import * as T from 'three'
 // Only rigid plating participates. Lights, wakes and shields have no mass.
 const indices = new WeakMap()
 const block = 64 * 3
-function clusters(geo) {
-  let cached = indices.get(geo)
-  if (cached) return cached
+function clusters(geo, group = null) {
+  const key = group || geo
+  let cached = indices.get(key)
   const vertices = geo.attributes.position
   const raw = vertices.array,
-    index = geo.index?.array,
-    count = index?.length || vertices.count
+    index = geo.index?.array
+  // The renderer intersects a draw range with a material group in index
+  // space (vertex space on an unindexed mesh). Neither need start at 0.
+  const revision = vertices.data?.version ?? vertices.version
+  const elements = geo.index?.version
+  const draw = geo.drawRange
+  const first = Math.max(0, draw.start, group?.start ?? 0)
+  const count = Math.min(
+    index?.length ?? vertices.count,
+    draw.start + draw.count,
+    group ? group.start + group.count : Infinity,
+  )
+  if (
+    cached &&
+    cached.vertices === vertices &&
+    cached.revision === revision &&
+    cached.elements === elements &&
+    cached.index === index &&
+    cached.first === first &&
+    cached.count === count
+  )
+    return cached
   const ranges = []
   const bounds = new T.Box3()
   const v = new T.Vector3()
-  for (let i = 0; i + 2 < count; i += block) {
+  for (let i = first; i + 2 < count; i += block) {
     const end = Math.min(count, i + block)
     const box = new T.Box3()
     for (let k = i; k < end; k++) {
@@ -28,8 +48,8 @@ function clusters(geo) {
     ranges.push({ i, end, box })
     bounds.union(box)
   }
-  cached = { bounds, ranges, index, vertices }
-  indices.set(geo, cached)
+  cached = { bounds, ranges, index, vertices, first, count, revision, elements }
+  indices.set(key, cached)
   return cached
 }
 const v1 = new T.Vector3(),
@@ -39,6 +59,11 @@ const v1 = new T.Vector3(),
 const local = new T.Ray(),
   at = new T.Vector3(),
   normal = new T.Vector3()
+function triangle(vertices, index, j) {
+  v1.fromBufferAttribute(vertices, index ? index[j] : j)
+  v2.fromBufferAttribute(vertices, index ? index[j + 1] : j + 1)
+  v3.fromBufferAttribute(vertices, index ? index[j + 2] : j + 2)
+}
 function punch(ray, parts) {
   let travel = Infinity,
     closest
@@ -49,10 +74,12 @@ function punch(ray, parts) {
     for (const { i, end, box } of ranges) {
       if (!local.intersectsBox(box)) continue
       for (let j = i; j + 2 < end; j += 3) {
-        v1.fromBufferAttribute(vertices, index ? index[j] : j)
-        v2.fromBufferAttribute(vertices, index ? index[j + 1] : j + 1)
-        v3.fromBufferAttribute(vertices, index ? index[j + 2] : j + 2)
-        if (!local.intersectTriangle(v1, v2, v3, false, tip)) continue
+        triangle(vertices, index, j)
+        // Winding is evaluated in local space just as in Mesh.raycast.
+        // Ship sockets still survey both sides of the armour shell.
+        if (m.side === T.BackSide) {
+          if (!local.intersectTriangle(v3, v2, v1, true, tip)) continue
+        } else if (!local.intersectTriangle(v1, v2, v3, m.side === T.FrontSide, tip)) continue
         at.copy(tip).applyMatrix4(m.toShip)
         const d = at.distanceToSquared(ray.origin)
         if (d >= travel) continue
@@ -271,23 +298,29 @@ export function pointOnHull(fx, body, art, outward, length, origin, out, axis) {
 // Retain a contact in the impacted part's own frame for lingering damage.
 const fixtures = new WeakMap()
 const probe = new T.Ray()
+function plating(node, group) {
+  const mat = group ? node.material?.[group.materialIndex] : node.material
+  if (!mat || Array.isArray(mat) || mat.transparent || mat.depthWrite === false || mat.visible === false)
+    return null
+  return mat
+}
 function fixtureParts(art) {
   const parts = []
   art.traverseVisible((node) => {
     if (!node.isMesh || node.isSkinnedMesh || !node.geometry?.attributes.position) return
-    const mat = node.material
-    if (!mat || mat.transparent || mat.depthWrite === false || mat.visible === false) return
-    const data = clusters(node.geometry)
+    const panels = []
+    for (const group of Array.isArray(node.material) ? node.geometry.groups : [null]) {
+      const mat = plating(node, group)
+      if (!mat) continue
+      const data = clusters(node.geometry, group)
+      if (data.ranges.length) panels.push({ group, side: mat.side, data })
+    }
+    if (!panels.length) return
     const add = (toShip, index) => {
       if (Math.abs(toShip.determinant()) < 1e-29) return
-      parts.push({
-        fixture: node,
-        index,
-        data,
-        toShip,
-        inv: toShip.clone().invert(),
-        norm: new T.Matrix3().getNormalMatrix(toShip),
-      })
+      const inv = toShip.clone().invert()
+      const norm = new T.Matrix3().getNormalMatrix(toShip)
+      for (const panel of panels) parts.push({ fixture: node, index, ...panel, toShip, inv, norm })
     }
     if (node.isInstancedMesh) {
       for (let i = 0; i < node.count; i++) {
@@ -305,7 +338,11 @@ function attached(node, art) {
 }
 function attachment(slot, art, out, axis) {
   if (!slot || !attached(slot.node, art)) return false
-  const world = slot.node.matrixWorld.clone()
+  const { node, group, side, data } = slot
+  if (group && !node.geometry.groups.includes(group)) return false
+  const material = plating(node, group)
+  if (!material || material.side !== side || clusters(node.geometry, group) !== data) return false
+  const world = node.matrixWorld.clone()
   if (slot.index != null) {
     if (slot.index >= slot.node.count) return false
     const pose = new T.Matrix4()
@@ -320,6 +357,37 @@ function castVisible(parts, aim) {
   probe.direction.subVectors(aim, probe.origin).normalize()
   if (probe.direction.lengthSq() < 0.01) return null
   return punch(probe, parts)
+}
+// A bore or docking lane may be open to the sky. Prefer a broad panel
+// to either side. If its centre is hollow too, aim through a triangle
+// facing the emitter and retest the whole station for nearer obstructions.
+function exposedPanel(parts, sight) {
+  const basis = new T.Matrix3()
+  for (const part of parts) {
+    part.span = part.data.bounds.getSize(v1).applyMatrix3(basis.setFromMatrix4(part.toShip)).lengthSq()
+  }
+  parts.sort((a, b) => b.span - a.span)
+  parts[0].data.bounds.getCenter(sight).applyMatrix4(parts[0].toShip)
+  const center = castVisible(parts, sight)
+  if (center) return center
+  for (const part of parts) {
+    const { vertices, index, first, count } = part.data
+    local.origin.copy(probe.origin).applyMatrix4(part.inv)
+    for (let j = first; j + 2 < count; j += 3) {
+      triangle(vertices, index, j)
+      T.Triangle.getNormal(v1, v2, v3, normal)
+      const facing = normal.dot(tip.subVectors(local.origin, v1))
+      if (!facing || (facing > 0 ? part.side === T.BackSide : part.side === T.FrontSide)) continue
+      sight
+        .copy(v1)
+        .add(v2)
+        .add(v3)
+        .multiplyScalar(1 / 3)
+        .applyMatrix4(part.toShip)
+      return castVisible(parts, sight)
+    }
+  }
+  return null
 }
 export function fixturePoint(fx, body, source, outward, origin, out, axis) {
   const art = body?.userData?.solid
@@ -338,42 +406,15 @@ export function fixturePoint(fx, body, source, outward, origin, out, axis) {
   probe.origin.copy(body.position).addScaledVector(outward, Math.max(1, body.scale.x) * 4)
   if (source && source.distanceToSquared(body.position) > 1e-10) probe.origin.copy(source)
   const sight = body.position.clone()
-  let hit = castVisible(parts, sight)
-  if (!hit) {
-    // A wheel is hollow. Aim through the largest real panel instead
-    // of accepting a sphere contact in its central gap.
-    let best = -1,
-      panel
-    for (const part of parts) {
-      const box = part.data.bounds
-      const area = box.getSize(v1).applyMatrix3(new T.Matrix3().setFromMatrix4(part.toShip)).lengthSq()
-      if (area > best) {
-        best = area
-        panel = part
-      }
-    }
-    panel.data.bounds.getCenter(sight).applyMatrix4(panel.toShip)
-    hit = castVisible(parts, sight)
-    if (!hit) {
-      const { vertices, index } = panel.data
-      for (let i = 0; i < 3; i++) {
-        const count = index?.length || vertices.count
-        const first = 3 * Math.floor(((i + 1) * count) / 12)
-        if (first + 2 >= count) break
-        sight.setScalar(0)
-        for (let j = first; j < first + 3; j++)
-          sight.add(v1.fromBufferAttribute(vertices, index ? index[j] : j))
-        sight.multiplyScalar(1 / 3).applyMatrix4(panel.toShip)
-        hit = castVisible(parts, sight)
-        if (hit) break
-      }
-    }
-  }
+  const hit = castVisible(parts, sight) || exposedPanel(parts, sight)
   if (!hit) return false
   const { part } = hit
   track[key] = {
     node: part.fixture,
     index: part.index,
+    group: part.group,
+    side: part.side,
+    data: part.data,
     point: hit.point.clone().applyMatrix4(part.inv),
     normal: hit.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(part.inv)),
   }

@@ -158,6 +158,67 @@ const loop = new T.Mesh(new T.TorusGeometry(1, 0.11, 12, 32), new T.MeshStandard
 art.add(loop)
 assert(fixturePoint(event, body, from, V(1), false, out, face))
 assert(out.distanceTo(body.position) > 2)
+// These three overlapping sheets share one geometry. The outermost is
+// hidden from +Z by its winding, and the middle one is glass. A change
+// to the visible group or draw range must also invalidate a cached hit.
+const pier = new T.Group()
+const sheets = new T.BufferGeometry()
+const vertices = []
+for (const z of [0, 1, 2]) vertices.push(-1, -1, z, 1, -1, z, 0, 1, z)
+sheets.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+sheets.setIndex([0, 1, 2, 3, 4, 5, 8, 7, 6])
+for (let i = 0; i < 3; i++) sheets.addGroup(i * 3, 3, i)
+const skins = [
+  new T.MeshBasicMaterial(),
+  new T.MeshBasicMaterial({ transparent: true }),
+  new T.MeshBasicMaterial(),
+]
+const bay = new T.Mesh(sheets, skins)
+pier.userData.solid = bay
+pier.add(bay)
+const beam = {}
+function shoot(z, expected) {
+  const sign = Math.sign(z)
+  assert(fixturePoint(beam, pier, V(0, 0, z), V(0, 0, sign), false, out, face))
+  near(out, V(0, 0, expected))
+  near(face, V(0, 0, sign))
+}
+shoot(5, 0)
+skins[0].visible = false
+assert(!fixturePoint(beam, pier, V(0, 0, 5), V(0, 0, 1), false, out, face))
+skins[2].side = T.BackSide
+shoot(5, 2)
+sheets.setDrawRange(0, 6)
+assert(!fixturePoint(beam, pier, V(0, 0, 5), V(0, 0, 1), false, out, face))
+skins[1].transparent = false
+shoot(5, 1)
+skins[0].visible = true
+skins[1].depthWrite = false
+shoot(5, 0)
+sheets.setDrawRange(0, Infinity)
+skins[0].side = T.DoubleSide
+shoot(-5, 0)
+skins[0].side = T.FrontSide
+skins[2].side = T.DoubleSide
+shoot(-5, 2)
+for (let i = 6; i < 9; i++) sheets.attributes.position.setZ(i, 3)
+sheets.attributes.position.needsUpdate = true
+shoot(-5, 3)
+// The widest surface faces away. The small off-axis plate can still
+// intercept a shot when the sightline through the hub is clear.
+const pair = new T.Group()
+const back = new T.Mesh(new T.PlaneGeometry(7, 6), new T.MeshBasicMaterial())
+back.rotation.y = Math.PI
+const plate = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial())
+plate.position.set(2, 0, -1)
+pair.add(back, plate)
+const bridge = new T.Group()
+bridge.userData.solid = pair
+bridge.add(pair)
+assert(fixturePoint({}, bridge, V(0, 0, 4), V(0, 0, 1), false, out, face))
+assert(out.x >= 1.5 && out.x <= 2.5 && Math.abs(out.z + 1) < 1e-7)
+console.log('PASS fixture face winding, active material groups, sidedness and clipped geometry')
+
 const hull = new T.Group()
 hull.add(new T.Mesh(new T.BoxGeometry(10, 3, 2), new T.MeshStandardMaterial()))
 const reference = V()
