@@ -46,6 +46,8 @@ const fragment = `
   void main(){
     float s=phase.x;
     float hot=phase.y;
+    bool cold=hot<0.;
+    hot=max(0.,hot);
     float life=phase.z;
     float detail=phase.w;
     vec3 total=vec3(0.);
@@ -76,7 +78,8 @@ const fragment = `
         float light=hot*(.136+.517*shell+.989*cloudiness*cloudiness);
         float absorbed=1.-exp2(-density*path);
         float thin=clamp(.43+.69*dot(p,sky)-.156*along,0.,1.);
-        vec3 scattering=mix(vec3(.006,.013,.029),vec3(.149,.139,.123),thin)*(.39+.483*g);
+        vec3 scattering=mix(vec3(.011,.024,.053),vec3(.317,.393,.49),thin)*(.46+.676*g);
+        if(cold)scattering=mix(vec3(.058,.091,.146),vec3(1.21,1.34,1.57),thin)*(.47+.62*g);
         vec3 ember=vec3(1.593,.106,.012)*light*light;
         vec3 glow=ember+vec3(3.951,1.871,.408)*pow(max(.0,light-.39),2.);
         glow+=vec3(1.941,2.362,2.119)*smoothstep(1.,1.73,light);
@@ -171,13 +174,13 @@ function volume(scene) {
   return { push, draw }
 }
 
-function fan(n, s) {
+function fan(n, s, spread = 1) {
   const v = V()
     .crossVectors(n, Math.abs(n.z) < 0.83 ? Z : X)
     .normalize()
   const w = V().crossVectors(n, v)
   const angle = dice(s) * tau
-  const f = 0.41 + 1.534 * dice(s + 394)
+  const f = (0.41 + 1.534 * dice(s + 394)) * spread
   return n
     .clone()
     .addScaledVector(v, f * Math.sin(angle))
@@ -192,26 +195,29 @@ export function depressurize(scene, sites, cut) {
   for (const [i, site] of sites.entries()) {
     const wall = site.at >= towerBreak
     const size = site.radius
-    const primary = size > 23 || (size > 4 && !wall)
-    const rupture = primary || (!wall && size > 3)
-    const life = wall ? 6.313 + size * 0.223 : 1.9 + size * 0.981
-    const radius = size * (primary ? 2.773 : rupture ? 1.946 : 1.441)
+    const primary = !site.cold && site.exact && size > (wall ? 6 : 1)
+    const rupture = primary || size > (wall ? 3 : 0.64)
+    const life = wall ? 2.57 + size * 0.314 : 1.67 + size * 0.884
+    const radius = size * (site.cold ? 2.08 : primary ? 1.44 : 1.31)
     const key = i + 12
-    const body = site.emit(site.at)
-    lights.push({ at: site.at, body, radius, life, primary, rupture })
-    for (let j = 0; j < (primary ? 37 : rupture ? 21 : 7); j++) {
+    if (!site.cold) lights.push({ at: site.at, site, radius, life, primary, rupture })
+    // A short flash at the lips of the opening is followed by a
+    // diminishing choked jet. Cooling vapour goes from self-emission
+    // to grazing blue-grey sunlight, with no ambient air to hold it up.
+    const count = site.cold ? 11 : primary ? 28 : rupture ? 15 : 8
+    for (let j = 0; j < count; j++) {
       const seed = 173 * key + j * 1738
       const first = j === 0
-      const thin = j > (primary ? 11 : 4)
-      const at = site.at + (first ? 0 : dice(seed + 44) * life * 0.192)
+      const thin = j > 2 && j % 3 !== 0
+      const emission = first ? 0 : (j / count) ** 1.54
+      const at = site.at + emission * life * 0.835
       const { p, velocity, axis } = site.emit(at)
-      const dir = first ? axis : fan(axis, seed)
-      if (primary && j % 3 === 1) dir.negate()
+      const dir = first ? axis : fan(axis, seed, site.cold ? 0.197 : thin ? 0.32 : 0.48)
       const speed =
-        (radius / life) *
-        (first ? 1.144 : thin ? 4.67 + dice(seed + 23) * 5.41 : 1.97 + dice(seed + 151) * 2.543)
-      const stretch = first ? 1.411 : thin ? 2.847 + 2.43 * dice(seed + 71) : 1.43 + 0.617 * dice(seed + 141)
-      const r = first ? radius : radius * (thin ? 0.131 : 0.473) * (0.634 + dice(seed + 21) * 0.734)
+        (site.cold ? (wall ? 3.16 : 1.36) : wall ? 4.21 : 2.074) *
+        (first ? 0.86 : thin ? 1.24 + dice(seed + 23) * 0.793 : 0.63 + dice(seed + 151) * 0.49)
+      const stretch = first ? 1.31 : thin ? 3.67 + 2.51 * dice(seed + 71) : 1.37 + 0.693 * dice(seed + 141)
+      const r = radius * (first ? 1 : thin ? 0.241 : 0.567) * (0.785 + 0.359 * dice(seed + 21))
       parcels.push({
         p,
         velocity: velocity.addScaledVector(dir, speed),
@@ -220,9 +226,9 @@ export function depressurize(scene, sites, cut) {
         stretch,
         seed: dice(seed + 8),
         at,
-        life: life * (first ? 1 : thin ? 0.641 : 0.779),
-        intensity: first ? 1.371 : thin ? 1.274 : 1.331,
-        flash: rupture ? 1.061 : first ? 0.851 : 0.622,
+        life: life * (first ? 1 : thin ? 0.76 : 0.92),
+        intensity: site.cold ? -1 : (first ? 1.621 : thin ? 1.374 : 1.12) * Math.exp(-emission * 2.71),
+        flash: rupture ? 1.21 : first ? 0.953 : 0.716,
         thin,
         rupture,
       })
@@ -271,29 +277,27 @@ export function depressurize(scene, sites, cut) {
       if (u <= 0 || u >= 1) continue
       // Finite reservoirs. After rapid decompression a parcel expands
       // ballistically and column density falls with inverse area.
-      const size = 0.049 + (metal ? 1.21 : 2.959) * u
+      const size = metal ? 0.049 + 1.21 * u : 0.115 + 1.67 * u
       here.copy(p).addScaledVector(velocity, age)
       const heat =
         intensity *
-        Math.exp(-u * (metal ? 4.49 : rupture ? 2.834 : 2.76)) *
+        Math.exp(-u * (metal ? 4.49 : rupture ? 4.17 : 4.73)) *
         (1 + 0.47 * Math.exp(-u * 17)) *
         flash
       const density =
-        ((1 - smooth(u, 0.343, 0.918)) * (thin ? 0.476 : metal ? 0.216 : 1.829)) /
+        ((1 - smooth(u, 0.31, 0.903)) * (intensity < 0 ? 1.126 : thin ? 0.578 : metal ? 0.216 : 0.716)) /
         (0.431 + size * size * 1.34)
       cells.push(camera, here, axis, r * size, stretch, seed, heat, u, density, metal ? 0.762 : 0.97, simple)
     }
-    for (const { at, body, radius, life, rupture, primary } of lights) {
+    for (const { at, site, radius, life, rupture, primary } of lights) {
       const age = t - at
       if (age <= 0 || age >= life * 0.62) continue
       const u = age / life
+      const body = site.emit(t)
       const flicker = 1 + 0.136 * Math.sin(age * 28 + at)
       const power = (0.571 * Math.exp(-u * 7) + 1.081 * Math.exp(-u * 29)) * flicker
-      here
-        .copy(body.p)
-        .addScaledVector(body.velocity, age)
-        .addScaledVector(body.axis, radius * (0.117 + u * 0.73))
-      if (rupture) coil.flood(here, radius * (1.51 + 0.48 * u), 0xff9650, power * (primary ? 16 : 11))
+      here.copy(body.p).addScaledVector(body.axis, radius * (0.117 + u * 0.73))
+      if (rupture) coil.flood(here, radius * (2.11 + 0.57 * u), 0xff9650, power * (primary ? 18 : 10))
       else coil.flood(here, radius * 1.82, 0xff883d, power * 3.11)
       if (primary || u < 0.154)
         coil.light(here, radius * (0.319 + 0.257 * u), 0xff8b38, power * (primary ? 0.974 : 0.456))

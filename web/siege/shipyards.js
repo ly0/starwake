@@ -1,4 +1,4 @@
-import { V, dice, towerBreak } from './course.js'
+import { V, dice } from './course.js'
 import { finish as m, tau, turn, X, Y } from './foundry.js'
 
 const face = turn(Math.PI / 2, X)
@@ -109,7 +109,8 @@ function furnace(f, w, h, seed) {
   }
 }
 
-export function exterior(w, f, unit, side, level, seed) {
+export function exterior(w, f, side, level, seed) {
+  const rooms = []
   const plans = [
     [
       [14, shutters],
@@ -148,19 +149,11 @@ export function exterior(w, f, unit, side, level, seed) {
     const y = -32.426 - 2.813 * dice(mark + 438)
     const x = side * (along + width * 0.5)
     const b = f.sub(x, y, 0.81 * Math.sin(seed + j))
-    const spin = V(
-      0.134 * dice(mark) - 0.067,
-      0.11 * dice(mark + 281) - 0.055,
-      0.096 * dice(mark + 72) - 0.048,
-    )
-    const drift = V(x * 0.161, -1.273 - 3.016 * dice(mark + 158), -0.961 + 1.733 * dice(mark + 48))
-    const at = unit.at - 0.269 + 0.856 * dice(mark + 61)
-    w.section('前缘 ' + seed + ' ' + j, b.at(), at, drift.add(unit.velocity), spin.add(unit.spin), 0.771)
+    rooms.push(w.section('前缘 ' + seed + ' ' + j))
     build(b, width, 20.141 + 2.37 * dice(mark + 43), mark)
-    if ((level === 2 || level === 5) && j === 0)
-      w.mark(b.at(0, -7, 0.21), b.dir(0.217 * side, -1, 0.052), at, 13.64)
     along += width + 0.213
   }
+  return rooms
 }
 
 // Long uninterrupted armoured spars in front of the segmented decks.
@@ -199,11 +192,10 @@ function keystone(f, width, length, seed, accent) {
   }
 }
 
-export function abutments(w, side) {
+export function abutments(w, side, spars) {
   // A staggered split down the whole elevation gives the superstructure
   // one recognisable profile even from the backlit reverse angle.
   const seq = side > 0 ? 3918 : 1421
-  const lag = side > 0 ? 1.37 : 0
   for (const [i, [x, y, z, h, k, width]] of [
     [45.7, -41, 21, 91, 0.103, 7.9],
     [58.2, -47, 58, 84, -0.189, 5.46],
@@ -214,10 +206,7 @@ export function abutments(w, side) {
   ].entries()) {
     const seed = seq + 137 * i
     const u = w.frame(V(x * side, y, z), turn(k * side, Y))
-    const at = towerBreak + lag + 1.671 + Math.abs(z + 29) * 0.041 + dice(seed) * 1.267
-    const spin = V(0.114 * (dice(seed + 16) - 0.561), side * (0.177 * dice(seed + 689) - 0.064), 0.061)
-    const delta = V(side * (4.129 + 2.71 * dice(seed + 14)), -4.172 - 2.1 * dice(seed + 23), 0.073 * (z + 24))
-    w.section('承力脊 ' + side + '/' + i, u.at(), at, delta, spin, 1.154)
+    spars[i] = w.section('承力脊 ' + side + '/' + i)
     keystone(u, width, h, seed, i === 0 || i === 3 ? m.enamel : i % 3 ? m.plate : m.deck)
     for (let s of levels) {
       u.slab(0, 7.926, s * h * 0.356, width * 0.813, 23.771, 5.288, m.iron)
@@ -229,15 +218,7 @@ export function abutments(w, side) {
     const z = [-69, -49, 39, 71][i]
     const u = w.frame(V(94 * side, -27, z), turn((i > 1 ? 0.362 : -0.359) * side, Y))
     const length = 28 + 17.116 * dice(13 + seed)
-    const at = towerBreak + lag + 2.711 + Math.abs(z + 25) * 0.038 + dice(seed + 34)
-    w.section(
-      '桅楼 ' + side + '/' + i,
-      u.at(),
-      at,
-      V(6.1 * side, -2.71, 0.086 * z),
-      V(0.151, -0.121 * side, 0.033),
-      1.146,
-    )
+    w.section('桅楼 ' + side + '/' + i)
     u.slab(0, 0, 0, 22, 26, 23.167, m.iron)
     keystone(u.sub(8 * side, -12, 3), 8.172, length, seed, m.deck)
     for (let j = 0; j < 7; j++) {

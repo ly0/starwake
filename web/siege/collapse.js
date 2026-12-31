@@ -1,7 +1,7 @@
 import { depressurize } from './outgassing.js'
 import { spall } from './spall.js'
 import { incision } from './incision.js'
-import { ringPort } from './ringport.js'
+import { ringPort, severRing } from './ringport.js'
 import { bastion } from './bastion.js'
 import { assemble } from './foundry.js'
 import { foundryLight } from './cladding.js'
@@ -30,6 +30,7 @@ export function facilities(scene, maps, ships) {
     }
   }
   const cut = incision(ring, ships.get('beam').battery.point())
+  severRing(ring, cut)
   const anode = ring.anode.clone().applyQuaternion(ringAngle).add(port)
   const station = install('远潮环港', ring, ringAngle, port, 16.5, 1, cut)
   const citadel = install('星髓天垒', wall, wallAngle, tower, 173, 5.8)

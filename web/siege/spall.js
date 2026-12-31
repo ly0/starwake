@@ -7,10 +7,9 @@ import { X, Y, Z, tau, tracer, pose } from './foundry.js'
 export function detach(part, point, axis, t) {
   pose(part, t)
   const radial = point.clone().sub(part.center).applyQuaternion(part.rotation)
-  const velocity = V()
-    .crossVectors(part.spin, radial)
-    .multiplyScalar(T.MathUtils.clamp((t - part.at) / part.delay, 0, 1))
-    .add(part.instant)
+  const spin =
+    part.angular || part.spin.clone().multiplyScalar(T.MathUtils.clamp((t - part.at) / part.delay, 0, 1))
+  const velocity = V().crossVectors(spin, radial).add(part.instant)
   return {
     p: point.clone().applyQuaternion(part.rotation).add(part.offset),
     axis: axis.clone().applyQuaternion(part.rotation),
@@ -26,8 +25,11 @@ export function vents(grid, angle, center, length) {
   for (const mark of grid.marks) {
     const part = grid.sections[mark.part]
     const test = mark.p.clone().addScaledVector(mark.axis, length)
-    const hit = intersect(test, mark.axis.clone().negate(), 2 * length, mark.part)
+    const hit = mark.exact
+      ? { point: mark.p, normal: mark.axis }
+      : intersect(test, mark.axis.clone().negate(), 2 * length, mark.part)
     if (!hit) continue
+    mark.surface = hit.point
     const normal = hit.normal.clone().lerp(mark.axis, 0.38).normalize()
     function emit(at) {
       const { p, axis, velocity } = detach(part, hit.point, normal, at)
@@ -62,35 +64,35 @@ function population() {
     const cut = mode === 0
     const wall = mode === 2
     const reflected = site.incident?.clone().reflect(axis)
-    const count = cut ? 17 : wall ? 237 : 158
+    const count = cut ? 17 : wall ? 174 : 101
     if (!cut) {
-      // Fine incandescent spray and much larger, irregular cold spall.
-      // The fast material comes out in several narrow families. They
-      // occupy the wall of a cone, not a spherical pressure front.
-      const central = wall ? radius > 21 : radius > 3.1
-      const salvoes = central ? 31 : 7
-      for (let i = 0; i < salvoes; i++) {
+      // A failing valve throws a sheaf of droplets in the exhaust
+      // direction. Sample each parcel at its own departure time.
+      const primary = site.exact && (wall ? radius > 6 : radius > 1)
+      const jets = primary ? 5 : 2
+      for (let i = 0; i < jets; i++) {
         const salt = 603 * key + 127 * i
-        const axis = cone(site.axis, salt, 0.931, 1.277)
-        const duration = (wall ? 4.31 : 1.96) * (0.379 + 1.146 * dice(salt + 1))
-        const speed = (wall ? 28.77 : 8.11) * (0.49 + 1.61 * dice(salt + 9))
-        const start = at + (wall ? 1 : 0.439) * dice(salt + 11) ** 2
-        const probe = site.emit(start)
-        for (let j = 0; j < (central ? 72 : 19); j++) {
+        const onset = (wall ? 0.7 : 0.311) * dice(salt + 11) ** 2
+        const speed = (wall ? 4.83 : 2.71) * (0.55 + 0.731 * dice(salt + 9))
+        const life = (wall ? 2.42 : 1.543) * (0.72 + 0.34 * dice(salt + 1))
+        for (let j = 0; j < (primary ? 113 : 43); j++) {
           const seed = salt + 763 * j
-          const aim = cone(axis, seed, 0.764, 0.031 + 0.188 * dice(salt + 13))
-          const dt = 0.178 * dice(seed + 691)
-          const rate = 0.338 + 0.697 * dice(seed + 2)
-          const size = (wall ? 0.054 : 0.011) * (0.176 + 0.731 * dice(seed + 6) ** 1.77)
-          const vel = aim.multiplyScalar(speed * rate).add(probe.velocity)
-          const p = probe.p.clone().addScaledVector(probe.velocity, dt)
+          const start = at + onset + (wall ? 0.771 : 0.497) * dice(seed + 691)
+          const probe = site.emit(start)
+          const stream = cone(probe.axis, salt, 0.71, 0.773)
+          const aim = cone(stream, seed, 0.763, 0.041 + 0.149 * dice(salt + 13))
+          const scale = dice(seed + 6) ** 1.77
+          const size = (wall ? 0.021 : 0.007) * (0.176 + 0.73 * scale)
+          const vel = aim
+            .multiplyScalar((speed * (0.47 + 0.581 * dice(seed + 2))) / (1 + 0.82 * scale))
+            .add(probe.velocity)
           hot.push(
-            ...p.toArray(),
-            start + dt,
+            ...probe.p.toArray(),
+            start,
             ...vel.toArray(),
-            duration * (0.67 + 0.728 * dice(seed)),
+            life * (0.72 + 0.41 * scale),
             size,
-            0.577 + 0.411 * dice(seed + 4),
+            0.42 + 0.451 * dice(seed + 4),
             1.131,
             1.741,
           )
@@ -99,25 +101,30 @@ function population() {
     }
     for (let index = 0; index < count; index++) {
       const k = key * 1601 + index * 79
-      const plate = !cut ? index % 4 === 0 : index === 0
+      const plate = !cut ? index % 6 === 0 : index === 0
       const delay = cut ? 0 : (plate ? 0.27 : 0.691) * (wall ? 1.84 : 1) * dice(k + 343) ** 1.8
       const release = delay ? site.emit(at + delay) : site
       const specular = cut && index % 3 === 0
       const rim = dice(k + 21) > 0.41 ? 0.713 : dice(k + 14) * 0.837
-      let vector = cone(specular ? reflected : release.axis, k, rim, specular ? 0.533 : 1.24)
+      let vector = cone(specular ? reflected : release.axis, k, rim, specular ? 0.533 : cut ? 1.24 : 0.96)
       // The visible micrometeoroids leave the exposed half space.
       if (vector.dot(release.axis) < 0) vector.reflect(release.axis)
       const mass = dice(k + 5) ** 2.78
-      const speed =
-        (0.39 + 1.47 * (1 - mass) * dice(k + 90) ** 1.131) *
-        (cut ? 3.89 : wall ? 13.667 : 3.71) *
-        (plate ? 0.494 : 1)
+      const scatter = dice(k + 90) ** 1.131
+      const speed = cut
+        ? (0.39 + 1.47 * (1 - mass) * scatter) * 3.89 * (plate ? 0.494 : 1)
+        : plate
+          ? ((0.147 + 0.52 * scatter) * (wall ? 1.91 : 1)) / (1 + 3.16 * mass)
+          : ((0.534 + 2.34 * scatter) * (wall ? 1.54 : 1)) / (1 + 1.36 * mass)
       vector.multiplyScalar(speed).add(release.velocity || velocity)
       const size = plate ? 0.033 + 0.289 * mass : 0.001 + 0.005 * mass
-      const scale = radius * (cut ? (plate ? 0.063 : 0.537) : wall ? 0.64 : 0.792)
-      const life = (0.469 + 1.857 * dice(k + 12)) * (cut ? 0.629 : wall ? 2.93 : 1.32)
+      const scale = cut
+        ? radius * (plate ? 0.063 : 0.537)
+        : Math.min(radius, wall ? 4.73 : 0.84) * (plate ? 0.185 : 0.91)
+      const life = (0.469 + 1.857 * dice(k + 12)) * (cut ? 0.629 : wall ? 1.37 : 0.82)
       const tint = 0.332 + 0.665 * dice(k + 175)
-      const spin = (plate ? 1.847 : 1.17) * (0.473 + 1.639 * dice(k + 883))
+      const spin =
+        (plate ? 1.847 / (1 + mass * (wall ? 5.78 : 2.21)) : 1.17) * (0.473 + 1.639 * dice(k + 883))
       ;(plate ? cold : hot).push(
         ...release.p.toArray(),
         at + delay,
@@ -269,7 +276,7 @@ export function spall(scene, ring, wall, cut) {
       0,
     )
   }
-  for (const site of sites) eject(site, seed++, site.radius, site.at >= towerBreak ? 2 : 1)
+  for (const site of sites) if (!site.cold) eject(site, seed++, site.radius, site.at >= towerBreak ? 2 : 1)
   const fragments = new T.BoxGeometry()
   const vertex = fragments.attributes.position
   for (let i = 0; i < vertex.count; i++) {

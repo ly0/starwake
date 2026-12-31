@@ -259,9 +259,22 @@ export function workshop() {
   const components = [],
     sections = [],
     groups = new Map()
-  const marks = []
+  const marks = [],
+    fittings = [],
+    lines = []
+  function fitting(name, sample) {
+    current = {
+      id: sections.length + fittings.length,
+      name,
+      at: Infinity,
+      sample,
+      rotation: unit.clone(),
+      offset: V(),
+    }
+    fittings.push(current)
+  }
   let current
-  function section(name, center, at, velocity = V(), spin = V(), delay = 0.18) {
+  function section(name, center = V(), at = Infinity, velocity = V(), spin = V(), delay = 0.18) {
     current = {
       id: sections.length,
       name,
@@ -271,7 +284,6 @@ export function workshop() {
       spin: spin.clone(),
       delay,
       instant: V(),
-      step: 0,
       omega: spin.length(),
       axis: spin.clone().normalize(),
       rotation: unit.clone(),
@@ -303,9 +315,6 @@ export function workshop() {
       angle,
       detail,
     )
-  }
-  function mark(p, axis, at, radius, serial = marks.length) {
-    marks.push({ p, axis: axis.normalize(), at, radius, serial, part: current.id })
   }
   function frame(origin, orientation = unit) {
     const at = (x = 0, y = 0, z = 0) => V(x, y, z).applyQuaternion(orientation).add(origin)
@@ -347,7 +356,7 @@ export function workshop() {
       sub: (x, y, z, q = unit) => frame(at(x, y, z), orientation.clone().multiply(q)),
     }
   }
-  return { section, frame, piece, beam, mark, sections, components, groups, marks }
+  return { section, frame, piece, beam, sections, components, groups, marks, fitting, fittings, lines }
 }
 
 // Constant thrust up to release, then constant linear and angular velocity.
@@ -356,20 +365,13 @@ export function coast(age, duration) {
   return age <= 0 ? 0 : age < duration ? (0.5 * age * age) / duration : age - 0.5 * duration
 }
 export function pose(section, t) {
+  if (section.sample) return section.sample(section, t)
   const { center, rotation, axis, omega, offset, velocity, delay } = section
   const seconds = coast(t - section.at, delay)
   if (seconds > 0 && omega > 0) rotation.setFromAxisAngle(axis, omega * seconds)
   else rotation.identity()
-  const change = section.kick || velocity
-  offset.copy(center).applyQuaternion(rotation).negate().add(center).addScaledVector(change, seconds)
-  section.instant.copy(change).multiplyScalar(T.MathUtils.clamp((t - section.at) / delay, 0, 1))
-  for (let i = 0; i < section.step; i++) {
-    const wave = section.history[i]
-    const age = t - wave.at
-    if (age <= 0) break
-    offset.addScaledVector(wave.impulse, coast(age, wave.delay))
-    section.instant.addScaledVector(wave.impulse, Math.min(1, age / wave.delay))
-  }
+  offset.copy(center).applyQuaternion(rotation).negate().add(center).addScaledVector(velocity, seconds)
+  section.instant.copy(velocity).multiplyScalar(T.MathUtils.clamp((t - section.at) / delay, 0, 1))
   return section
 }
 

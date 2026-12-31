@@ -50,6 +50,8 @@ const shadow =
 const io = `
   centroid varying vec3 restPoint,localPoint,face,panel,panelNormal;
   centroid varying vec3 state,viewOffset,restNormal,plateCoord;
+  flat varying vec4 ruptureA,ruptureB;
+  flat varying vec2 radiance;
 `
 const vertex =
   transform +
@@ -65,6 +67,9 @@ const vertex =
     restNormal=normalize(mat3(instanceMatrix)*(normal/(scale*scale)));
     face=spin(q,restNormal);
     state=vec3(work.yz,d.w);
+    ruptureA=texelFetch(joints,ivec2(2,int(work.x+.5)),0);
+    ruptureB=texelFetch(joints,ivec2(3,int(work.x+.5)),0);
+    radiance=texelFetch(joints,ivec2(4,int(work.x+.5)),0).xy;
     vec4 eye=modelViewMatrix*vec4(localPoint,1.);
     viewOffset=-eye.xyz;
     gl_Position=projectionMatrix*eye;
@@ -283,7 +288,7 @@ const fragment =
     metal=clamp(metal+.341*chip-.21*gap,0.,.964);
 
     vec3 lamps=vec3(0.);
-    float power=1.-smoothstep(-.084,.04+.51*seed,state.z);
+    float power=1.-smoothstep(0.,.077+.51*seed,state.z);
     if(type==8)lamps=vec3(.361,1.181,2.02);
     if(type==9)lamps=vec3(2.241,1.004,.277);
     if(type==10)lamps=vec3(2.224,.102,.057)*(.611+.387*sin(4.71*clockTime+seed));
@@ -295,10 +300,29 @@ const fragment =
       albedo*=1.-.743*recess;
     }else if(type==7||type==0)lamps=gallery*.094*inset;
 
-    float elapsed=max(0.,state.z);
-    float scorched=smoothstep(-.117,.739,state.z);
-    float ashFront=smoothstep(.36,.679,noise+.103*scorched);
-    albedo*=1.-scorched*(.146+.49*ashFront);
+    // Power trips through the feeder. Heat stays at the actual
+    // rupture and on the newly exposed faces, in rest coordinates.
+    float d1=length(restPoint-ruptureA.xyz)/max(.001,ruptureA.w);
+    float d2=length(restPoint-ruptureB.xyz)/max(.001,ruptureB.w);
+    float radius=min(d1,d2);
+    float embers=0.;
+    if(radius<2.4){
+      // Keep a continuous temperature field across adjacent panels.
+      // Groove lips and service pipes remain hotter than ceramic skins.
+      vec3 coord=restPoint/grid;
+      float sootField=textureLod(gas,coord*.149+.019*ash,0.).r;
+      float fleck=textureLod(gas,coord*.683+.064*sootField,0.).r;
+      float scorch=.63*sootField+.37*fleck;
+      float warped=radius+.741*(.48-scorch)+.127*(.5-scratch);
+      float blister=1.-smoothstep(.45,1.88,warped);
+      float edge=1.-smoothstep(.026,.131,abs(scorch-.551));
+      float crack=smoothstep(.377,.791,scorch+.077*scratch+.201*gap);
+      float seamHeat=.093+gap*.283+seam*.256+.334*edge;
+      float exposed=type==13?.968:(type==15||type==16?.428:.044)+.71*seamHeat;
+      embers=(d1<d2?radiance.x:radiance.y)*exposed*crack*(1.-smoothstep(.276,1.55,warped));
+      albedo*=1.-blister*(.166+.427*smoothstep(.32,.628,scorch));
+      rough=mix(rough,.83,blister*.46);
+    }
     float heat=0.;
     #ifdef ABLATION
     if(clockTime>64.&&clockTime<82.){
@@ -340,9 +364,7 @@ const fragment =
     #endif
     // Cavity faces glow through ruptured seams. Cold exterior plates
     // retain their directional illumination as they tumble.
-    float melt=scorched*exp(-elapsed*.321);
-    float embers=smoothstep(.534,.851,noise+gap*.137)*melt*(type==13?1.:.113*gap);
-    outgoingLight+=vec3(.94,.052,.003)*embers+vec3(3.611,1.05,.171)*embers*embers;
+    outgoingLight+=vec3(2.43,.173,.003)*embers+vec3(4.59,1.43,.194)*embers*embers;
     outgoingLight+=heat*vec3(1.497,.037,.002)+heat*heat*vec3(6.111,1.394,.123);
     float depthKm=length(viewOffset);
     float veil=1.-exp2(-.0036*max(0.,depthKm-31.));
@@ -356,8 +378,9 @@ const fragment =
 // Render a station's own depth from the star. The same joint texture
 // drives the beauty and shadow passes. Cache static maps across frames.
 export function foundryLight(grid, maps, angle, extent, scale, incision) {
-  const data = new Float32Array(grid.sections.length * 8)
-  const joints = new T.DataTexture(data, 2, grid.sections.length, T.RGBAFormat, T.FloatType)
+  const bodies = [...grid.sections, ...grid.fittings]
+  const data = new Float32Array(bodies.length * 20)
+  const joints = new T.DataTexture(data, 5, bodies.length, T.RGBAFormat, T.FloatType)
   const key = V(0.771, 0.205, -0.61).normalize()
   const resolution = 2048
   const camera = new T.OrthographicCamera(-extent, extent, extent, -extent, 0.001, 4 * extent)
@@ -414,16 +437,26 @@ export function foundryLight(grid, maps, angle, extent, scale, incision) {
     uniforms.clockTime.value = t
     if (high && !sky.isReady()) {
       data.fill(0)
-      for (const part of grid.sections) data[8 * part.id + 3] = 1
+      for (const part of bodies) data[20 * part.id + 3] = 1
       joints.needsUpdate = true
       sky.bake(renderer, scene)
     }
-    for (const part of grid.sections) {
-      const k = part.id * 8
+    for (const part of bodies) {
+      const k = part.id * 20
       pose(part, t)
       part.rotation.toArray(data, k)
       part.offset.toArray(data, k + 4)
-      data[k + 7] = t - part.at
+      data[k + 7] = Math.max(-1, t - part.at)
+    }
+    // Both lips of a split can be visible from an oblique angle.
+    for (const site of grid.marks) {
+      if (site.cold) continue
+      const k = site.part * 20 + 8 + site.slot
+      const age = Math.max(0, t - site.at)
+      const source = site.surface || site.p
+      source.toArray(data, k)
+      data[k + 3] = site.radius * T.MathUtils.smoothstep(age, 0, 0.246)
+      data[site.part * 20 + 16 + site.slot / 4] = age > 0 ? Math.exp(-age * (scale > 2 ? 0.117 : 0.186)) : 0
     }
     joints.needsUpdate = true
     uniforms.shadowStep.value = high ? 1 / resolution : 0

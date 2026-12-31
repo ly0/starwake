@@ -15,7 +15,8 @@ import {
 } from '../web/siege/course.js'
 import { workshop, assemble, finish, pose, coast, tracer } from '../web/siege/foundry.js'
 import { incision } from '../web/siege/incision.js'
-import { ringPort } from '../web/siege/ringport.js'
+import { rotateTensor } from '../web/siege/momentum.js'
+import { ringPort, severRing } from '../web/siege/ringport.js'
 import { bastion } from '../web/siege/bastion.js'
 import { vents, detach } from '../web/siege/spall.js'
 import { aperture } from '../web/siege/singularity.js'
@@ -57,35 +58,87 @@ assert(Math.abs(coast(2.6, 0.6) - coast(1.6, 0.6) - 1) < 1e-12)
 
 const ring = ringPort(),
   wall = bastion()
+const pivot = blade.clone().add(V(14.24 * (0.592 - 1.54 * 0.049)))
+const score = incision(ring, pivot)
+severRing(ring, score)
 for (const [model, angle, origin, reach, when] of [
   [ring, ringAngle, port, 32, portBreak],
   [wall, wallAngle, tower, 330, towerBreak],
 ]) {
   const sites = vents(model, angle, origin, reach)
   const mass = model.sections.reduce((n, b) => n + b.mass, 0)
+  const { links } = model.score
+  const budget = links.reduce((sum, e) => sum + e.work, 0)
+  assert.equal(links[0].at, when)
+  assert(links.at(-1).at - when > (model === ring ? 4 : 10))
   const times = new Set([when - 0.61, when + 23, when + 0.03, when + 1.12, when + 13])
-  for (const s of model.sections) for (const f of [0, 0.47, 1, 2]) times.add(s.at + f * s.delay)
+  for (const link of links) {
+    const { at, ticks, work, leaf, support, free, back, impulse, transferred } = link
+    assert(work > 0 && impulse > 0 && transferred <= work * 1.000001)
+    assert(free.members.includes(leaf) && back.members.includes(support))
+    assert(Math.abs(free.mass + back.mass - free.parent.mass) < mass * 1e-10)
+    for (const f of [0, 0.17, 0.47, 1, 2]) times.add(at + (f * ticks) / 60)
+    // A new fragment inherits both the velocity and pose of the
+    // assembly up to the instant its last connection fails.
+    for (const part of [leaf, support]) {
+      const before = detach(part, link.point, V(1, 0), at - 1e-7)
+      const after = detach(part, link.point, V(1, 0), at)
+      near(before.p, after.p, 1e-6)
+      near(before.velocity, after.velocity, 1e-6)
+      near(before.axis, after.axis, 1e-6)
+    }
+  }
+  for (let i = 0; i < 533; i++) times.add(when + ((i * 71) % 533) * 0.0379)
   for (const t of times) {
     const linear = V(),
       angular = V(),
       shift = V()
+    let kinetic = 0
     for (const s of model.sections) {
       pose(s, t)
       const c = s.center.clone().applyQuaternion(s.rotation).add(s.offset)
       linear.addScaledVector(s.instant, s.mass / mass)
       angular.addScaledVector(V().crossVectors(c, s.instant), s.mass / mass)
-      const thrust = T.MathUtils.clamp((t - s.at) / s.delay, 0, 1)
-      angular.addScaledVector(s.spin, (s.inertia * thrust) / mass)
+      const moment = rotateTensor(V(), s.rotation, s.tensor, s.angular)
+      angular.addScaledVector(moment, 1 / mass)
+      kinetic += 0.5 * (s.instant.lengthSq() * s.mass + moment.dot(s.angular))
       shift.addScaledVector(c.sub(s.center), s.mass / mass)
-      if (t >= s.at + s.delay) near(s.instant, s.velocity)
+      assert(s.instant.length() < (model === ring ? 0.64 : s === links[0].leaf ? 3.2 : 1.45))
     }
     near(linear, V(), 1e-8)
     near(angular, V(), 1e-8)
     near(shift, V(), 1e-8)
+    assert(kinetic >= 0 && kinetic <= budget * 1.0001)
+    if (t < when) assert(kinetic < 1e-16)
+    if (t > when + 19) assert(kinetic > budget * 0.93)
+  }
+  const intact = model.bodies.reduce(
+    (largest, b) => (b.end === model.score.limit && b.mass > largest.mass ? b : largest),
+    { mass: 0 },
+  )
+  assert(intact.mass > model.mass * (model === ring ? 0.7 : 0.97))
+  if (model === ring) {
+    const { rim, covers } = model.hub
+    const { spoke, ring: band, dock } = rim[14]
+    const hit = new Set(score.contacts.map((h) => h.part))
+    assert(band.body.first >= 120)
+    assert(dock.body.first > band.body.parent.first)
+    assert(spoke.body.first >= 90)
+    for (const { part } of covers) assert.equal(part.body !== spoke.body, hit.has(part.id))
+    for (const [i, bay] of rim.entries()) {
+      if (i >= 13 && i <= 15) continue
+      assert.equal(bay.ring.body, intact)
+      assert.equal(bay.dock.body, intact)
+      assert.equal(bay.ring.at, Infinity)
+    }
+    assert(pose(links[0].leaf, when + 1).instant.length() < 0.08)
+    assert(pose(links[1].leaf, when + 5).instant.length() > 0.23)
+  } else {
+    for (const s of model.sections) if (/^(主塔|质量导轨|船坞)/.test(s.name)) assert.equal(s.body, intact)
   }
   assert(sites.length > 10)
   assert.equal(sites.length, model.marks.length)
-  assert(model.sections.every((s) => s.at >= when && s.delay > 0))
+  assert(model.sections.every((s) => s.at >= when && s.tensor.determinant() > 0))
   for (const site of sites) {
     near(site.p, site.emit(site.at).p)
     assert(Math.abs(site.axis.length() - 1) < 1e-6)
@@ -96,12 +149,71 @@ for (const [model, angle, origin, reach, when] of [
   assert(mesh.children.length < 48)
   console.log('Foundry', mesh.userData, model.sections.length, 'sections', sites.length, 'vents')
 }
+
+// A bank of telescoping lines crosses both sides of each shear plane.
+// No stretching or pre-recorded vent timer: measure actual pin distance.
+for (const model of [ring, wall]) {
+  assert.equal(model.lines.length, model === ring ? 6 : 8)
+  assert.equal(model.fittings.length, model.lines.length * 2)
+  for (const [index, line] of model.lines.entries()) {
+    const { from, to, x, y, at, stroke } = line
+    const a = model.fittings[index * 2],
+      b = model.fittings[index * 2 + 1]
+    const world = (v, body) => v.clone().applyQuaternion(body.rotation).add(body.offset)
+    const axis = y.clone().sub(x).normalize()
+    const pin = x.clone().addScaledVector(axis, 0.866 * x.distanceTo(y))
+    const socket = y.clone().addScaledVector(axis, -stroke + 0.866 * x.distanceTo(y))
+    for (const dt of [0, 1, 0.04, -0.07, -0.003, 0]) {
+      const t = at + dt
+      pose(from, t)
+      pose(to, t)
+      pose(a, t)
+      pose(b, t)
+      const u = world(x, from),
+        v = world(y, to)
+      near(world(x, a), u)
+      near(world(y, b), v)
+      if (dt <= 0) {
+        near(axis.clone().applyQuaternion(a.rotation), v.clone().sub(u).normalize())
+        near(axis.clone().applyQuaternion(b.rotation), v.clone().sub(u).normalize())
+      }
+      if (dt === 0) near(world(pin, a), world(socket, b))
+      if (dt < 0) assert(u.distanceTo(v) < stroke)
+      if (dt > 0) assert(u.distanceTo(v) > stroke)
+    }
+  }
+  for (const mark of model.marks.filter((s) => s.cold)) {
+    assert(model.lines.some((l) => l.at === mark.at && l.from.id === mark.part))
+  }
+}
+console.log('PASS finite joint work, intact load paths, timed bearings and measured valve stroke')
+
+// The core penetrates the plug first. The plug then coasts straight
+// down the bore while the lock recoils and the guideway stays linked.
+const [slug, outer, central] = wall.score.links
+const airlock = outer.leaf
+assert.equal(slug.support, airlock)
+near(slug.point, V(0, -35, -29))
+for (let i = 0; i <= 1200; i++) {
+  const t = towerBreak + i / 60
+  const s = pose(slug.leaf, t)
+  const p = s.center.clone().applyQuaternion(s.rotation).add(s.offset)
+  const q = pose(central.leaf, t)
+  const local = p.clone().sub(q.offset).applyQuaternion(q.rotation.clone().invert())
+  if (local.y <= 6.1) assert(Math.hypot(local.x, local.z + 29) < 0.15)
+  if (i === 1200) {
+    assert(local.y > 6.1)
+    const lock = pose(airlock, t)
+    assert(lock.center.clone().applyQuaternion(lock.rotation).add(lock.offset).y < lock.center.y - 7)
+  }
+}
+
 const source = aperture.clone().sub(tower).applyQuaternion(wallAngle.clone().invert())
 const target = altar.clone().sub(tower).applyQuaternion(wallAngle.clone().invert())
-near(tracer(wall)(source, target.clone().sub(source)).point, target)
+const impact = tracer(wall)(source, target.clone().sub(source))
+near(impact.point, target)
+assert.equal(impact.part, slug.leaf.id)
 
-const pivot = blade.clone().add(V(14.24 * (0.592 - 1.54 * 0.049)))
-const score = incision(ring, pivot)
 const mesh = assemble(ring, new T.MeshBasicMaterial({ side: T.DoubleSide }))
 mesh.updateMatrixWorld()
 const ray = new T.Raycaster()

@@ -1,4 +1,5 @@
-import { balance } from './momentum.js'
+import { pipelines } from './couplers.js'
+import { fracture } from './momentum.js'
 import { V, dice, portBreak } from './course.js'
 import { workshop, finish as m, turn, X, Y, tau } from './foundry.js'
 
@@ -103,7 +104,7 @@ function refinery(f, i) {
 
 // The near girder is a transfer spine. The rest carry a staggering of
 // tension trusses and return pipes, leaving real gaps all the way through.
-function viaduct(w, f, i) {
+function viaduct(w, f, i, covers) {
   const wide = i % 4 === 2
   f.slab(6.506, 0, -0.084, 7.08, wide ? 0.846 : 0.46, 0.67, m.cut)
   f.slab(6.293, 0, 0.283, 6.667, wide ? 0.87 : 0.56, 0.356, m.deck)
@@ -162,21 +163,9 @@ function viaduct(w, f, i) {
     // leaves per service hatch. Their broken fasteners are exposed.
     if (i !== 14) continue
     for (let j = 0; j < 11; j++) {
-      const key = j * 133 + 116 * s
       const x = 3.81 + 0.471 * j
       const b = f.sub(x, 0.183 * s, 0.531)
-      w.section(
-        '检修板 ' + s + '/' + j,
-        b.at(),
-        portBreak + 0.019 * j + 0.116 * dice(key),
-        f.dir(
-          0.317 + 0.751 * dice(key + 3),
-          s * (0.291 + 0.951 * dice(key + 14)),
-          0.571 + 1.553 * dice(key + 44),
-        ),
-        f.dir(s * (0.47 + 1.71 * dice(key + 75)), 0.49 * Math.sin(key), 0.767 * Math.cos(key)),
-        0.096,
-      )
+      covers.push({ side: s, j, part: w.section('检修板 ' + s + '/' + j) })
       b.slab(0, 0, 0, 0.449, 0.361, 0.174, j % 3 ? m.plate : m.enamel)
       b.slab(0, -0.039 * s, 0.079, 0.391, 0.24, 0.027, m.iron)
       b.slab(0.027, 0.11 * s, 0.087, 0.28, 0.06, 0.043, m.louvre)
@@ -190,7 +179,7 @@ function viaduct(w, f, i) {
   }
 }
 
-function spindle(w) {
+function spindle(w, levels) {
   const base = w.frame(V())
   const heights = [-7.48, -5.34, -3.985, -2.81, -1.39, 0, 1.56, 2.89, 4.13, 5.6, 7.27]
   const radii = [1.06, 1.49, 2.19, 2.877, 3.287, 3.518, 3.176, 2.66, 2.434, 2.068, 1.563]
@@ -198,51 +187,24 @@ function spindle(w) {
     const z = heights[i],
       r = radii[i]
     const h = ((heights[i + 1] ?? 9.1) - (heights[i - 1] ?? -9.7)) * 0.5
-    const a = 0.213 + 2.39 * i
     const s = z < 0 ? -1 : 1
-    const delay = Math.abs(z) * 0.126 + 0.146 * dice(273 + i)
-    const axial = V(Math.sin(a) * 0.451, Math.cos(a) * 0.452, s * (0.937 + Math.abs(z) * 0.135))
-    const twist = V(-0.173 * Math.cos(a), 0.125 * Math.sin(a), s * 0.216)
     const tip = i === 0 || i === 10
-    if (tip) w.section('端盖 ' + i, V(0, 0, z), portBreak + delay, axial, twist, 0.388)
-    // Joints are staggered between the pressure decks. In particular a
-    // ruptured hub splits along its seams, never into a stack of washers.
-    let unit
+    const row = (levels[i] = [])
+    if (tip) row.push(w.section('端盖 ' + i))
+    // The circumferential joints are staggered between decks.
     for (let index = 0; index < 24; index++) {
       const k = (index + 15) % 24
       const f = w.frame(V(0, 0, z), turn(k * sector))
       const stops = i % 2 ? [0, 5, 13, 19, 24] : [0, 9, 15, 24]
       if (!tip && stops.includes(index)) {
         const next = stops[stops.indexOf(index) + 1]
-        const key = 377 * i + 29 * k
-        const arc = f.sub(0, 0, 0, turn(0.5 * (next - index - 1) * sector))
-        const lag = i === 5 && next === 24 ? 0 : delay + 0.268 * dice(key + 81)
-        const drift = arc.dir(
-          0.859 + 0.662 * dice(key),
-          0.51 * (dice(key + 31) - 0.5),
-          s * 0.63 * (dice(key + 76) - 0.57),
-        )
-        const roll = arc.dir(
-          0.531 * (dice(key + 337) - 0.5),
-          0.473 * (dice(key + 137) - 0.5),
-          0.412 * (dice(key + 58) - 0.5),
-        )
-        unit = w.section(
-          '轴井 ' + i + (next === 24 ? '' : '/' + k),
-          arc.at(r * 0.762),
-          portBreak + lag,
-          drift.add(axial),
-          roll.add(twist),
-          0.214 + 0.247 * dice(key + 33),
-        )
+        row.push(w.section('轴井 ' + i + (next === 24 ? '' : '/' + k)))
       }
       f.arc(0.774 * r, 0, r * 0.309, h * 1.128, sector * 0.997, m.cut)
       f.arc(0.917 * r, 0.382 * h, r * 0.163, 0.121, sector * 0.996, m.iron)
       f.arc(0.914 * r, -0.419 * h, r * 0.132, 0.118, sector * 0.998, m.nickel)
       f.slab(0.639 * r, 0, 0.049, r * 0.173, r * 0.106, h * 1.184, k % 3 ? m.deck : m.copper)
       f.line([0.617 * r, 0.034 * r, h * 0.37], [0.614 * r, 0.168 * r, -0.373 * h], 0.071, m.pipe, true)
-      if ((i === 5 || i === 9 || i === 2) && k === 14)
-        w.mark(f.at(r * 0.984, 0, 0.279), f.dir(1, -0.261, s * 0.34), unit.at + 0.007, i === 5 ? 3.34 : 1.82)
       const stock = grey[(i + Math.floor(k * 0.5)) % 8]
       if (i === 8 && k % 4 === 2)
         f.slab(
@@ -316,22 +278,68 @@ function spindle(w) {
   }
 }
 
+// These are the opposing faces of a load joint. The broken ends are
+// normally hidden under the joint cover. Both halves carry their own
+// shear keys, cable tails and torn coolant tubes when they separate.
+function flange(f, side, seed) {
+  const rack = f.sub(0, 0, 0, turn(side * sector * 0.5))
+  for (let k = 0; k < 10; k++) {
+    const z = (k - 4.5) * 0.173
+    const node = rack.sub(10.087, -side * 0.068, z)
+    const nick = dice(seed + k)
+    node.slab(-0.032, 0, 0, 1.264, 0.127, 0.163, m.deck)
+    node.line([-0.451, 0.074 * side, -0.051], [0.39, 0.074 * side, 0.046], 0.061, m.cut)
+    node.box(-0.432, 0.057 * side, 0, 0.148, 0.067, 0.122, m.copper)
+    node.box(0.463, 0.057 * side, 0.01, 0.169, 0.043, 0.121, m.iron)
+    if (k % 2 === Number(side > 0)) {
+      node.line(
+        [-0.17, 0, 0],
+        [-0.163 + 0.071 * nick, side * (0.126 + 0.21 * nick), 0.024],
+        0.049,
+        m.pipe,
+        true,
+      )
+      node.line([0.18, 0, 0], [0.249, side * (0.168 + 0.113 * nick), -0.027], 0.039, m.cut, true)
+    }
+  }
+}
+
+function bearing(f, j) {
+  const sign = j === 0 ? 1 : -1
+  for (let i = 0; i < 48; i++) {
+    const u = f.sub(0, 0, 0.825 * sign, turn((tau * i) / 48))
+    const d = dice(i * 59 + 111)
+    u.slab(1.195, 0, -0.173 * sign, 0.794, 0.129, 0.393, m.deck)
+    u.slab(1.31, 0, 0.014 * sign, 0.621, 0.117, 0.137, m.cut)
+    u.line([1.532, 0, -0.46 * sign], [1.61, 0, 0.046 * sign], 0.084, m.copper, true)
+    u.line([1.056, 0, -0.19 * sign], [1.121, 0, (0.084 + 0.31 * d) * sign], 0.043, m.iron, true)
+    if (j === i % 2) {
+      u.line([1.724, 0, -0.556 * sign], [1.718, 0.041, 0.022 * sign], 0.078, m.pipe, true)
+      u.line(
+        [1.718, 0.041, 0.022 * sign],
+        [1.701 - 0.154 * d, 0.073, (0.194 + 0.381 * d) * sign],
+        0.047,
+        m.cut,
+        true,
+      )
+    }
+  }
+}
 export function ringPort() {
   const w = workshop()
-  spindle(w)
+  const levels = [],
+    covers = [],
+    core = [],
+    rim = []
+  w.hub = { levels, covers, core, rim }
+  spindle(w, levels)
   // Return leads, deck plating and the inner reactor surviving behind
   // the armoured belt become visible when it opens.
   for (let j = -3; j <= 3; j++) {
     const z = j * 1.654
     const f = w.frame(V(0, 0, z))
-    const u = w.section(
-      '堆芯 ' + j,
-      f.at(),
-      portBreak + 0.122 * Math.abs(j),
-      V(0.129 * Math.cos(j), 0.18 * Math.sin(j), j * 0.623),
-      V(j * 0.052, 0.361, j * 0.129),
-      0.367,
-    )
+    core[j + 3] = w.section('堆芯 ' + j)
+    if (j === 0 || j === 1) bearing(f, j)
     f.tank(0, 0, 0, 1.51, 1.51, 1.81, m.cut)
     f.hoop(0, 0, 0.25, 1.661, 1.661, 0.618, m.louvre)
     for (let k = 0; k < 14; k++) {
@@ -339,35 +347,17 @@ export function ringPort() {
       b.slab(0.814, 0, -0.147, 0.387, 0.21, 1.317, k % 3 ? m.iron : m.nickel)
       b.line([0.86, 0, 0.291], [0.696, 0, 1.44], 0.124, m.copper, true)
     }
-    if (j === 0) w.mark(f.at(-0.84, 0, 0.01), V(-1, -0.6, 0.2), u.at + 0.043, 4.11)
   }
   for (let i = 0; i < 24; i++) {
     const f = w.frame(V(), turn(sector * i))
     const seed = dice(7819 + i * 211)
-    const sign = i % 2 ? 1 : -1
-    const crossed = Math.min(Math.abs(14 - i), 24 - Math.abs(14 - i))
-    // The severed radial and a second stress wave travelling outwards
-    // from the core release different quadrants at different times.
-    const arrival = Math.min(0.078 + crossed * 0.208, 1.24 + 0.93 * dice(i + 182)) + 0.11 * seed
-    const kick = f.dir(
-      0.721 + 0.862 * seed,
-      (dice(i + 941) - 0.5) * 1.773,
-      sign * (0.218 + dice(18 + i) * 0.879),
-    )
-    const spin = f.dir(0.124 * sign, dice(i + 892) * 0.391 - 0.19, 0.155 * Math.sin(371 + i * 91))
+    const bay = (rim[i] = {})
     if (i % 2 === 0) {
-      const u = w.section(
-        '辐条 ' + i,
-        f.at(6.43),
-        portBreak + 0.228 + 0.641 * seed,
-        kick.clone().multiplyScalar(0.89),
-        spin,
-        0.277,
-      )
-      if (i % 4 === 2) w.mark(f.at(8.903, 0, 1.13), f.dir(-0.36, -0.431, 1), u.at, 0.74)
-      viaduct(w, f, i)
+      bay.spoke = w.section('辐条 ' + i)
+      viaduct(w, f, i, covers)
     }
-    const skin = w.section('环段 ' + i, f.at(10.38), portBreak + arrival, kick, spin, 0.351)
+    bay.ring = w.section('环段 ' + i)
+    if (i >= 12 && i <= 16) for (const side of both) flange(f, side, i * 579)
     f.arc(10.147, 0, 1.329, 1.887, sector * 0.999, m.cut)
     f.arc(9.471, 0.135, 0.425, 1.224, sector * 0.991, m.city)
     f.arc(9.149, -0.843, 0.297, 0.25, sector * 0.99, m.nickel)
@@ -385,35 +375,14 @@ export function ringPort() {
       p.box(9.997, 0, 1.092, 0.244, 0.241, 0.023, m.well, true)
       for (let q = 0; q < 5; q++) p.box(9.902 + q * 0.045, 0, 1.109, 0.013, 0.268, 0.027, m.nickel, true)
     }
-    if (i % 4 === 0 || i === 14)
-      w.mark(f.at(9.46, 0.871, 0.723), f.dir(-0.49, sign * 0.3, 1), skin.at + 0.012, 1.27 + 0.524 * seed)
-    const block = w.section(
-      '泊位 ' + i,
-      f.at(11.44, 0, 0.154),
-      skin.at + 0.19 + 0.187 * seed,
-      kick.clone().add(f.dir(0.282, -sign * 0.249, sign * 0.327)),
-      spin.clone().multiplyScalar(-1.431),
-      0.354,
-    )
+    bay.dock = w.section('泊位 ' + i)
     if (i % 6 === 1 || i % 6 === 4) refinery(f, i)
     else if (i % 4 === 3) radiators(f, i)
     else berth(f, i, seed)
-    if (i % 6 === 1 || i === 16 || i === 14)
-      w.mark(f.at(11.55, 0.603, 1.07), f.dir(0.833, 0.326, 0.879), block.at + 0.038, 1.81 + 0.792 * seed)
     // A lower, staggered maintenance tramway. Habitats are serviced by
     // physically continuous angled linkages, not suspended in empty space.
     const u = f.sub(0, 0, 0, turn(sector * 0.5))
-    w.section(
-      '回流带 ' + i,
-      u.at(8.154, 0, -2.37),
-      skin.at + 0.53,
-      kick
-        .clone()
-        .multiplyScalar(0.79)
-        .add(f.dir(0.1, 0.087, -0.51)),
-      spin.clone().multiplyScalar(1.33),
-      0.42,
-    )
+    bay.rail = w.section('回流带 ' + i)
     u.arc(8.227, -2.37, 0.78, 0.627, sector * 0.992, m.city)
     u.arc(8.475, -2.797, 0.438, 0.181, sector * 0.994, m.plate)
     u.arc(7.788, -2.417, 0.189, 0.243, sector * 0.993, m.nickel)
@@ -423,5 +392,156 @@ export function ringPort() {
       u.slab(8.148, s * 0.352, -2.83, 0.761, 0.541, 0.36, m.louvre)
     }
   }
-  return balance(w)
+  return w
+}
+
+// A cut from the berth to the hub severs only the feed through bay 14.
+// The axial pressure bulkhead takes the first load. The tear runs back
+// along the damaged conduit, then round the rim. Distances are km and
+// speeds are effective stress-front speeds, including joint compliance.
+export function severRing(w, cut) {
+  const { levels, covers, core, rim } = w.hub
+  const { release, vent, solve } = fracture(w, portBreak)
+  const path = new Map()
+  for (const h of cut.contacts) {
+    const hits = path.get(h.part) || []
+    hits.push(h)
+    path.set(h.part, hits)
+  }
+  const hit = cut.ray(portBreak).h
+  const broken = w.sections[hit.part]
+  const at = (p) => portBreak + p.distanceTo(hit.point) / 3.74
+  const radial = w.frame(V(), turn(14 * sector))
+  const point = radial.at,
+    dir = radial.dir
+  const { spoke, ring, dock } = rim[14]
+  const crown = [broken, ...levels.slice(6).flat(), ...core.slice(4)]
+  // A blowout at the thrust bearing lifts the whole upper drum. The
+  // opposite rim and the intact eleven load paths share the recoil.
+  release(crown, core[3], point(1.34, 0, 0.81), dir(0.048, -0.11, 1), portBreak, 2.73, 1.06)
+  for (const part of crown) part.at = at(part.center) + 0.17
+  vent(broken, hit.point, hit.normal, portBreak, 1.89, true)
+  const bearingPoint = point(1.61, 0, 0.831)
+  vent(core[3], bearingPoint, dir(1, -0.24, 0.11), at(bearingPoint) + 0.86, 1.13)
+  vent(core[4], point(1.61, 0, 0.839), dir(0.93, 0.31, -0.12), at(bearingPoint) + 2.99, 1.319)
+  vent(levels[6][0], point(2.98, 0.49, 1.16), dir(0.94, 0.12, 0.41), at(point(3, 0.49, 1.16)) + 0.31, 0.46)
+  vent(
+    levels[4][2],
+    point(3.12, -0.43, -1.17),
+    dir(1, -0.3, -0.48),
+    at(point(3.12, -0.43, -1.17)) + 0.61,
+    0.57,
+  )
+  // Only hatch leaves actually scored by the sweep lose their bolts.
+  const web = [spoke]
+  for (const { part, side, j } of covers) {
+    const contacts = path.get(part.id)
+    if (!contacts) {
+      web.push(part)
+      continue
+    }
+    const x = 3.81 + 0.471 * j
+    const joint = point(x, 0.247 * side, 0.476)
+    const start = at(joint) + 0.085
+    const normal = dir(0.029, 0.28 * side, 1)
+    const spent = 0.00156 + 0.000112 * Math.min(contacts.length, 16)
+    release(part, spoke, joint, normal, start, 0.217, spent)
+    if (j === 1 || j === 4 || j === 7) {
+      const h = contacts[Math.floor(contacts.length * 0.5)]
+      vent(part, h.point, h.normal, start, 0.21, true)
+    }
+  }
+  const clamp = point(9.43, 0, 0.042)
+  const arrival = at(clamp)
+  // The busted feed truss folds below the ring. Its uncut panels and
+  // equipment cabin remain attached, even after the last clamp parts.
+  release(web, ring, point(8.64, -0.08, -0.19), dir(-0.034, 0.09, -1), arrival + 0.13, 1.348, 0.204)
+  for (const part of web) part.at = at(part.center) + 0.12
+  vent(spoke, point(8.903, 0, 1.13), dir(-0.31, 0.17, 1), arrival - 0.07, 0.69)
+  vent(spoke, point(5.98, -0.31, -0.837), dir(0.13, -0.25, -1), at(point(5.98, -0.31, -0.837)) + 0.61, 0.48)
+  // Saddle bolts part first. The dock pulls away with the rim, then
+  // tears free from it with the rotation accumulated up to that instant.
+  const left = rim[13],
+    right = rim[15]
+  const saddle = release(
+    [ring, dock],
+    right.ring,
+    point(9.94, 0.59, 0.23),
+    dir(1, 0.038, 0.397),
+    arrival + 0.62,
+    1.93,
+    0.593,
+  )
+  vent(ring, point(9.72, 0.91, 0.92), dir(0.12, 0.17, 1), saddle.at, 0.726)
+  vent(ring, point(9.57, -1.08, -0.93), dir(-0.38, -0.29, -1), saddle.at + 0.318, 0.573)
+  const rail = release(
+    [left.rail, rim[14].rail],
+    left.ring,
+    point(9.388, -0.9, -1.24),
+    dir(-0.032, -0.24, -1),
+    arrival + 0.35,
+    1.44,
+    0.108,
+  )
+  vent(left.rail, point(8.27, -1.09, -2.71), dir(0.32, -0.081, -1), rail.at + 0.083, 0.443)
+  const lock = release(
+    dock,
+    ring,
+    point(10.561, -0.18, 0.02),
+    dir(1, -0.127, -0.191),
+    saddle.at + 1.72,
+    1.41,
+    0.167,
+  )
+  vent(dock, point(11.55, 0.603, 0.58), dir(0.718, 0.24, 0.48), lock.at + 0.03, 0.82)
+  for (const side of both) {
+    const i = 14 + side
+    const bay = w.frame(V(), turn(i * sector))
+    const seam = bay.at(10.12, -side * 1.201, 0.69)
+    const t = arrival + 0.89 + (10.12 * sector) / 3.48 + (side > 0 ? 0.38 : 0)
+    const peel = release(
+      [rim[i].ring, rim[i].dock],
+      rim[i + side].ring,
+      bay.at(10.31, side * 0.81, 0.07),
+      bay.dir(0.42, 0, side),
+      t,
+      2.65,
+      0.171,
+    )
+    vent(rim[i].ring, seam, bay.dir(0.16, -side * 0.35, 1), peel.at, 0.531)
+    rim[i].dock.at = peel.at + 0.53
+  }
+  solve()
+  const connect = pipelines(w)
+  for (const side of both) {
+    connect(
+      spoke,
+      point(8.81, 0.483 * side, 0.946),
+      ring,
+      point(9.89, 0.611 * side, 1.131),
+      dir(0, 0, 1),
+      0.106,
+      side > 0 ? 0.612 : 0,
+    )
+    connect(
+      ring,
+      point(10.18, 0.926 * side, 1.036),
+      dock,
+      point(11.31, 0.96 * side, 0.62),
+      dir(0, 0, 1),
+      0.113,
+      side < 0 ? 0.67 : 0,
+    )
+    const edge = w.frame(V(), turn((14 + 0.5 * side) * sector))
+    connect(
+      ring,
+      edge.at(9.761, -0.433 * side, 1.14),
+      rim[14 + side].ring,
+      edge.at(9.761, 0.446 * side, 1.14),
+      dir(0, 0, 1),
+      0.076,
+      side > 0 ? 0.498 : 0,
+    )
+  }
+  return w
 }
