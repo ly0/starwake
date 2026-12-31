@@ -17,6 +17,22 @@ export const classLength = new Map([
   [213, 17.46],
 ])
 
+// Calibrated exit planes on the six principal hulls. Local coordinates
+// are fractions of hull length. The emitter and target tracks below
+// use these same dimensions.
+export const optics = {
+  beam: { x: 0.46, y: -0.0114, bore: 0.018, radius: 14.1, hue: 0xff6431 },
+  lance: { x: 0.508, y: 0.048, bore: 0.015, radius: 13.6, hue: 0x62ccff },
+  cone: { x: 0.508, y: 0.048, bore: 0.015, radius: 13.6, hue: 0xff883e },
+  pulse: { x: 0.268, y: -0.00897, bore: 0.01, radius: 24.1, hue: 0x648aff },
+  spool: { x: 0.268, y: -0.00897, bore: 0.01, radius: 24.1, hue: 0xff4836 },
+  end: { x: 0.513, y: 0, bore: 0.018, radius: 14.15, hue: 0xbb90ff },
+}
+const axialPort = (id, size, side = 1) => {
+  const { x, y } = optics[id]
+  return V(x * side, y).multiplyScalar(classLength.get(size))
+}
+
 export const frontLine = [
   V(-4, 2, 7),
   V(1, 2.4, 3),
@@ -50,11 +66,14 @@ export const flankingRacks = [
 export const intercept = V(80, 0, -6)
 export const anchor = V(1, -1.8, 0)
 export const dread = V(-22, 0.25, 2)
-export const thunder = V(-39, 1.6, -16)
-export const origin = thunder.clone().addScaledVector(V(1), classLength.get(206) * 0.567)
+export const thunder = V(-39, 1.6 - optics.lance.y * classLength.get(206), -16)
+export const origin = thunder.clone().add(axialPort('lance', 206))
 export const contactTime = (p) => 55.5 + p.distanceTo(origin) / 42
 export const blade = V(-33, 4.8, 19)
 export const siege = V(118, 6, 20)
+export const siegeAttitude = new T.Quaternion().setFromUnitVectors(V(1), altar.clone().sub(siege).normalize())
+export const suppressor = intercept.clone().sub(axialPort('pulse', 170))
+export const fanShip = emitter.clone().sub(axialPort('cone', 206, -1))
 
 export async function flotilla(scene) {
   const ships = new Map(),
@@ -102,11 +121,11 @@ export async function flotilla(scene) {
   add('spool', 170, dread, 1, true)
   add('mark', 202, anchor, -1, true, 33.18)
   add('salvo', 202, carrier, 1, true)
-  for (const [i, p] of flankingRacks.entries()) add('tube' + i, 186, p, 1, i === 2)
-  add('pulse', 170, intercept.clone().addScaledVector(V(0.581, 0.0449), -classLength.get(170)), 1, true)
-  add('cone', 206, emitter.clone().addScaledVector(V(1), classLength.get(206) * 0.567), -1, true)
+  for (const [i, p] of flankingRacks.entries()) add('tube' + i, 186, p, 1, true)
+  add('pulse', 170, suppressor, 1, true)
+  add('cone', 206, fanShip, -1, true)
   const flagship = add('end', 213, siege, 1, true)
-  flagship.obj.quaternion.setFromUnitVectors(V(1, 0, 0), altar.clone().sub(siege).normalize())
+  flagship.obj.quaternion.copy(siegeAttitude)
   for (const [i, p] of volleyTargets.entries()) add('screen' + i, 186, p, -1, true, 24.7 + i * 0.32)
   for (const [i, p] of frontLine.entries())
     add('arc' + i, i % 2 ? 130 : 170, p, 1, i % 2 === 0, 43.28 + i * 0.336)
@@ -164,6 +183,7 @@ export async function flotilla(scene) {
           const skin = o.userData.solid.userData
           if (a.high) {
             const near =
+              a.rack ||
               !simple ||
               a.size * camera.projectionMatrix.elements[5] > 0.19 * o.position.distanceTo(camera.position)
             if (near && !skin.detailed()) skin.inspect()

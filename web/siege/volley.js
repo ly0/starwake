@@ -26,6 +26,7 @@ const arsenal = [0x75cdff, 0xff9946, 0x9f92ff, 0xff7352]
 
 export function choreography(guns, breakup, ships, core, installations) {
   const { coil } = guns
+  for (const ship of ships.values()) for (const slot of ship.rack?.slots || []) slot.shots.length = 0
   const bursts = [],
     salvo = []
   let serial = 116
@@ -80,42 +81,58 @@ export function choreography(guns, breakup, ships, core, installations) {
       focus: 2,
     })
   }
-  // Tube coordinates are the mouths of the individual visible sleeves.
+  // Use the numbered galleries, including their measured outward rake.
   // Keep separate inertial start points even for a late camera entry.
   function launch(id, bank, target, at, life, band, key, count, ally = true) {
     const silo = ships.get(id).rack
     for (let i = 0; i < count; i++) {
-      const slot = 5 * bank + i
+      const slot = i
       const { from, axis } = silo.mouth(slot)
-      silo.times[slot].push(at + i * 0.21)
       const foe = ships.get(target)
       const aim = V(0, 0.013 + (i - 2) * 0.016, Math.sin(7.129 * key) * 0.063)
       const contact = terminal(foe, from, aim)
       // High and low banks fan out away from the fleet's centre
       // before turning in. Keep the initial roll tied to the rack.
       const roll = Math.atan2(-axis.x * (from.z - 8), from.y)
-      // The third row's line of approach crosses the leading escort.
-      // Turn outboard in both engagements to clear its starboard spar.
+      // Roll each wing away from the nearest crossing escort. The
+      // forward gallery also spreads its three parallel launch rails.
       const descent = bank === 2 ? 0.581 : 0.174 * smooth(-foe.start.y, 0.5, 2.1)
+      const rail = silo.slots[slot]
+      // The ramp projects another 0.544 lock lengths beyond the lip.
+      // Ignition is measured from the tail bell, not the warhead.
+      const travel =
+        (rail.lip.clone().sub(rail.start).dot(rail.axis) + 0.55 * rail.length) * ships.get(id).size +
+        (rackRound.nose - rackRound.tail) * rackRound.calibre +
+        0.049
       const series = {
         open: 0,
         seq: 100 + key * 7,
         axis,
-        bank: roll + 0.26 * Math.sin(3.239 * key) - descent,
+        release: {
+          travel,
+          load: 0.575 / life,
+          feed:
+            (rackRound.nose - rackRound.tail) * rackRound.calibre + 0.208 * rail.length * ships.get(id).size,
+          at: Math.min(0.086, (2 * travel) / (0.548 * from.distanceTo(contact.point))),
+        },
+        bank: roll + 0.26 * Math.sin(3.239 * key) - descent - 0.107 * rail.track + 0.097 * axis.z,
       }
       const q = { seq: series.seq + i, ship: id, mark: target, start: i, end: i + life * 5 }
-      salvo.push({
+      const round = {
         from,
         slot,
         to: contact.point,
         normal: contact.normal,
         at: at + i * 0.21,
+        ready: at - 1.12,
         life,
         band,
         ally,
         q,
         series,
-      })
+      }
+      rail.shots.push(round)
+      salvo.push(round)
     }
   }
   if (ships.has('salvo')) {
@@ -123,7 +140,9 @@ export function choreography(guns, breakup, ships, core, installations) {
     for (let j = 0; j < flankingRacks.length; j++) {
       for (let side = 0; side < 2; side++) {
         const i = (j + side) % 4
-        const at = 11.14 + 0.18 * j + 0.72 * side
+        // Match the flagship's cadence. A faster return flight must
+        // not overtake a preceding torpedo while still beside the rail.
+        const at = 11.14 + 0.18 * j + 1.46 * side
         launch(
           'tube' + j,
           side,
@@ -143,6 +162,14 @@ export function choreography(guns, breakup, ships, core, installations) {
     launch('tube1', 0, 'column1', -2.74, 5.24, 2, 15, 5)
     launch('screen2', 0, 'spool', -2.28, 4.68, 4, 16, 4, false)
   }
+  // Prime the whole bank behind closed doors, but never put a
+  // second round on a rail still holding a previous wave.
+  for (const ship of ships.values()) {
+    for (const { shots } of ship.rack?.slots || []) {
+      shots.sort((a, b) => a.at - b.at)
+      for (let i = 1; i < shots.length; i++) shots[i].ready = Math.max(shots[i].ready, shots[i - 1].at + 0.04)
+    }
+  }
   const opening = [
     ['lance', 'column2', 'pulse', 0x8cdeff],
     ['column3', 'spool', 'shard', 0xff8347],
@@ -160,7 +187,8 @@ export function choreography(guns, breakup, ships, core, installations) {
   const lead = salvo[0]
   const project = lead && flightPath(lead.from, lead.to, lead.q, lead.series)
   function followMissile(t) {
-    const phase = (t - lead.at) / lead.life
+    const phase = Math.max(0, (t - lead.at) / lead.life)
+    const approach = 1 - smooth(t, 10, lead.at)
     const aim = project(V(), phase)
     const forward = project(V(), phase + 0.002)
       .sub(aim)
@@ -169,16 +197,16 @@ export function choreography(guns, breakup, ships, core, installations) {
     const side = V(-forward.z, 0, forward.x).normalize()
     const up = V().crossVectors(side, forward)
     const part = smooth(t, 12.1, 15.83)
-    const release = 1 - smooth(t, 11.21, 11.94)
+    const release = 1 - smooth(t, 11.15, 11.87)
     const eye = aim
       .clone()
-      .addScaledVector(forward, -0.142 - 2.18 * part + 0.833 * release)
-      .addScaledVector(side, 0.164 + 0.73 * part + 0.689 * release)
-      .addScaledVector(up, 0.093 - 0.141 * (t - 11.59) + part * 0.67 + 0.134 * release)
+      .addScaledVector(forward, -0.142 - 2.18 * part + 0.761 * release + 0.762 * approach)
+      .addScaledVector(side, 0.164 + 0.73 * part + 0.148 * release - 0.427 * approach)
+      .addScaledVector(up, 0.093 - 0.141 * (t - 11.59) + part * 0.67 + 0.023 * release - 0.244 * approach)
     aim
-      .addScaledVector(forward, 0.043 + part * 1.65 - 0.105 * release)
-      .addScaledVector(up, 0.009 + part * 0.18 - 0.128 * release)
-      .addScaledVector(side, -0.103 * release)
+      .addScaledVector(forward, 0.043 + part * 1.65 - 0.051 * release)
+      .addScaledVector(up, 0.009 + part * 0.18 - 0.128 * release + 0.077 * approach)
+      .addScaledVector(side, -0.051 * release + 0.061 * approach)
     return { eye, aim }
   }
   let lightweight = false
@@ -292,9 +320,9 @@ export function choreography(guns, breakup, ships, core, installations) {
     }
   }
   function torpedoes(t) {
-    for (const { from, to, at, life, band, ally, q, normal, series } of salvo) {
+    for (const { from, to, ready, at, life, band, ally, q, normal, series } of salvo) {
       const age = t - at
-      if (age < 0 || age > life + 1.6) continue
+      if (t < ready || age > life + 1.6) continue
       guns.torpedo(q, from, to, age / life, ally, tip, null, series)
       if (age >= life) {
         n.copy(normal)
@@ -344,7 +372,7 @@ export function choreography(guns, breakup, ships, core, installations) {
     const gain = 1 - smooth(age, 1.86, 3.14)
     const power = gain * smooth(age, -5.5, 0)
     const from = align(lance, column[0], power)
-    coil.light(from, 0.297 + 0.291 * power, 0x64cfff, power)
+    if (age < 0) coil.light(from, 0.091 + 0.15 * power, 0x64cfff, power * 0.287)
     if (age < 0) return
     tip.copy(from).addScaledVector(X, Math.min(81, age * 42))
     coil.laser(from, tip, 0.089, 0x49c9ff, 1.77 * gain, age, false)
@@ -357,7 +385,7 @@ export function choreography(guns, breakup, ships, core, installations) {
   function disrupt(t) {
     if (t < 78 || t > 90) return
     const source = align(hardware('pulse'), intercept, smooth(t, 78, 83) * (1 - smooth(t, 83, 84)))
-    if (t < 83) coil.light(source, 0.321, 0x5d8cff, smooth(t, 78, 83))
+    if (t < 83) coil.light(source, 0.079, 0x5d8cff, 0.39 * smooth(t, 80.43, 83))
     else {
       const r = 10.18 * (t - 83)
       const power = 1 - smooth(t, 84.3, 89)
@@ -375,10 +403,10 @@ export function choreography(guns, breakup, ships, core, installations) {
     const source = hardware('cone')
       ? align(hardware('cone'), p, smooth(t, 89, 94) * (1 - smooth(t, 98, 100)))
       : emitter
-    if (t < 94) coil.light(source, 0.541, 0xff9231, smooth(t, 89, 94))
+    if (t < 94) coil.light(source, 0.219, 0xff9231, smooth(t, 89, 94) * 0.47)
     else {
       const age = t - 94
-      const power = 1 - smooth(age, 3.81, 5.79)
+      const power = (1 - smooth(age, 3.81, 5.79)) * (0.27 + 0.73 * smooth(age, 0.03, 0.42))
       const fraction = Math.min(1, (age * fanSpeed) / fanReach)
       tip.lerpVectors(source, p, fraction)
       const radius = 24 * fraction
@@ -406,10 +434,23 @@ export function choreography(guns, breakup, ships, core, installations) {
         const until = Math.min(age / f, 1)
         e.lerpVectors(source, end, until)
         n.lerpVectors(source, end, Math.max(0, until - 0.21))
-        coil.filament(n, e, 0.091, 0xffb464, strength * 1.83, t, 1, 0.19, i)
+        // Individual streams overlap at the iris. As the wave opens,
+        // their separated impact leaders resolve into distinct strokes.
+        const exposure = smooth(age, 0.031, 0.48)
+        coil.filament(
+          n,
+          e,
+          0.035 + 0.056 * exposure,
+          0xffa24b,
+          strength * (0.11 + 1.72 * exposure),
+          t,
+          1,
+          0.19 * exposure,
+          i,
+        )
         if (age >= f) coil.impact(end, X, 1.29, 4, age - f, i)
       }
-      coil.light(source, 5, 0xffb530, power * 2.1)
+      coil.light(source, 0.37 + 3.23 * smooth(age, 0.27, 0.75), 0xffb530, power * 1.26)
     }
   }
   function final(t) {
@@ -418,7 +459,7 @@ export function choreography(guns, breakup, ships, core, installations) {
     const heat = smooth(t, 102, towerBreak - coreFlight) * (1 - smooth(age, -coreFlight, -0.87))
     const muzzle = align(end, altar, heat)
     if (age < 0) {
-      coil.light(muzzle, 0.77, 0xb182ff, 1.41 * heat)
+      coil.light(muzzle, 0.263, 0xb182ff, 0.613 * heat)
       if (age >= -coreFlight && age < -0.84) coil.laser(muzzle, core.centre, 0.051, 0xba80ff, heat, t, false)
     }
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { warheads } from './warheads.js'
-import { missileStream } from './missilestream.js'
+import { missileStream, motorPower } from './missilestream.js'
 import { engineWash } from './exhaustarc.js'
 import { flashBank } from './battlelight.js'
 import { batteryLight, warheadHues } from './coil.js'
@@ -410,6 +410,8 @@ export function broadside(scene) {
       )
     )
       return
+    const burn = motorPower(series, phase)
+    if (!burn) return
     const tint = friendly ? 0x7cd9ff : 0xff993c
     hue.setHex(tint)
     const far = T.MathUtils.smoothstep(eye?.distanceTo(a) ?? 11, 0.43, 4.12)
@@ -417,11 +419,12 @@ export function broadside(scene) {
       a,
       (0.033 + 0.174 * far) * (1 + 0.29 * offset),
       hue,
-      (0.125 + 1.28 * far) * (1 + 0.21 * offset),
+      burn * (0.125 + 1.28 * far) * (1 + 0.21 * offset),
       0.015,
     )
-    bank.lamp(head, null, tint, 1.06, 2.4)
-    if (phase < 0.128) {
+    if (series?.release) bank.lamp(a, null, tint, 0.461, 1.841 * burn)
+    else bank.lamp(head, null, tint, 1.06, 2.4)
+    if (!series?.release && phase < 0.128) {
       const charge = 1.5 * (1 - phase / 0.128)
       flare(start, series?.axis ? 0.139 : 0.72, hue, charge)
       bank.lamp(start, axis, tint, 1.6, charge * 3.4)

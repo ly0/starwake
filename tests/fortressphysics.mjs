@@ -20,7 +20,7 @@ import { ringPort, severRing } from '../web/siege/ringport.js'
 import { bastion } from '../web/siege/bastion.js'
 import { vents, detach } from '../web/siege/spall.js'
 import { aperture } from '../web/siege/singularity.js'
-import { blade } from '../web/siege/ships.js'
+import { blade, optics, classLength } from '../web/siege/ships.js'
 
 const near = (a, b, tol = 1e-6) => assert(a.distanceTo(b) < tol, JSON.stringify([a, b]))
 const grid = workshop()
@@ -58,7 +58,9 @@ assert(Math.abs(coast(2.6, 0.6) - coast(1.6, 0.6) - 1) < 1e-12)
 
 const ring = ringPort(),
   wall = bastion()
-const pivot = blade.clone().add(V(14.24 * (0.592 - 1.54 * 0.049)))
+const pivot = blade
+  .clone()
+  .addScaledVector(V(optics.beam.x - optics.beam.bore, optics.beam.y), classLength.get(210))
 const score = incision(ring, pivot)
 severRing(ring, score)
 for (const [model, angle, origin, reach, when] of [

@@ -1,6 +1,7 @@
 // The battle occupies kilometres. Keep the planetary limb in the same
 // reference frame so the terminator and the star move behind the towers.
 import * as T from 'three'
+import { sunBearing } from './course.js'
 import { gasField } from '../astralfog.js'
 
 const vertex = `
@@ -119,7 +120,7 @@ export async function eclipse(scene) {
     }),
   )
   const world = new T.Vector3(1950, -5600, -2340)
-  const key = new T.Vector3(0.771, 0.205, -0.61).normalize()
+  const key = sunBearing
   const screen = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({

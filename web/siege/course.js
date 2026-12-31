@@ -2,6 +2,7 @@
 import { Vector3, Quaternion, Euler, MathUtils } from 'three'
 
 export const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
+export const sunBearing = V(0.771, 0.205, -0.61).normalize()
 export const port = V(24, 1, 5)
 export const tower = V(286, -13, -42)
 export const ringAngle = new Quaternion().setFromEuler(new Euler(-0.96, -0.72, 0.31, 'YXZ'))
@@ -25,7 +26,7 @@ export function dice(n) {
 }
 export const reels = [
   [0, 'line', '穿越火线', '舰队接战', '轨道炮与自动加农炮交替开火，突击舰从泰坦舷侧穿过。'],
-  [11, 'salvo', '鱼雷风暴', '四种弹头', '跟着鱼雷冲进护航线，看电磁、热能、动能和爆炸弹头依次命中。'],
+  [10, 'salvo', '鱼雷风暴', '四种弹头', '五号舱开门，鱼雷沿导轨弹出，离舰后点火。跟随四种弹头穿过护航线。'],
   [25, 'spool', '相变增幅', '持续照射', '增幅炮咬住同一艘重舰，聚束的能量随每次射击增强。'],
   [37, 'arc', '天弧放电', '连锁打击', '空间站向舰列放电。第一道闪光越过舰首，余下各跳沿护航线传递。'],
   [49, 'lance', '泰坦长矛', '贯穿火力', '泰坦沿固定轴线投射长矛，四艘重舰依次被贯穿。'],

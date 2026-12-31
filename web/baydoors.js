@@ -80,6 +80,9 @@ export function fitDoors(root, doors, metal, lamps, scale) {
       steel.material = next
     },
     moving: () => moving,
+    pose(i, travel) {
+      steel.morphTargetInfluences[i] = light.morphTargetInfluences[i] = travel
+    },
     animate(t, signals) {
       const dt = last === undefined || t < last ? 0 : Math.min(0.12, t - last)
       last = t

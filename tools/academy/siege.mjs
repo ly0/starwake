@@ -14,8 +14,8 @@ const modules = `
   missilestream modelrequest optics orbitaddress orbitalframe orbitdust orbitfinish
   partsweep phasearray plating pressmetal projectorlight proportions quaymetal reach
   rotors runway rupture salvos shatteredrelay shear ship shipkeys
-  siege/artillery siege/bastion siege/cladding siege/collapse siege/couplers siege/course siege/eclipse
-  siege/foundry siege/gimbal siege/incision siege/lenses siege/main siege/momentum siege/outgassing
+  siege/artillery siege/bastion siege/cladding siege/collapse siege/couplers siege/course siege/eclipse siege/focusing
+  siege/foundry siege/gallery siege/gimbal siege/incision siege/lenses siege/loft siege/main siege/momentum siege/outgassing
   siege/ringport siege/ships siege/shipyards siege/singularity siege/skylight siege/sound
   siege/spall siege/stage siege/stencil siege/volley sortieshape sortietags spatial
   stationgauge steel sunrays surfacestock targetloss torch traffic vendor/three.core

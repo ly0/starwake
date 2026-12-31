@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { V, smooth, towerBreak, altar, coreFlight } from './course.js'
-import { siege } from './ships.js'
+import { siege, optics, classLength } from './ships.js'
 
 const forward = altar.clone().sub(siege).normalize()
-export const aperture = siege.clone().addScaledVector(forward, 17.46 * 0.588)
+export const aperture = siege.clone().addScaledVector(forward, classLength.get(213) * optics.end.x)
 
 export function singularity() {
   const corePosition = { value: new T.Vector4() },

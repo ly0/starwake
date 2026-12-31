@@ -259,6 +259,15 @@ function assemble(id, proxy, flight) {
     if (doors) {
       shutters = fitDoors(group, doors, group.children[0].material, emission, scale)
       controls.cycling = shutters.moving
+      // A replay can seek in either direction. Drive the original
+      // pressure leaves and their approach lights from one playhead.
+      controls.flightDeck = {
+        scale,
+        pose(i, fraction) {
+          shutters.pose(i, fraction)
+          drive.userData.signals[i] = fraction
+        },
+      }
     }
     if (vanes) {
       radiators ??= radiatorCycle(vanes.industrial)

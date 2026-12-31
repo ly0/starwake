@@ -27,7 +27,7 @@ export async function theatre(canvas, simple) {
   const breakup = breakLight(scene, canvas)
   const [sun, maps, fleet] = await Promise.all([eclipse(scene), alloys(), flotilla(scene)])
   const { ships } = fleet
-  arm(ships, maps)
+  arm(ships)
   const complexes = facilities(scene, maps, ships)
   const firstLoss = Math.min(...Array.from(ships.values(), (ship) => ship.death))
   const { play, followMissile } = choreography(guns, breakup, ships, core, complexes)

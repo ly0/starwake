@@ -180,7 +180,7 @@ function gasRibbon() {
       behind.toArray(values, at)
       tangent.toArray(values, at + 3)
       values[at + 6] = side
-      values[at + 7] = phase
+      values[at + 7] = phase - (row.release?.at || 0)
       values[at + 8] = (row.phase - phase) * row.life + coast
       values[at + 9] = Number(row.friendly)
       values[at + 10] = row.salt
@@ -198,7 +198,10 @@ function gasRibbon() {
   }
   function write(row, coast) {
     const n = row.n
-    const begin = Math.max(0, Math.floor(steps * (row.phase - (2.77 - coast) / row.life)))
+    const begin = Math.max(
+      Math.ceil(steps * (row.release?.at || 0)),
+      Math.floor(steps * (row.phase - (2.77 - coast) / row.life)),
+    )
     for (let i = begin; i < n; i++) {
       p.fromArray(row.points, i * 3)
       tangent.fromArray(row.points, Math.min(n, i + 1) * 3)
@@ -323,18 +326,24 @@ function torpedoes() {
   const geo = rocketSkin()
   const stripe = new T.InstancedBufferAttribute(new Float32Array(liveLimit), 1).setUsage(T.DynamicDrawUsage)
   geo.setAttribute('stripe', stripe)
+  geo.setAttribute(
+    'thrust',
+    new T.InstancedBufferAttribute(new Float32Array(liveLimit), 1).setUsage(T.DynamicDrawUsage),
+  )
   const paint = new T.ShaderMaterial({
     vertexShader: `
-      attribute float stripe, part;
+      attribute float stripe, part, thrust;
       varying float hardware;
       varying vec3 n;
       varying vec3 lathe;
       varying vec3 view;
       varying float side;
+      varying float burn;
       void main(){
         n=normalMatrix*mat3(instanceMatrix)*normal;
         lathe=position;
         side=stripe;
+        burn=thrust;
         hardware=part;
         vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
         view=-p.xyz;
@@ -346,6 +355,7 @@ function torpedoes() {
       varying vec3 lathe;
       varying vec3 view;
       varying float side;
+      varying float burn;
       varying float hardware;
       void main(){
         float tag=floor(hardware+.5);
@@ -405,13 +415,13 @@ function torpedoes() {
         color+=edge*(sun*wrap*.14+sky*.098);
         // Black ceramic petals shield the engine. Inside the hot annulus
         // the throat is seen at a different depth from the external lip.
-        color+=flame*heat*(.084+.17*rim);
+        color+=flame*heat*burn*(.084+.17*rim);
         if(abs(z-.342)<.006&&bay>.22&&bay<.47||z<-.278&&z>-.297&&panel<.37&&r<.081)
           color+=flame*1.41;
         if(z<-.36 && r<.05){
           float throat=1.-smoothstep(.029,.047,r);
           float cells=.55+.45*step(.19,panel);
-          color=flame*(.19+cells*1.52+throat*3.6)+vec3(1.46,1.69,1.81)*throat;
+          color=mix(color*.13,flame*(.19+cells*1.52+throat*3.6)+vec3(1.46,1.69,1.81)*throat,burn);
         }
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
@@ -441,7 +451,15 @@ function payload() {
     side: new T.Vector3(),
   }
 }
+// Displacement of the armature along the track, measured from the
+// firing position. The deck coils follow the same stroke as the shell.
+export function railStroke({ at, feed, load, travel }, t) {
+  if (t < 0) return -feed * T.MathUtils.smootherstep(-t, 0, load)
+  const u = t / at
+  return travel * (u < 1 ? u * u : 2 * u - 1)
+}
 function point(out, row, target, t) {
+  if (row.release && t < 0) return out.copy(row.start).addScaledVector(row.exit, railStroke(row.release, t))
   const a = row.rack ? t * (0.55 + t * (0.95 - 0.5 * t)) : t
   const bow = row.rack ? 1.27 - 0.92 * t : 1
   const lateral = row.rack ? (1 - t) * Math.sin(t * 7.2) : 0
@@ -452,7 +470,17 @@ function point(out, row, target, t) {
     .lerpVectors(row.start, target, a)
     .addScaledVector(row.arc, 4 * t * (1 - t) * bow * guide)
     .addScaledVector(row.side, lateral * guide)
-  if (row.exit && t < 0.188) {
+  if (row.release && t < 0.23) {
+    // Straight cold ejection, followed by an inertial run and a smooth
+    // handover to guidance. At the sill the nose has already travelled
+    // one complete body length beyond the rear of the launch cradle.
+    const advance = railStroke(row.release, t)
+    const steer = T.MathUtils.smootherstep(t, row.release.at + 0.003, 0.23)
+    out
+      .multiplyScalar(steer)
+      .addScaledVector(row.start, 1 - steer)
+      .addScaledVector(row.exit, advance * (1 - steer))
+  } else if (row.exit && t < 0.188) {
     // Cold launch on the tube axis. Cross-range thrust blends in only
     // after the tail has passed the collar, with continuous velocity.
     const blend = T.MathUtils.smoothstep(t, 0.028, 0.188)
@@ -482,15 +510,26 @@ function setArc(row, signal, cross, up, altitude, first) {
   row.side.multiplyScalar(y * (0.314 * Math.sin(signal.seq * 4.191) + spread * 0.8))
 }
 
+export function motorPower(series, phase) {
+  const cold = series?.release
+  return cold ? T.MathUtils.smoothstep(phase, cold.at, cold.at + 0.012) : 1
+}
 export function flightPath(start, target, signal, series = null) {
   const axis = new T.Vector3().subVectors(target, start).normalize()
   const cross = new T.Vector3(0, 1, 0)
   if (Math.abs(axis.y) >= 0.8) cross.set(0, 0, 1)
   cross.cross(axis).normalize()
   const up = new T.Vector3().crossVectors(axis, cross)
-  const row = { start, exit: series?.axis, arc: new T.Vector3(), side: new T.Vector3(), rack: true }
+  const row = {
+    start,
+    release: series?.release,
+    exit: series?.axis,
+    arc: new T.Vector3(),
+    side: new T.Vector3(),
+    rack: true,
+  }
   setArc(row, signal, cross, up, Math.min(start.distanceTo(target) * 0.206, 8.89), series)
-  return (out, phase) => point(out, row, target, T.MathUtils.clamp(phase, 0, 1))
+  return (out, phase) => point(out, row, target, T.MathUtils.clamp(phase, -(row.release?.load || 0), 1))
 }
 
 export function leadFlight(start, target, seq) {
@@ -541,7 +580,7 @@ export function missileStream(scene) {
       row.startTick !== signal.start ||
       row.ship !== signal.ship ||
       row.mark !== signal.mark ||
-      phase < row.phase - 0.065
+      Math.max(0, phase) < row.phase - 0.065
     ) {
       if (!row && tracks.size >= historyLimit) {
         for (const [key, old] of tracks)
@@ -555,7 +594,8 @@ export function missileStream(scene) {
       row ??= free.pop() || payload()
       row.start.copy(origin)
       row.exit = series?.axis ?? null
-      // A scheduled sleeve supplies a tip position, not the midpoint
+      row.release = series?.release
+      // A scheduled rail supplies a tip position, not the midpoint
       // of the rocket. Its nose, tail bell and exhaust share this datum.
       row.nose = row.exit ? rackRound.nose : 0
       row.startTick = signal.start
@@ -582,7 +622,8 @@ export function missileStream(scene) {
     row.last = coast ? elapsed - (phase - 1) * row.life : elapsed
     if (coast) phase = 1
     row.target.copy(target)
-    row.phase = phase = Math.max(row.phase, phase)
+    const loading = row.release && phase < 0 ? phase : 0
+    row.phase = phase = Math.max(row.release ? 0 : row.phase, phase)
     const n = Math.ceil(phase * steps)
     for (let s = row.n; s < n; s++) {
       point(previous, row, target, s / steps).toArray(row.points, s * 3)
@@ -596,6 +637,7 @@ export function missileStream(scene) {
       else row.direction.subVectors(target, origin)
     }
     row.direction.normalize()
+    if (loading) point(row.head, row, target, loading)
     // A seek can start on a cooling trail with no earlier body to set the nozzle offset.
     row.calibre = Math.min(rack ? rackRound.calibre : 0.056, origin.distanceTo(target) * 0.083)
     if (coast) return false
@@ -605,6 +647,7 @@ export function missileStream(scene) {
     outNozzle.copy(scratch.position).addScaledVector(row.direction, -0.428 * row.calibre)
     scratch.scale.setScalar(row.calibre)
     shells.geometry.attributes.stripe.setX(count, Number(row.friendly))
+    shells.geometry.attributes.thrust.setX(count, row.release ? motorPower(series, phase) : 1)
     scratch.updateMatrix()
     shells.setMatrixAt(count++, scratch.matrix)
     return true
@@ -624,6 +667,7 @@ export function missileStream(scene) {
       if (!shells.parent) scene.add(shells)
       shells.instanceMatrix.needsUpdate = true
       shells.geometry.attributes.stripe.needsUpdate = true
+      shells.geometry.attributes.thrust.needsUpdate = true
     }
   }
   // A cut can keep travelling along the firing solution even after the
