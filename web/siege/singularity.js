@@ -3,7 +3,7 @@ import { V, smooth, towerBreak, altar, coreFlight } from './course.js'
 import { siege } from './ships.js'
 
 const forward = altar.clone().sub(siege).normalize()
-export const aperture = siege.clone().addScaledVector(forward, 8.42)
+export const aperture = siege.clone().addScaledVector(forward, 17.46 * 0.588)
 
 export function singularity() {
   const corePosition = { value: new T.Vector4() },
@@ -17,7 +17,7 @@ export function singularity() {
   function update(camera, t) {
     const elapsed = t - towerBreak
     const birth = smooth(t, 105.74, 109.98)
-    const travel = smooth(t, towerBreak - coreFlight, towerBreak)
+    const travel = T.MathUtils.clamp(1 + elapsed / coreFlight, 0, 1)
     const rupture = 1 - smooth(elapsed, 0.15, 1.38)
     const r = birth * (0.824 + 5.86 * travel + 4.7 * smooth(elapsed, -0.11, 0.54)) * rupture
     corePosition.value.w = r

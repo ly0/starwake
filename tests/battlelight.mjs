@@ -140,6 +140,15 @@ await game(
         guns.start(camera)
         guns.fire({ seq: 119, effect: 'prism' }, start, contact, length, 0x71b4ff, age, 0.028)
         guns.finish(13 + age)
+        const optical = fleet.getObjectByName('Discharge channels')
+        check(optical?.visible === age < 0.58, 'laser lifetime')
+        if (optical.visible) {
+          const g = optical.geometry
+          const line = g.attributes.origin.data.array
+          check(g.instanceCount === 1 && g.attributes.curve.getY(0) === 5, 'duplicate or deflected beam')
+          check(new T.Vector3().fromArray(line).distanceTo(start) < 1e-5, 'detached laser')
+          check(new T.Vector3().fromArray(line, 4).distanceTo(contact) < 1e-5, 'misplaced laser terminus')
+        }
         const throat = fleet.getObjectByName('Prism vent')
         if (length === 2) check(!throat, 'small prism primed a capital vent')
         else check(throat?.visible === visible, 'wrong prism calibre')
@@ -161,7 +170,7 @@ await game(
       }
       guns.start(null)
       guns.finish(14)
-      check(fleet.children.length === 6, 'unexpected idle layer after ceasefire')
+      check(fleet.children.length === 7, 'unexpected idle layer after ceasefire')
       check(incidentLight(fleet) === 0 && fleet.children.every((c) => !c.visible), 'retained light')
       // Simultaneous losses at the same coordinates. A piece of material
       // must only linger with its own public wreck contact.

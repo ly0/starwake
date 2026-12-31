@@ -12,10 +12,10 @@ export const polar = (a, r, h = 0) =>
     .add(port)
 export const fortress = (x, y, z) => V(x, -z, y).applyQuaternion(wallAngle).add(tower)
 export const altar = fortress(0, -29, 35)
+export const cutStart = 64.61
 export const portBreak = 68.4
 export const towerBreak = 111.8
 export const coreFlight = 1.56
-export const ringFailure = (i) => 1.32 + 0.81 * Math.sin((i * Math.PI) / 12 + 0.67) + 0.38 * dice(439 + i)
 export const span = 132
 export const smooth = MathUtils.smoothstep
 export function dice(n) {
@@ -29,7 +29,13 @@ export const reels = [
   [25, 'spool', '相变增幅', '持续照射', '增幅炮咬住同一艘重舰，聚束的能量随每次射击增强。'],
   [37, 'arc', '天弧放电', '连锁打击', '空间站向舰列放电。第一道闪光越过舰首，余下各跳沿护航线传递。'],
   [49, 'lance', '泰坦长矛', '贯穿火力', '泰坦沿固定轴线投射长矛，四艘重舰依次被贯穿。'],
-  [62, 'station', '环港断裂', '扫掠武器', '扫掠光束横切外环，泊位、辐条和中央主轴相继分离。'],
+  [
+    62,
+    'station',
+    '环港断裂',
+    '扫掠武器',
+    '从泰坦炮口跟到环港。光束沿泊位切入输送桁架，主轴断裂后各舱段惯性漂移。',
+  ],
   [77, 'pulse', '电磁脉冲', '区域压制', '球形波面扫过前锋，拦截舰的尾焰随之消退。'],
   [89, 'cone', '锥形投射', '扇面火力', '重型投射器向外展开，扫过驶向天堡的拦截舰群。'],
   [101, 'citadel', '天堡陷落', '定向末日', '泰坦射出暗核，击穿星髓天垒的连桥。两侧舰库接连殉爆。'],

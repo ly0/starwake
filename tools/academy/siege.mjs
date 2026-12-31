@@ -10,12 +10,14 @@ const modules = `
   astralfog battlelight baydoors breaklight broadside capspec castfinish casttextures coil
   coldstore concussion contactlabels crucible daylight depthrange diaphragm ejecta enamel
   exhaustarc familycount fieldmetal finlight flareglass fleetshadow fleetshapes foldspeed
-  harborcraft heatwings hulls icons iondrive keel keelscale kilnlight lamps limbfix
+  harborcraft hardpoints heatwings hulls icons iondrive keel keelscale kilnlight lamps limbfix
   missilestream modelrequest optics orbitaddress orbitalframe orbitdust orbitfinish
   partsweep phasearray plating pressmetal projectorlight proportions quaymetal reach
-  rotors runway rupture salvos shatteredrelay shear ship shipkeys siege/collapse
-  siege/course siege/eclipse siege/gimbal siege/lenses siege/main siege/ringport
-  siege/ships siege/singularity siege/sound siege/stage siege/volley sortieshape sortietags spatial
+  rotors runway rupture salvos shatteredrelay shear ship shipkeys
+  siege/artillery siege/bastion siege/cladding siege/collapse siege/course siege/eclipse
+  siege/foundry siege/gimbal siege/incision siege/lenses siege/main siege/momentum siege/outgassing
+  siege/ringport siege/ships siege/shipyards siege/singularity siege/skylight siege/sound
+  siege/spall siege/stage siege/stencil siege/volley sortieshape sortietags spatial
   stationgauge steel sunrays surfacestock targetloss torch traffic vendor/three.core
   vendor/three.module vessels warheads
 `
@@ -31,13 +33,20 @@ export async function exhibition(web, assets) {
   add('media/hulls/manifest.json', 'application/json')
   add('media/hulls/plates.png', 'image/png')
   for (const name of ['basalt', 'service', 'windows']) add('media/yards/' + name + '.png', 'image/png')
-  for (const name of ['vela', 'planetchart', 'yards/belly', 'yards/quarters', 'yards/shielding'])
+  for (const name of [
+    'vela',
+    'planetchart',
+    'yards/belly',
+    'yards/quarters',
+    'yards/shielding',
+    'yards/manifold',
+    'yards/coating',
+  ])
     add('media/' + name + '.webp', 'image/webp')
   for (const code of [70, 95, 112, 130, 170, 186, 202, 206, 210, 213]) {
     add('media/hulls/' + code + '-far.bin', 'application/octet-stream')
     add('media/hulls/' + code + '.bin', 'application/octet-stream')
   }
-  add('art/mill/5340.bin', 'application/octet-stream')
   const html = await readFile(join(web, 'siege.html'), 'utf8')
   const map = html.match(/<script type="importmap">([^<]+)<\/script>/)[1]
   const digest = createHash('sha256').update(map).digest('base64')

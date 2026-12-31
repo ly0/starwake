@@ -6,6 +6,8 @@ import { gasField } from './astralfog.js'
 // Head corrections can turn the live missile without sweeping its old
 // exhaust sideways. No projectile or hit originates in this renderer.
 const steps = 72
+// Profile coordinates in the rocket mesh, including the projecting fins.
+export const rackRound = { calibre: 0.161, nose: 0.534, tail: -0.426, fin: 0.177, sweep: -0.277, roll: 0.385 }
 const liveLimit = 80
 const historyLimit = 128
 const cool = 1.05
@@ -151,7 +153,8 @@ function gasRibbon() {
       toneMapped: false,
     }),
   )
-  const light = hullLighting(), lamps = fireUniforms()
+  const light = hullLighting(),
+    lamps = fireUniforms()
   light.wire(mesh.material)
   lamps.wire(mesh.material)
   mesh.material.onBeforeRender = (_, scene) => {
@@ -172,7 +175,7 @@ function gasRibbon() {
     const base = at / stride
     const values = data.array
     tangent.normalize()
-    behind.copy(point).addScaledVector(tangent, -0.419 * row.calibre)
+    behind.copy(point).addScaledVector(tangent, -(0.419 + row.nose) * row.calibre)
     for (let side = -1; side <= 1; side += 2) {
       behind.toArray(values, at)
       tangent.toArray(values, at + 3)
@@ -231,7 +234,7 @@ function gasRibbon() {
 // Axis +Z. This is the only depth-writing part of the missile.
 function rocketSkin() {
   const profile = [
-    [0, 0.534],
+    [0, rackRound.nose],
     [0.014, 0.526],
     [0.022, 0.51],
     [0.041, 0.442],
@@ -276,7 +279,8 @@ function rocketSkin() {
   // the same instanced mesh so a salvo still costs one opaque draw.
   const block = fin.attributes.position
   function rib(tag, phi, radial, width, depth, z, length, sweep = 0, taper = 0) {
-    const c = Math.cos(phi), s = Math.sin(phi)
+    const c = Math.cos(phi),
+      s = Math.sin(phi)
     for (let j = 0; j < block.count; j++) {
       const u = block.getX(j) + 0.5
       const x = radial + u * width
@@ -287,7 +291,7 @@ function rocketSkin() {
     }
   }
   for (let i = 0; i < 4; i++) {
-    const phi = i * Math.PI * 0.5 + 0.385
+    const phi = i * Math.PI * 0.5 + rackRound.roll
     rib(1, phi, 0.058, 0.043, 0.013, 0.106, 0.121, 0.074, 0.078)
     rib(1, phi, 0.062, 0.115, 0.017, -0.206, 0.218, 0.15, 0.152)
     rib(1, phi, 0.093, 0.061, 0.012, -0.365, 0.056, 0.057, 0.026)
@@ -302,7 +306,7 @@ function rocketSkin() {
     rib(5, bay, 0.067, 0.004, 0.018, 0.285, 0.068)
   }
   for (let i = 0; i < 16; i++) {
-    const phi = i * Math.PI / 8
+    const phi = (i * Math.PI) / 8
     rib(3, phi, 0.058, 0.012, 0.02, -0.367, 0.077, 0.012, 0.02)
     rib(4, phi, 0.06, 0.007, 0.009, 0.181, 0.091)
     rib(5, phi, 0.066, 0.011, 0.016, -0.397, 0.049)
@@ -441,10 +445,24 @@ function point(out, row, target, t) {
   const a = row.rack ? t * (0.55 + t * (0.95 - 0.5 * t)) : t
   const bow = row.rack ? 1.27 - 0.92 * t : 1
   const lateral = row.rack ? (1 - t) * Math.sin(t * 7.2) : 0
-  return out
+  // The exhibition computes its final skin contact along a sight line.
+  // Finish the turn before entering the terminal run along that line.
+  const guide = row.exit ? 1 - T.MathUtils.smoothstep(t, 0.552, 0.856) : 1
+  out
     .lerpVectors(row.start, target, a)
-    .addScaledVector(row.arc, 4 * t * (1 - t) * bow)
-    .addScaledVector(row.side, lateral)
+    .addScaledVector(row.arc, 4 * t * (1 - t) * bow * guide)
+    .addScaledVector(row.side, lateral * guide)
+  if (row.exit && t < 0.188) {
+    // Cold launch on the tube axis. Cross-range thrust blends in only
+    // after the tail has passed the collar, with continuous velocity.
+    const blend = T.MathUtils.smoothstep(t, 0.028, 0.188)
+    const advance = row.start.distanceTo(target) * t * (0.41 + 0.22 * t)
+    out
+      .multiplyScalar(blend)
+      .addScaledVector(row.start, 1 - blend)
+      .addScaledVector(row.exit, advance * (1 - blend))
+  }
+  return out
 }
 
 // A scripted camera and a live rack use the same flight equation. A
@@ -464,15 +482,19 @@ function setArc(row, signal, cross, up, altitude, first) {
   row.side.multiplyScalar(y * (0.314 * Math.sin(signal.seq * 4.191) + spread * 0.8))
 }
 
-export function leadFlight(start, target, seq) {
+export function flightPath(start, target, signal, series = null) {
   const axis = new T.Vector3().subVectors(target, start).normalize()
   const cross = new T.Vector3(0, 1, 0)
   if (Math.abs(axis.y) >= 0.8) cross.set(0, 0, 1)
   cross.cross(axis).normalize()
   const up = new T.Vector3().crossVectors(axis, cross)
-  const row = { start, arc: new T.Vector3(), side: new T.Vector3(), rack: true }
-  setArc(row, { seq, start: 0 }, cross, up, Math.min(start.distanceTo(target) * 0.206, 8.89))
+  const row = { start, exit: series?.axis, arc: new T.Vector3(), side: new T.Vector3(), rack: true }
+  setArc(row, signal, cross, up, Math.min(start.distanceTo(target) * 0.206, 8.89), series)
   return (out, phase) => point(out, row, target, T.MathUtils.clamp(phase, 0, 1))
+}
+
+export function leadFlight(start, target, seq) {
+  return flightPath(start, target, { seq, start: 0 })
 }
 
 export function missileStream(scene) {
@@ -532,6 +554,10 @@ export function missileStream(scene) {
       if (!row && tracks.size >= historyLimit) return false
       row ??= free.pop() || payload()
       row.start.copy(origin)
+      row.exit = series?.axis ?? null
+      // A scheduled sleeve supplies a tip position, not the midpoint
+      // of the rocket. Its nose, tail bell and exhaust share this datum.
+      row.nose = row.exit ? rackRound.nose : 0
       row.startTick = signal.start
       row.ship = signal.ship
       row.mark = signal.mark
@@ -565,15 +591,18 @@ export function missileStream(scene) {
     point(row.head, row, target, phase).toArray(row.points, n * 3)
     point(previous, row, target, Math.max(0, phase - 0.004))
     row.direction.subVectors(row.head, previous)
-    if (row.direction.lengthSq() < 1e-12) row.direction.subVectors(target, origin)
+    if (row.direction.lengthSq() < 1e-12) {
+      if (row.exit) row.direction.copy(row.exit)
+      else row.direction.subVectors(target, origin)
+    }
     row.direction.normalize()
     // A seek can start on a cooling trail with no earlier body to set the nozzle offset.
-    row.calibre = Math.min(rack ? 0.161 : 0.056, origin.distanceTo(target) * 0.083)
+    row.calibre = Math.min(rack ? rackRound.calibre : 0.056, origin.distanceTo(target) * 0.083)
     if (coast) return false
     head.copy(row.head)
-    scratch.position.copy(row.head)
+    scratch.position.copy(row.head).addScaledVector(row.direction, -row.nose * row.calibre)
     scratch.quaternion.setFromUnitVectors(heading, row.direction)
-    outNozzle.copy(row.head).addScaledVector(row.direction, -0.428 * row.calibre)
+    outNozzle.copy(scratch.position).addScaledVector(row.direction, -0.428 * row.calibre)
     scratch.scale.setScalar(row.calibre)
     shells.geometry.attributes.stripe.setX(count, Number(row.friendly))
     scratch.updateMatrix()

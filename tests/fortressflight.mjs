@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { openLobby } from '../output/作战训练/lobby.mjs'
+import { trial } from './fortresssalvo.mjs'
 import { reels, moments, span } from '../web/siege/course.js'
 
 const lobby = await openLobby(0)
@@ -150,6 +151,8 @@ try {
   assert.equal(await playing(), 'true')
   console.log('PASS nine chapters, pause, seek, orbit, quarter speed, sound, replay and quality')
 
+  await press('Space')
+  await trial(p)
   await p.close()
   const phone = await chrome.newPage({
     hasTouch: true,

@@ -30,7 +30,7 @@ const spray = instances(new T.PlaneGeometry(2, 2), 450 + 36 * 32)
 const spall = instances(new T.BoxGeometry(1, 1, 1), 48 + 30 * 12)
 const fields = `
   attribute float serial;
-  uniform vec3 breach, momentum;
+  uniform vec3 breach, momentum, puncture;
   uniform float age, seed, radial, scrap, low, px, power, broken;
   const float turn=2.39996323;
   float hash(float v){
@@ -60,11 +60,10 @@ const fields = `
     return vec2(w,1.26+rush*2.62+t*3.92);
   }
   float thrown(float k,float t){
-    return (.51+.73*hash(k+.61))*(.79*t+.184*(1.-exp(-7.*t)));
+    return (.51+.73*hash(k+.61))*1.124*t;
   }
   vec3 leading(float k,float t){
-    vec2 size=throwSize(k,t);
-    return seat(k)+course(k)*(thrown(k,t)+size.x*size.y*.62)+momentum*age;
+    return seat(k)+course(k)*(thrown(k,t)+.561*t)+momentum*age;
   }
 
 `
@@ -102,7 +101,7 @@ const ejectaVertex =
     float width=.184+.179*u;
     if(centre){
       // A confined first flash. The hull should still read through it.
-      root=.081*breach;
+      root=mix(puncture,.081*breach,smoothstep(.0,.116,age));
       lag=0.;
       duration=.45;
       width=.334;
@@ -149,7 +148,7 @@ const ejectaVertex =
       forward=thrown(i-19.,a);
       gain*=.85;
     }else if(!centre)stretch=1.+(magazine?.37:1.07)*curve;
-    vec3 launch=root+dir*forward+momentum*age*(centre?.75:1.);
+    vec3 launch=root+dir*forward+momentum*age;
     jet=dir;
     vec3 axis=modelViewMatrix[0].xyz;
     vec3 origin=-(modelViewMatrix[3].xyz*mat3(modelViewMatrix))/dot(axis,axis);
@@ -258,7 +257,7 @@ const streamVertex =
       float tiny=(1.-smoothstep(7.,40.,px))*(1.-low)*(1.-scrap);
       float width=clamp(lengthKM*growth,pixelKM*(17.+tiny*19.),pixelKM*610.);
       fade*=1.+1.15*tiny;
-      vec4 q=modelViewMatrix*vec4(breach*.091,1.);
+      vec4 q=modelViewMatrix*vec4(mix(puncture,breach*.091,smoothstep(.0,.076,p))+momentum*age,1.);
       q.xy+=st*width*vec2(1.62,.93);
       q.z+=min(lengthKM*.24,-q.z*.25);
       layer=vec3(0.,power*fade,radial);
@@ -281,7 +280,7 @@ const streamVertex =
       float scatter=.021+.193*hash(sector+86.)*hash(j+29.4);
       vec3 dir=normalize(axis+spoke(j+17.33)*scatter);
       float v=(.66+1.23*hash(sector+.64))*(.32+.73*n);
-      float lengthNow=v*(t+.27*(1.-exp(-8.*t)));
+      float lengthNow=v*t*1.397;
       float trail=mix(.004,.028,hash(j+21.4));
       if(index<.5)trail=.19;
       float end=lengthNow-min(lengthNow,trail*v*(1.37-t))*(.5-.5*st.x);
@@ -357,13 +356,13 @@ const streamVertex =
     if(a<=0. || a>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
     float group=floor(i*.11);
     vec3 dir=normalize(mix(spoke(i),spoke(group),.69+.26*n) + breach*.18);
-    vec3 root=seat(group)+dir*.054+momentum*a*(.08+.92*n);
+    vec3 root=mix(puncture,seat(group),step(.369,n))+dir*.034+momentum*age;
     if(vent){
       root=vec3(.35*end,.017*sin(seed),.065*cos(seed))+momentum*p;
       dir=normalize(dir*(.14+.39*n)+vec3(end,.13*sin(seed),.24*cos(seed)));
     }
     float speed=.3+hash(i+9.)*1.32;
-    float front=a*speed+.33*(1.-exp(-6.*a));
+    float front=a*(speed+.62);
     float tail=max(0.,front-(.008+.052*n)*speed*(1.-a));
     vec4 v=modelViewMatrix*vec4(root+dir*mix(tail,front,.5+.5*st.x),1.);
     vec3 slope=mat3(modelViewMatrix)*dir;
@@ -436,7 +435,7 @@ const plateVertex =
       vec3 heading=normalize(thrust+spoke(i+8.3)*.385);
       float reach=(.51+.66*hash(group+.34))*(.4+.87*n);
       vec3 pack=vec3(.338*side,.0,.0)+.064*spoke(group+.93)+age*momentum;
-      vec3 part=pack+heading*reach*(t+.189*(1.-exp(-9.*t)));
+      vec3 part=pack+heading*reach*(1.34*t);
       vec3 axis=spoke(i+1.82);
       float spin=seed+i+t*(8.+n*23.);
       vec3 plate=position*vec3(.019,.002,.008);
@@ -460,7 +459,7 @@ const plateVertex =
     vec3 dir=spoke(i+2.4);
     vec3 axis=spoke(i+1.67);
     float spin=seed+i+a*(4.+n*10.);
-    vec3 centre=seat(i)+dir*(.09+a*(.43+hash(i+5.21)))+momentum*a*n;
+    vec3 centre=seat(i)+dir*(.09+a*(.43+hash(i+5.21)))+momentum*age;
     vec3 v=position*vec3(.008+.042*pow(n,3.),.002+.005*n,.006+.009*n);
     if(leadingPiece){
       dir=course(i);
@@ -496,6 +495,7 @@ function poolItem(scene) {
   const uniforms = {
     grains: { value: gasField() },
     breach: { value: new T.Vector3() },
+    puncture: { value: new T.Vector3() },
     insolation: { value: new T.Vector3() },
     momentum: { value: new T.Vector3() },
     age: { value: 0 },
@@ -747,6 +747,9 @@ export function breakLight(scene, canvas, prepare) {
       if (b.from) u.breach.value.fromArray(b.from).applyQuaternion(inverse)
       fragmentMotion(u.momentum.value, b, length).applyQuaternion(inverse)
       u.breach.value.normalize()
+      if (b.puncture)
+        u.puncture.value.fromArray(b.puncture).sub(at).applyQuaternion(inverse).divideScalar(length)
+      else u.puncture.value.copy(u.breach.value).multiplyScalar(0.091)
       if (sunlight) u.insolation.value.copy(sunlight).applyQuaternion(inverse).normalize()
       else u.insolation.value.set(-0.73, 0.53, 0.44)
       u.age.value = age

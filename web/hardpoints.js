@@ -60,6 +60,7 @@ function punch(ray, parts) {
         T.Triangle.getNormal(v1, v2, v3, normal).applyMatrix3(m.norm).normalize()
         if (normal.dot(ray.direction) > 0) normal.negate()
         closest ??= { point: new T.Vector3(), normal: new T.Vector3() }
+        if (m.fixture) closest.part = m
         closest.point.copy(at)
         closest.normal.copy(normal)
       }
@@ -176,8 +177,7 @@ function build(parts, hull) {
     for (const [dx, v] of offsets) if (trySocket(dx, v)) break
     if (clearance < 0.031) {
       outer: for (const dx of [0, 0.026, -0.026, 0.054, -0.054, 0.084, -0.084]) {
-        for (const span of [0.28, 0.21, 0.35, 0.42, 0.47])
-          if (trySocket(dx, span * size.z)) break outer
+        for (const span of [0.28, 0.21, 0.35, 0.42, 0.47]) if (trySocket(dx, span * size.z)) break outer
       }
     }
     bank.set(k, pad)
@@ -203,7 +203,34 @@ function build(parts, hull) {
   function survey(x, y, z, outward) {
     return cast(new T.Vector3(x, y, z).multiply(size).add(mid), outward)
   }
-  return { mount, strike, size, survey }
+  // Sight an optical axis in normalised hull coordinates. Unlike strike(),
+  // this probe must preserve a miss through a pylon gap.
+  function bore(point, outward) {
+    return cast(point, outward)
+  }
+  function intercept(origin, direction) {
+    ray.origin.copy(origin)
+    ray.direction.copy(direction).normalize()
+    return punch(ray, parts)
+  }
+  // A ship without a replicated fitting still fires from a stable pair
+  // of sockets. The shot sequence must never scatter a muzzle over the skin.
+  function muzzle(direction, mask = 0) {
+    const slot = mask ? Math.min(7, 31 - Math.clz32(mask & -mask)) : 0
+    const side = direction.y >= 0 ? 1 : -1
+    for (const bank of [side, -side]) {
+      const pad = mount(slot, bank)
+      if (!pad || pad.normal.dot(direction) < 0.018) continue
+      const from = pad.point.clone().addScaledVector(direction, 0.00001)
+      if (!intercept(from, direction)) return pad
+    }
+    // The deck batteries can be masked by a wing. Use the exposed
+    // face of a fixed axial sight line for this slot.
+    return (
+      bore(new T.Vector3(0.16, 0.017 * side, slot % 2 ? -0.037 : 0.037), direction) || strike(direction, slot)
+    )
+  }
+  return { mount, strike, size, survey, bore, intercept, muzzle, bow: hull.max.x }
 }
 
 const orientation = new T.Quaternion(),
@@ -230,11 +257,127 @@ export function pointOnHull(fx, body, art, outward, length, origin, out, axis) {
     bearing.copy(outward).applyQuaternion(orientation.copy(body.quaternion).invert())
     if (bearing.lengthSq() < 0.001) bearing.set(0, 1, 0)
     else bearing.normalize()
-    const contact = surface.strike(bearing, fx.seq + (origin ? 7 : 0))
+    const contact = origin ? surface.muzzle(bearing, fx.bank) : surface.strike(bearing, fx.seq)
     placement = track[slot] = { surface, contact }
   }
   const { normal, point } = placement.contact
   out.copy(point).multiplyScalar(length).applyQuaternion(body.quaternion).add(body.position)
   axis.copy(normal).applyQuaternion(body.quaternion)
+  return true
+}
+
+// Stations, orbital batteries and industrial structures are not scaled
+// ships. Preserve their visible LOD, animated joints and instance matrices.
+// Retain a contact in the impacted part's own frame for lingering damage.
+const fixtures = new WeakMap()
+const probe = new T.Ray()
+function fixtureParts(art) {
+  const parts = []
+  art.traverseVisible((node) => {
+    if (!node.isMesh || node.isSkinnedMesh || !node.geometry?.attributes.position) return
+    const mat = node.material
+    if (!mat || mat.transparent || mat.depthWrite === false || mat.visible === false) return
+    const data = clusters(node.geometry)
+    const add = (toShip, index) => {
+      if (Math.abs(toShip.determinant()) < 1e-29) return
+      parts.push({
+        fixture: node,
+        index,
+        data,
+        toShip,
+        inv: toShip.clone().invert(),
+        norm: new T.Matrix3().getNormalMatrix(toShip),
+      })
+    }
+    if (node.isInstancedMesh) {
+      for (let i = 0; i < node.count; i++) {
+        const world = new T.Matrix4()
+        node.getMatrixAt(i, world)
+        add(world.premultiply(node.matrixWorld), i)
+      }
+    } else add(node.matrixWorld.clone())
+  })
+  return parts
+}
+function attached(node, art) {
+  for (let obj = node; obj && obj.visible; obj = obj.parent) if (obj === art) return true
+  return false
+}
+function attachment(slot, art, out, axis) {
+  if (!slot || !attached(slot.node, art)) return false
+  const world = slot.node.matrixWorld.clone()
+  if (slot.index != null) {
+    if (slot.index >= slot.node.count) return false
+    const pose = new T.Matrix4()
+    slot.node.getMatrixAt(slot.index, pose)
+    world.multiply(pose)
+  }
+  out.copy(slot.point).applyMatrix4(world)
+  axis.copy(slot.normal).applyNormalMatrix(new T.Matrix3().getNormalMatrix(world))
+  return true
+}
+function castVisible(parts, aim) {
+  probe.direction.subVectors(aim, probe.origin).normalize()
+  if (probe.direction.lengthSq() < 0.01) return null
+  return punch(probe, parts)
+}
+export function fixturePoint(fx, body, source, outward, origin, out, axis) {
+  const art = body?.userData?.solid
+  if (!art) return false
+  art.updateWorldMatrix(true, true)
+  const key = origin ? 'emitter' : 'plate'
+  let track = fixtures.get(fx)
+  if (!track) {
+    track = {}
+    fixtures.set(fx, track)
+  }
+  if (attachment(track[key], art, out, axis)) return true
+
+  const parts = fixtureParts(art)
+  if (!parts.length) return false
+  probe.origin.copy(body.position).addScaledVector(outward, Math.max(1, body.scale.x) * 4)
+  if (source && source.distanceToSquared(body.position) > 1e-10) probe.origin.copy(source)
+  const sight = body.position.clone()
+  let hit = castVisible(parts, sight)
+  if (!hit) {
+    // A wheel is hollow. Aim through the largest real panel instead
+    // of accepting a sphere contact in its central gap.
+    let best = -1,
+      panel
+    for (const part of parts) {
+      const box = part.data.bounds
+      const area = box.getSize(v1).applyMatrix3(new T.Matrix3().setFromMatrix4(part.toShip)).lengthSq()
+      if (area > best) {
+        best = area
+        panel = part
+      }
+    }
+    panel.data.bounds.getCenter(sight).applyMatrix4(panel.toShip)
+    hit = castVisible(parts, sight)
+    if (!hit) {
+      const { vertices, index } = panel.data
+      for (let i = 0; i < 3; i++) {
+        const count = index?.length || vertices.count
+        const first = 3 * Math.floor(((i + 1) * count) / 12)
+        if (first + 2 >= count) break
+        sight.setScalar(0)
+        for (let j = first; j < first + 3; j++)
+          sight.add(v1.fromBufferAttribute(vertices, index ? index[j] : j))
+        sight.multiplyScalar(1 / 3).applyMatrix4(panel.toShip)
+        hit = castVisible(parts, sight)
+        if (hit) break
+      }
+    }
+  }
+  if (!hit) return false
+  const { part } = hit
+  track[key] = {
+    node: part.fixture,
+    index: part.index,
+    point: hit.point.clone().applyMatrix4(part.inv),
+    normal: hit.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(part.inv)),
+  }
+  out.copy(hit.point)
+  axis.copy(hit.normal)
   return true
 }

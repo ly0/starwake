@@ -260,7 +260,7 @@ export function broadside(scene) {
   const charges = layer(scene, 'Pulse train', 256, chargeVertex, chargePixel)
   const missiles = missileStream(scene)
   const impact = warheads(layer.bind(null, scene), sample)
-  const coil = batteryLight(layer.bind(null,scene),bank,flare)
+  const coil = batteryLight(layer.bind(null, scene), bank, flare)
   const throat = layer(scene, 'Prism vent', 12, throatVertex, throatPixel, new T.PlaneGeometry(2, 2, 56, 44))
   let activity = 0,
     eye
@@ -273,8 +273,8 @@ export function broadside(scene) {
   function flare(p, size, color, energy, minimum = 0.042) {
     stars.add(p, size, p, minimum, color, energy)
   }
-  // Short projectiles in a single discharge spread sideways and converge
-  // again at the confirmed contact. Every streak ends by the impact time.
+  // Individual pellets leave points within a finite muzzle. With no
+  // steering thrust each one follows a straight segment to the contact.
   function fire(fx, start, end, length, tint, age, transit) {
     const laser = fx.effect === 'prism'
     const steel = fx.effect === 'shard'
@@ -286,7 +286,7 @@ export function broadside(scene) {
     const strength = (laser ? 1.22 : 0.95) * (0.68 + 0.46 * Math.min(size, 1.7))
     const burn = strength * (laser ? Math.max(0, 1 - age * 1.67) : Math.exp(-age * 13))
     const radius = Math.min(span * 0.29, 0.16 + 0.65 * size)
-    if (burn > 0.018) {
+    if (!laser && burn > 0.018) {
       flare(start, radius, hue, burn * 1.42)
       bank.lamp(start, axis, tint, radius * 1.67, burn * 4.3)
     }
@@ -294,16 +294,16 @@ export function broadside(scene) {
     if (!(transit > 0) || age > (laser ? 0.58 : transit)) return
     activity++
     if (laser) {
-      const reach = span * Math.min(1, age / transit)
-      const glow = strength * 2.8 * (1 - T.MathUtils.smoothstep(age, 0.32, 0.64))
-      bank.beam(start, axis, reach, tint, radius * 1.72, glow)
-      // The standing beam scatters most strongly at the exit pupil.
-      a.copy(start).addScaledVector(axis, Math.min(span * 0.36, radius * 0.62))
-      trails.add(start, 0.031, a, 0.57, hue, burn * 0.74)
+      // At orbital engagement ranges the light reaches the target
+      // within a frame. The hit flash may outlast the light itself.
+      if (fx.optics?.spool == null) {
+        const width = Math.min(span * 0.009, 0.003 + 0.007 * Math.sqrt(Math.max(length, 0)))
+        coil.laser(start, end, width, tint, burn, age)
+      }
       if (length > 4 && span > 0.4) {
         const mass = Math.min(1, (length - 4) / 9)
-        const height = Math.min(length * 0.41, span * 0.48)
-        const width = Math.min(height * 0.18, length * 0.054)
+        const height = Math.min(length * 0.048, span * 0.23)
+        const width = Math.min(height * 0.109, length * 0.009)
         const peak = burn * mass * (0.51 + 1.3 * Math.exp(-age * 6))
         axes(axis)
         a.copy(start).addScaledVector(axis, height)
@@ -319,7 +319,7 @@ export function broadside(scene) {
     const part = age / transit
     axes(axis)
     const group = length < 0.08 ? 1 : steel ? 7 : 3
-    const drift = Math.min(span * (steel ? 0.064 : 0.013), (0.14 + size * 0.55) * (steel ? 1.42 : 0.44))
+    const drift = Math.min(span * 0.002, length * 0.004, steel ? 0.018 : 0.007)
     const opening = sample(fx.seq * 37) * 6.283
     for (let i = 0; i < group; i++) {
       const seed = (fx.seq % 65521) * 57 + i * 7
@@ -329,8 +329,8 @@ export function broadside(scene) {
       if (head <= 0) continue
       const tail = Math.max(0, head - (steel ? 0.048 + 0.051 * sample(seed + 3) : 0.117))
       ray.copy(ortho).multiplyScalar(Math.sin(theta)).addScaledVector(transverse, Math.cos(theta))
-      a.lerpVectors(start, end, tail).addScaledVector(ray, 4 * tail * (1 - tail) * lateral)
-      b.lerpVectors(start, end, head).addScaledVector(ray, 4 * head * (1 - head) * lateral)
+      a.lerpVectors(start, end, tail).addScaledVector(ray, (1 - tail) * lateral)
+      b.lerpVectors(start, end, head).addScaledVector(ray, (1 - head) * lateral)
       if (steel) trails.add(a, 0.00397, b, 0.24, hue, strength * 2.43)
       else charges.add(a, 0.0123, b, i % 2, hue, strength * 2.11)
       if (!i || !steel)
@@ -393,7 +393,22 @@ export function broadside(scene) {
     axes(axis)
     const offset = sample(signal.seq * 71)
     const height = rise ?? Math.min(span * 0.206, 8.89)
-    if (!missiles.fly(signal, start, end, ortho, transverse, height, phase, friendly, rise == null, head, a, series))
+    if (
+      !missiles.fly(
+        signal,
+        start,
+        end,
+        ortho,
+        transverse,
+        height,
+        phase,
+        friendly,
+        rise == null,
+        head,
+        a,
+        series,
+      )
+    )
       return
     const tint = friendly ? 0x7cd9ff : 0xff993c
     hue.setHex(tint)
@@ -408,7 +423,7 @@ export function broadside(scene) {
     bank.lamp(head, null, tint, 1.06, 2.4)
     if (phase < 0.128) {
       const charge = 1.5 * (1 - phase / 0.128)
-      flare(start, 0.72, hue, charge)
+      flare(start, series?.axis ? 0.139 : 0.72, hue, charge)
       bank.lamp(start, axis, tint, 1.6, charge * 3.4)
     }
     activity++

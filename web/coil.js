@@ -57,11 +57,11 @@ const conduit = `
       p=origin.xyz+curve.x*((1.+n)*v+axis*(.019*sin(angle*3.+seed-t*2.)+.72*n));
       power*=smoothstep(-.56,.81,cos(angle*4.+t*3.)+.56*cos(angle*9.-t*5.+seed));
       axis=w;
-    }else{
+    }else if(style<4.5){
       float v=seed*2.399963+t*.53;
       vec3 offset=a*cos(v)+b*sin(v);
-      p+=offset*curve.x*(.017+u*u*.38+u*.603);
-      p+=radial*(curve.x*.044*veil);
+      p+=offset*curve.x*u;
+      p+=radial*(curve.x*.019*veil);
       span*=.44+1.49*u;
       power*=.38+1.14*u;
     }
@@ -70,7 +70,7 @@ const conduit = `
     vec3 side=cross(tangent,-point);
     side*=inversesqrt(max(1.e-9,dot(side,side)));
     float unit=max(.0001,-point.z/projectionMatrix[1][1]);
-    float width=clamp(span,.0021*unit,.081*unit);
+    float width=style>4.5?clamp(span,.009*unit,.182*unit):clamp(span,.0021*unit,.081*unit);
     point+=side*position.y*width;
     st=vec2(u,position.y);
     light=vec4(flux.rgb,power*smoothstep(.01,.34,-point.z)*min(1.,span/width+.21));
@@ -84,6 +84,20 @@ const channel = `
   varying vec3 phase;
   void main(){
     float t=phase.x,code=phase.y,u=st.x,r=abs(st.y);
+    if(code>4.5){
+      // One collimated ray. The broad, faint lobe represents scattered
+      // light. Filter the much narrower core over the pixel footprint.
+      float pixel=max(.001,fwidth(st.y));
+      float sigma=sqrt(.0036+pixel*pixel*.159);
+      float line=exp2(-1.4427*r*r/(sigma*sigma))*.06/sigma;
+      float spread=exp2(-42.*r*r)*.259+exp2(-5.*r*r)*.039;
+      float path=.86+.14*sin(19.*u+.15*t);
+      float nearPupil=exp2(-u*49.);
+      vec3 white=mix(light.rgb,vec3(1.),.386);
+      vec3 radiance=white*line*4.74+light.rgb*spread*(path+2.2*nearPupil);
+      gl_FragColor=vec4(radiance,light.a);
+      return;
+    }
     float grain=.15*sin(u*213.-t*56.+phase.z)+.11*sin(u*89.+t*35.);
     float span=max(.047,.48*fwidth(r));
     float core=exp2(-r/(.064+span))*min(1.,.263/span);
@@ -250,6 +264,11 @@ export function batteryLight(allocate, bank, flare) {
     spec.set(key % 47, 0, 0, 0)
     rings.add(p, r, n, time, tint.setHex(hue), gain, spec)
   }
+  // Illuminate nearby plating without inventing a second flare at
+  // the centre of a separately rendered volume.
+  function flood(p, r, hue, k) {
+    if (k > 0.002) bank.lamp(p, null, hue, r, k)
+  }
   function light(p, r, hue, k) {
     if (k < 0.002) return
     flare(p, r, tint.setHex(hue), k)
@@ -288,102 +307,13 @@ export function batteryLight(allocate, bank, flare) {
       globe(b, direction, w * (3.2 + 8 * age), hue, glow * 1.8, age, 1, seed)
     }
   }
-  function charge(a, b, unit, amount, hue, t, seed = 0) {
-    if (amount <= 0) return
+  function laser(a, b, radius, hue, gain, t, contact = true) {
+    if (gain < 0.002 || a.distanceToSquared(b) < 1e-9) return
     axes(a, b)
-    const k = clamp(amount, 0, 1)
-    const r = unit * (0.51 + 0.43 * k)
-    // Dark gaps between the separate current streams show their
-    // handedness as the feeding arc runs aft to fore along the hull.
-    globe(a, direction, r * 0.69, hue, k * 1.28, t, 0, seed)
-    light(a, r * 1.57, hue, k * k * 1.78)
-    const base = seed * 1.48
-    for (let j = 0; j < 26; j++) {
-      const angle = j * 2.39996 + t * (j % 2 ? 0.21 : -0.19)
-      const wide = 0.29 + 1.18 * Math.pow(Math.sin(j * 5.64 + base), 2)
-      const reach = unit * (1.05 + 1.97 * Math.abs(Math.sin(j * 5.19))) * k
-      start
-        .copy(a)
-        .addScaledVector(u, Math.sin(angle) * r * wide)
-        .addScaledVector(v, Math.cos(angle) * r * wide)
-      start.addScaledVector(direction, -reach)
-      filament(
-        start,
-        a,
-        (0.009 + 0.018 * wide) * r,
-        hue,
-        (0.37 + 0.26 * Math.sin(angle)) * k,
-        t,
-        1,
-        r * 0.26,
-        j + seed,
-      )
-    }
-    for (let i = 0; i < 14; i++) {
-      const flow = (i / 14 + t * 0.193) % 1
-      const radius = r * (0.68 + 1.51 * flow)
-      start.copy(a).addScaledVector(direction, r * (0.41 - 0.76 * flow))
-      end.copy(start).add(direction)
-      const level = 0.34 * Math.sin(Math.PI * flow) ** 2
-      filament(start, end, (0.004 + 0.014 * (1 - flow)) * r, hue, level * k, t, 3, radius, seed + 1 + i * 1.317)
-    }
-    sheet(a, direction, r * 1.23, hue, k * 0.67, t * 0.23, seed)
-    // Streams of ionised particulate accelerate into the column. Use
-    // continuous phase and seed each path once to avoid flicker on pause.
-    for (let i = 0; i < 131; i++) {
-      const phase = (t * (0.51 + 0.33 * Math.sin(i * 5.4) ** 2) + i * 0.3181) % 1
-      const x = 1 - phase * phase
-      const angle = i * 2.39996 + 0.65 * x
-      const length = r * (1.1 + 2.58 * Math.sin(i * 2.82) ** 2)
-      temp.copy(u).multiplyScalar(Math.cos(angle) * length)
-      temp
-        .addScaledVector(v, Math.sin(angle) * length)
-        .addScaledVector(direction, length * Math.cos(i * 43) * 0.63)
-      start.copy(a).addScaledVector(temp, x + 0.02)
-      end.copy(a).addScaledVector(temp, x + (0.05 + 0.19 * phase) * (0.66 + 0.5 * Math.cos(i * 6.97)))
-      filament(
-        start,
-        end,
-        r * 0.009,
-        hue,
-        k * 0.75 * Math.sin(phase * Math.PI) * (0.83 + 0.61 * Math.cos(i * 3.7)),
-        t,
-      )
-    }
-  }
-  function lance(a, b, scale, hue, gain, t, mode = 0) {
-    if (gain < 0.001 || a.distanceToSquared(b) < 1e-6) return
-    axes(a, b)
-    const r = scale
-    const span = Math.min(a.distanceTo(b) * 0.46, scale * 3.63)
-    filament(a, b, r, hue, 3.83 * gain, t)
-    for (let j = 0; j < 7; j++) {
-      filament(
-        a,
-        b,
-        r * (j === 0 ? 1.19 : 0.109),
-        hue,
-        gain * (j ? 0.55 : 0.25),
-        t,
-        1,
-        r * (mode === 1 ? 1.58 : 0.718),
-        j * 2.91,
-      )
-    }
-    for (let j = 0; j < 4; j++) {
-      const x = (0.23 * j + 0.66 * t) % 1
-      start.copy(a).addScaledVector(direction, x * span)
-      end.copy(start).add(direction)
-      filament(start, end, 0.18 * r, hue, gain * (1 - x) * 1.38, t, 3, (0.62 + 1.36 * x) * r, j + 2)
-    }
-    light(a, r * 3.1, hue, gain * 1.41)
-    light(b, r * 3.9, hue, gain * 1.62)
-    bank.beam(a, direction, a.distanceTo(b), hue, r * 3, gain * 3)
-    // Light nearby structures along the occupied line, not just its ends.
-    for (let i = 1; i < 8; i++) {
-      temp.lerpVectors(a, b, i / 8)
-      bank.lamp(temp, null, hue, r * 6.1, gain * 1.91)
-    }
+    filament(a, b, radius * 12, hue, gain, t, 5)
+    light(a, radius * 6, hue, 0.71 * gain)
+    if (contact) light(b, radius * 9, hue, 0.82 * gain)
+    bank.beam(a, direction, a.distanceTo(b), hue, radius * 9, gain * 0.69)
   }
   // Four damage channels, numbered in catalogue order. A burst has
   // finite extent about a surface contact. It cannot schedule another hit.
@@ -462,10 +392,7 @@ export function batteryLight(allocate, bank, flare) {
       // Continuous gain comes from the matched system run alone.
       const k = mode.spool
       const gain = (0.5 + 0.79 * k) * (1 - T.MathUtils.smoothstep(age, 0.23, 0.58))
-      lance(a, round, r * (0.036 + 0.094 * k), 0xff496d, gain, age, 1)
-      if (age >= transit) {
-        globe(b, direction, r * (0.22 + 0.54 * k), 0xff492e, gain, age, 2, fx.seq % 19)
-      }
+      laser(a, b, r * (0.0094 + 0.0157 * k), 0xff5d37, gain, age)
     } else if (mode.rail || mode.artillery) {
       axes(a, b)
       const rail = mode.rail
@@ -499,5 +426,5 @@ export function batteryLight(allocate, bank, flare) {
     skins.flush()
     rings.flush()
   }
-  return { filament, globe, light, discharge, charge, arc, lance, impact, sheet, flush }
+  return { filament, laser, globe, flood, light, discharge, arc, impact, sheet, flush }
 }

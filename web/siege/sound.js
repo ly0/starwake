@@ -1,5 +1,5 @@
 import { ordnance } from '../concussion.js'
-import { portBreak, towerBreak, span, coreFlight } from './course.js'
+import { cutStart, portBreak, towerBreak, span, coreFlight } from './course.js'
 
 // Exhibition cues are driven by the same playhead as the visible contacts.
 // No combat state is consulted and a seek never replays the skipped cues.
@@ -28,8 +28,8 @@ for (let i = 0; i < 6; i++) {
 hit(52.1, 'ray', 0.2, -0.26, 0.46)
 hit(55.5, 'ray', 0.69, -0.61, 0.72)
 hit(56.72, 'salvo', 0.46, 0.26, 0.72)
-hit(64.8, 'ray', 0.32, -0.33, 0.71)
-hit(66.43, 'ray', 0.59, -0.2, 0.54)
+hit(63.98, 'ray', 0.32, -0.33, 0.71)
+hit(cutStart, 'ray', 0.59, -0.2, 0.54)
 hit(portBreak, 'break', 0.71, 0.07, 0.67)
 hit(portBreak + 1.14, 'salvo', 0.33, 0.48, 0.65)
 hit(portBreak + 2.2, 'break', 0.33, -0.51, 1.18)
@@ -97,7 +97,8 @@ export function sound(track, onError) {
   function tick(t, rate) {
     if (!playing) return
     gain(t)
-    if (!track.seeking && track.readyState >= 2 && Math.abs(track.currentTime - t) > 0.25) track.currentTime = t
+    if (!track.seeking && track.readyState >= 2 && Math.abs(track.currentTime - t) > 0.25)
+      track.currentTime = t
     for (const event of cues) {
       if (event.at > t) break
       if (event.at <= previous || event.at < t - 0.32) continue

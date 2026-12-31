@@ -2,6 +2,8 @@ import { singularity } from './singularity.js'
 import * as T from 'three'
 import { V } from './course.js'
 import { eclipse } from './eclipse.js'
+import { arm } from './artillery.js'
+import { alloys } from './cladding.js'
 import { facilities } from './collapse.js'
 import { flotilla } from './ships.js'
 import { choreography } from './volley.js'
@@ -23,10 +25,12 @@ export async function theatre(canvas, simple) {
   const rocks = orbitalFragments(scene)
   const guns = broadside(scene)
   const breakup = breakLight(scene, canvas)
-  const [sun, complexes, fleet] = await Promise.all([eclipse(scene), facilities(scene), flotilla(scene)])
+  const [sun, maps, fleet] = await Promise.all([eclipse(scene), alloys(), flotilla(scene)])
   const { ships } = fleet
+  arm(ships, maps)
+  const complexes = facilities(scene, maps, ships)
   const firstLoss = Math.min(...Array.from(ships.values(), (ship) => ship.death))
-  const { play, followMissile } = choreography(guns, breakup, ships, core)
+  const { play, followMissile } = choreography(guns, breakup, ships, core, complexes)
   let quality,
     previous = -1
   const planet = V()
@@ -55,7 +59,7 @@ export async function theatre(canvas, simple) {
     if (t < previous || t - previous > 0.36) guns.start(null, t)
     previous = t
     core.update(camera, t)
-    complexes(t)
+    complexes.update(t, renderer, camera, quality)
     fleet.pose(t, camera, simple)
     guns.start(camera, t, 'siege')
     play(t, camera, canvas.height, simple, sun.primary.position)
@@ -66,7 +70,7 @@ export async function theatre(canvas, simple) {
     glass.dust(t >= 114.58 ? null : focus, sun.primary, lightMap, gasField())
     // Shorter focus pulls on the chase lens. The stellar backdrop
     // stays deep in wide shots of the two falling structures.
-    const opening = cut === 2 ? 0.0038 : cut >= 25 ? 0.00084 : camera.focus < 28 ? 0.00208 : 0.00124
+    const opening = cut === 2 ? 0.0038 : t >= 114.58 ? 0.00084 : camera.focus < 28 ? 0.00208 : 0.00124
     glass.focus(camera.focus, quality ? opening : 0)
     glass.draw(scene, camera, sun.source)
     return cut

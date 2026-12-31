@@ -1,31 +1,12 @@
-import { aperture as lens } from './singularity.js'
+import { hullPoint, terminal } from './artillery.js'
 import * as T from 'three'
-import { leadFlight } from '../missilestream.js'
-import {
-  V,
-  dice,
-  smooth,
-  polar,
-  fortress,
-  port,
-  altar,
-  ringFailure,
-  portBreak,
-  towerBreak,
-  coreFlight,
-} from './course.js'
+import { flightPath, rackRound } from '../missilestream.js'
+import { V, dice, smooth, altar, towerBreak, coreFlight } from './course.js'
 import {
   frontLine,
   column,
   patrols,
-  anchor,
   flankingRacks,
-  volleyTargets,
-  thunder,
-  origin,
-  contactTime,
-  blade,
-  dread,
   emitter,
   intercept,
   focus,
@@ -40,102 +21,47 @@ const X = V(1, 0, 0),
 const e = V(),
   f = V(),
   n = V(),
-  tip = V(),
-  light = V()
-const rack = dread.clone().addScaledVector(X, 1.71)
-const turret = blade.clone().addScaledVector(X, 7.12)
+  tip = V()
 const arsenal = [0x75cdff, 0xff9946, 0x9f92ff, 0xff7352]
 
-// Smaller fuel lines part in sequence around the wheel and propagate
-// outwards from the causeway. Their trajectories are absolute functions
-// of time, even when the viewer scrubs backwards through the rupture.
-function pressureLeaks(coil) {
-  const sites = []
-  function leak(point, normal, at, size, key) {
-    const direction = normal.normalize()
-    const jets = []
-    for (let i = 0; i < 10; i++) {
-      const seed = key * 613 + i * 97
-      const vector = V(dice(seed) - 0.5, dice(seed + 5) - 0.5, dice(seed + 2) - 0.5).addScaledVector(
-        direction,
-        0.49 + 0.51 * dice(seed + 41),
-      )
-      jets.push({
-        vector,
-        delay: dice(seed + 8) * 0.24,
-        speed: 0.46 + dice(seed + 7) * 1.49,
-        heat: dice(seed + 9),
-        width: 0.0013 + 0.0061 * dice(seed + 11),
-      })
-    }
-    sites.push({ point, direction, at, size, jets, key })
-  }
-  for (let i = 0; i < 24; i++) {
-    const angle = (2 * Math.PI * i) / 24
-    const p = polar(angle, 10.63, 1.15)
-    leak(p, p.clone().sub(port), portBreak + ringFailure(i) - 0.24, 3.16 + dice(i + 16) * 2.2, i)
-  }
-  for (let i = 0; i < 32; i++) {
-    const sign = i % 2 ? 1 : -1
-    const x = sign * (47 + 39 * dice(i + 113)),
-      y = -64 + 145 * dice(i + 213)
-    const p = fortress(x, y, 37 + 14 * dice(i + 719))
-    const delay = (sign > 0 ? 1.08 : 0) + 0.022 * Math.abs(y) + 0.013 * Math.abs(x) + i * 0.196
-    leak(
-      p,
-      p
-        .clone()
-        .sub(altar)
-        .add(V(-32, 0, 17)),
-      towerBreak + delay,
-      31 + 41 * dice(i + 61),
-      57 + i,
-    )
-  }
-  return (t) => {
-    for (const { point, direction, at, size, jets, key } of sites) {
-      const fraction = (t - at) / (size < 8 ? 3.32 : 7.96)
-      if (fraction <= 0 || fraction >= 1) continue
-      const fade = 1 - smooth(fraction, 0.1, 0.92)
-      const blast = fade * (1 - Math.exp(-fraction * 68))
-      const r = size * (0.044 + 0.123 * (1 - Math.exp(-fraction * 19)))
-      e.copy(point).addScaledVector(direction, size * fraction * 0.46)
-      coil.light(e, r * 1.23, 0xff7c34, blast * (1.18 + 0.55 * Math.sin(key + fraction * 36)))
-      for (const { vector, delay, speed, heat, width } of jets) {
-        const k = (fraction - delay) / (1 - delay)
-        if (k < 0 || k >= 1) continue
-        const distance = size * speed * (1 - Math.exp(-1.29 * k))
-        const tail = distance * (0.76 + 0.12 * heat + 0.093 * k)
-        const power = blast * (0.42 + 2.23 * heat) * Math.exp(-3.57 * k)
-        f.copy(point).addScaledVector(vector, tail)
-        tip.copy(point).addScaledVector(vector, distance)
-        coil.filament(f, tip, width * size, heat < 0.5 ? 0xff5d22 : 0xffb54b, power, t)
-      }
-    }
-  }
-}
-
-export function choreography(guns, breakup, ships, core) {
+export function choreography(guns, breakup, ships, core, installations) {
   const { coil } = guns
-  const leaks = pressureLeaks(coil)
-  const bursts = []
-  const salvo = []
+  const bursts = [],
+    salvo = []
   let serial = 116
-  function vent(p, at, size, duration, seed = serial++) {
-    bursts.push({
-      victim: 'vent' + seed,
-      model: -1,
-      seq: seed,
-      type: 'ship',
-      size,
-      center: p.toArray(),
-      start: at,
-      ignite: at,
-      duration,
-      motion: [0, 0, 0],
-      focus: 1,
-      rotation: new T.Quaternion().setFromEuler(new T.Euler(seed * 0.13, seed * 1.14, seed * 0.71)),
-    })
+  const hardware = (id) => ships.get(id)?.battery
+  const laser = hardware('beam'),
+    phase = hardware('spool'),
+    lance = hardware('lance'),
+    end = hardware('end')
+  function align(head, target, heat = 0) {
+    return head.aim(n.subVectors(target, head.point()), heat)
+  }
+  const rack = phase && hullPoint(ships.get('mark'), phase.point(), V(0, 0.047, 0))
+  const gate = lance && column.map((_, i) => hullPoint(ships.get('column' + i), lance.point()))
+  if (lance) {
+    const muzzle = align(lance, column[0])
+    for (const [i, p] of gate.entries())
+      ships.get('column' + i).death = 55.5 + muzzle.distanceTo(p.point) / 42
+  }
+  const targets = []
+  if (installations) {
+    let p = installations.anode
+    for (let i = 0; i < frontLine.length; i++) {
+      const close = hullPoint(ships.get('arc' + i), p)
+      targets.push(close.point)
+      p = close.point
+    }
+  }
+  const contacts = new Map()
+  if (rack) contacts.set('mark', rack.point)
+  for (const [i, h] of gate?.entries() || []) contacts.set('column' + i, h.point)
+  for (const [i, p] of targets.entries()) contacts.set('arc' + i, p)
+  const spread = hardware('cone') && patrols.map((_, i) => hullPoint(ships.get('guard' + i), emitter))
+  for (const [i, h] of spread?.entries() || []) {
+    const id = 'guard' + i
+    ships.get(id).death = 94 + (emitter.x - h.point.x) / fanSpeed
+    contacts.set(id, h.point)
   }
   for (const [id, a] of ships) {
     if (!Number.isFinite(a.death)) continue
@@ -150,83 +76,109 @@ export function choreography(guns, breakup, ships, core) {
       start: a.death,
       ignite: a.death,
       duration: 2.34 + 0.82 * Math.sqrt(size),
-      motion: [a.side * 0.091, 0, 0],
+      motion: [0, 0, 0],
       focus: 2,
     })
   }
-  // Keep at most six overlapping volumetric cores. Smaller simultaneous
-  // breaks have independent incandescent spall, even under load.
-  for (let i = 0; i < 24; i += 8) {
-    vent(polar((i * Math.PI) / 12, 10.1, 1.2), portBreak + ringFailure(i) - 0.21, 5.81, 4.2)
-  }
-  vent(port, portBreak, 11.7, 5.37)
-  vent(polar(0, 0, 5.3), portBreak + 0.51, 6.1, 4.6)
-  vent(polar(0, 0, -6), portBreak + 1.1, 8.8, 4.93)
-  vent(altar, towerBreak, 86, 9.7)
-  vent(fortress(0, -29, 4), towerBreak + 1.01, 37, 6.3)
-  for (const side of [-1, 1]) {
-    const lag = side === 1 ? 1.47 : 0
-    vent(fortress(side * 62, -18, 42), towerBreak + 1.68 + lag, 49, 6.1)
-    vent(fortress(side * 73, 61, 45), towerBreak + 4.8 + lag, 57, 7.8)
-    vent(fortress(side * 63, 19, 44), towerBreak + 7.82 + lag, 86, 9.71)
-    vent(fortress(side * 84, -48, 39), towerBreak + 10.7 + lag, 78, 9.7)
-  }
-  bursts.sort((a, b) => a.ignite - b.ignite)
-
-  function launch(from, to, at, life, band, id, count, ally = true) {
-    const axis = to.clone().sub(from).normalize()
-    const series = { open: 0, seq: 100 + id * 7 }
+  // Tube coordinates are the mouths of the individual visible sleeves.
+  // Keep separate inertial start points even for a late camera entry.
+  function launch(id, bank, target, at, life, band, key, count, ally = true) {
+    const silo = ships.get(id).rack
     for (let i = 0; i < count; i++) {
-      const index = i + id * 7
-      const q = { seq: 100 + index, ship: 'b' + id, mark: 'target' + id, start: i, end: i + life * 5 }
-      salvo.push({ from, to, at: at + i * 0.21, life, band, ally, q, axis, series })
+      const slot = 5 * bank + i
+      const { from, axis } = silo.mouth(slot)
+      silo.times[slot].push(at + i * 0.21)
+      const foe = ships.get(target)
+      const aim = V(0, 0.013 + (i - 2) * 0.016, Math.sin(7.129 * key) * 0.063)
+      const contact = terminal(foe, from, aim)
+      // High and low banks fan out away from the fleet's centre
+      // before turning in. Keep the initial roll tied to the rack.
+      const roll = Math.atan2(-axis.x * (from.z - 8), from.y)
+      // The third row's line of approach crosses the leading escort.
+      // Turn outboard in both engagements to clear its starboard spar.
+      const descent = bank === 2 ? 0.581 : 0.174 * smooth(-foe.start.y, 0.5, 2.1)
+      const series = {
+        open: 0,
+        seq: 100 + key * 7,
+        axis,
+        bank: roll + 0.26 * Math.sin(3.239 * key) - descent,
+      }
+      const q = { seq: series.seq + i, ship: id, mark: target, start: i, end: i + life * 5 }
+      salvo.push({
+        from,
+        slot,
+        to: contact.point,
+        normal: contact.normal,
+        at: at + i * 0.21,
+        life,
+        band,
+        ally,
+        q,
+        series,
+      })
     }
   }
-  for (let i = 0; i < 4; i++) {
-    const p = volleyTargets[i].clone()
-    p.x -= 0.81
-    launch(V(-24, 1.2 + i * 0.32, 8 - i * 0.56), p, 11.12 + i * 1.46, 5.13, i + 1, i, 5)
-  }
-  for (const [j, cell] of flankingRacks.entries()) {
-    for (let side = 0; side < 2; side++) {
-      const i = (j + side) % 4
-      const at = 11.14 + 0.18 * j + 0.72 * side
-      const start = cell.clone().add(V(1.28, side ? 0.23 : -0.23))
-      const end = volleyTargets[i].clone().add(V(-1.27, side ? 0.26 : -0.27, 0.37 * Math.cos(j * 1.28)))
-      launch(start, end, at, 16.25 + i * 1.46 - at + 0.18 * side, 0, 20 + j * 2 + side, 5)
+  if (ships.has('salvo')) {
+    for (let i = 0; i < 4; i++) launch('salvo', i, 'screen' + i, 11.12 + i * 1.46, 5.13, i + 1, i, 5)
+    for (let j = 0; j < flankingRacks.length; j++) {
+      for (let side = 0; side < 2; side++) {
+        const i = (j + side) % 4
+        const at = 11.14 + 0.18 * j + 0.72 * side
+        launch(
+          'tube' + j,
+          side,
+          'screen' + i,
+          at,
+          16.25 + i * 1.46 - at + 0.18 * side,
+          0,
+          20 + j * 2 + side,
+          5,
+        )
+      }
     }
+    for (let j = 0; j < 4; j++) {
+      launch('screen' + j, 0, 'tube' + j, -2.24 + j * 1.49, 4.7, 4 - j, j + 5, 4, false)
+      launch('salvo', j, 'screen' + j, -1.56 + j * 1.83, 4.46, j + 1, j + 10, 5)
+    }
+    launch('tube1', 0, 'column1', -2.74, 5.24, 2, 15, 5)
+    launch('screen2', 0, 'spool', -2.28, 4.68, 4, 16, 4, false)
   }
-  for (let j = 0; j < 4; j++) {
-    launch(column[j], V(-34, 1, -15 + j * 0.17), -2.24 + j * 1.49, 4.7, 4 - j, j + 5, 4, false)
-    launch(turret, volleyTargets[j], -1.56 + j * 1.83, 4.46, j + 1, j + 10, 5)
-  }
-  launch(rack, column[1], -2.74, 5.24, 2, 15, 5)
-  launch(anchor, dread, -2.28, 4.68, 4, 16, 4, false)
   const opening = [
-    [thunder, column[2], 4.7, 'pulse', 0x8cdeff],
-    [column[3], dread, 1.4, 'shard', 0xff8347],
-    [volleyTargets[0], origin, 2.1, 'shard', 0xff4d3e],
-    [origin, anchor, 2.9, 'pulse', 0x87beff],
+    ['lance', 'column2', 'pulse', 0x8cdeff],
+    ['column3', 'spool', 'shard', 0xff8347],
+    ['screen0', 'lance', 'shard', 0xff4d3e],
+    ['spool', 'mark', 'pulse', 0x87beff],
   ]
-
+  for (const round of salvo) if (round.at > 10) contacts.set(round.q.mark, round.to)
+  for (const b of bursts) {
+    const p = contacts.get(b.victim)
+    if (!p) continue
+    b.puncture = p.toArray()
+    b.from = p.clone().sub(ships.get(b.victim).start).toArray()
+  }
   const active = { ruptures: [] }
   const lead = salvo[0]
-  const project = leadFlight(lead.from, lead.to, lead.q.seq)
+  const project = lead && flightPath(lead.from, lead.to, lead.q, lead.series)
   function followMissile(t) {
     const phase = (t - lead.at) / lead.life
     const aim = project(V(), phase)
     const forward = project(V(), phase + 0.002)
       .sub(aim)
       .normalize()
+    aim.addScaledVector(forward, -rackRound.nose * rackRound.calibre)
     const side = V(-forward.z, 0, forward.x).normalize()
     const up = V().crossVectors(side, forward)
     const part = smooth(t, 12.1, 15.83)
+    const release = 1 - smooth(t, 11.21, 11.94)
     const eye = aim
       .clone()
-      .addScaledVector(forward, -0.142 - 2.18 * part)
-      .addScaledVector(side, 0.164 + 0.73 * part)
-      .addScaledVector(up, 0.093 - 0.141 * (t - 11.59) + part * 0.67)
-    aim.addScaledVector(forward, 0.096 + part * 1.65).addScaledVector(up, 0.052 + part * 0.18)
+      .addScaledVector(forward, -0.142 - 2.18 * part + 0.833 * release)
+      .addScaledVector(side, 0.164 + 0.73 * part + 0.689 * release)
+      .addScaledVector(up, 0.093 - 0.141 * (t - 11.59) + part * 0.67 + 0.134 * release)
+    aim
+      .addScaledVector(forward, 0.043 + part * 1.65 - 0.105 * release)
+      .addScaledVector(up, 0.009 + part * 0.18 - 0.128 * release)
+      .addScaledVector(side, -0.103 * release)
     return { eye, aim }
   }
   let lightweight = false
@@ -252,12 +204,69 @@ export function choreography(guns, breakup, ships, core) {
     breakup.snapshot(active, ships, null, null, quiet, patrols.length)
     breakup.draw(active, camera, t, h, false, sun, quiet ? 2 : 6)
   }
+  // Moving escorts fire from their pose at release. A projectile does
+  // not continue to move sideways with the firing ship after that frame.
+  const startPose = new T.Object3D(),
+    endPose = new T.Object3D()
+  function poseAt(actor, t, out) {
+    out.rotation.order = actor.obj.rotation.order
+    out.position.copy(actor.start)
+    out.quaternion.copy(actor.obj.quaternion)
+    actor.run?.(out, t)
+    return out
+  }
+  const checkPose = new T.Object3D()
+  const segment = new T.Line3()
+  const foot = V(),
+    along = V(),
+    counter = new T.Quaternion()
+  function obscured(from, to, start, flight, a, b) {
+    if (installations?.cut.blocks(from, to)) return true
+    segment.set(from, to)
+    for (const c of ships.values()) {
+      if (c === a || c === b || c.death <= start) continue
+      const fraction = segment.closestPointToPointParameter(c.obj.position, true)
+      const time = start + flight * fraction
+      if (c.death <= time) continue
+      const { position, quaternion } = poseAt(c, time, checkPose)
+      segment.closestPointToPoint(position, true, foot)
+      if (foot.distanceToSquared(position) > c.size * c.size * 0.59) continue
+      counter.copy(quaternion).invert()
+      foot.copy(from).sub(position).applyQuaternion(counter).divideScalar(c.size)
+      along.subVectors(to, from).applyQuaternion(counter).divideScalar(c.size)
+      const hit = c.skin.intercept(foot, along)
+      if (hit && hit.point.distanceToSquared(foot) < along.lengthSq()) return true
+    }
+    return false
+  }
+  function shot(a, b, event, hue, t, age, flight) {
+    const light = event.effect === 'prism'
+    const source = poseAt(a, light ? t : t - age, startPose)
+    const target = poseAt(b, light ? t : t - age + flight, endPose)
+    const head = a.battery
+    const pivot = head.pivot
+      .clone()
+      .multiplyScalar(a.size)
+      .applyQuaternion(source.quaternion)
+      .add(source.position)
+    const hit = hullPoint(b, pivot, V(), target)
+    const dir = hit.point.clone().sub(pivot).normalize()
+    const bearing = dir.clone().applyQuaternion(source.quaternion.clone().invert())
+    if (bearing.x < 0.51) return
+    const outside = head.pivot.clone().addScaledVector(bearing, head.reach / a.size)
+    if (a.skin.intercept(outside, bearing)) return
+    const from = pivot.addScaledVector(dir, head.reach)
+    if (obscured(from, hit.point, light ? t : t - age, light ? 0 : flight, a, b)) return
+    head.aim(dir, Math.exp(-age * 14))
+    guns.fire(event, from, hit.point, a.size, hue, age, flight)
+    if (age >= flight) guns.hit(event, hit.point, hit.normal, b.size, hue, age - flight, true)
+  }
   function crossfire(t) {
-    if (t > 78) return
+    if (t > 63 || !ships.has('flank0')) return
     if (t < 10)
-      for (const [i, [from, to, len, effect, hue]] of opening.entries()) {
+      for (const [i, [from, to, effect, hue]] of opening.entries()) {
         const round = t * 1.073 + 0.271 * i + 0.118
-        const age = round % 1
+        const age = (round % 1) / 1.073
         if (age > 0.851) continue
         const event = {
           effect,
@@ -265,11 +274,7 @@ export function choreography(guns, breakup, ships, core) {
           amount: 77,
           optics: effect === 'shard' ? { artillery: true } : { rail: true },
         }
-        guns.fire(event, from, to, len, hue, age, 0.536)
-        if (age > 0.536) {
-          n.subVectors(from, to).normalize()
-          guns.hit(event, to, n, len, hue, age - 0.536, true)
-        }
+        shot(ships.get(from), ships.get(to), event, hue, t, age, 0.536)
       }
     for (let i = 0; i < 48; i++) {
       const a = ships.get('flank' + i)
@@ -277,30 +282,21 @@ export function choreography(guns, breakup, ships, core) {
       const period = 1.91 + dice(i + 921) * 3.2
       const round = t / period + 0.89 * dice(i + 17)
       const age = (round % 1) * period
-      if (age > 0.6) continue
+      if (age > 0.634) continue
       const mode = (i + Math.floor(round)) % 7
       const effect = mode === 0 ? 'prism' : mode < 4 ? 'pulse' : 'shard'
-      const delay = effect === 'prism' ? 0.059 : 0.336
-      const tint = arsenal[(a.side < 0 ? 1 : 0) + (mode % 2) * 2]
-      n.subVectors(a.obj.position, b.obj.position).normalize()
-      e.copy(a.obj.position).addScaledVector(n, -a.size * 0.42)
-      f.copy(b.obj.position).addScaledVector(n, b.size * 0.35)
+      const hue = arsenal[(a.side < 0 ? 1 : 0) + (mode % 2) * 2]
       const event = { effect, seq: 7511 + i + Math.floor(round) * 71, amount: 15 }
-      guns.fire(event, e, f, a.size, tint, age, delay)
-      if (effect === 'prism' && age < 0.446) {
-        tip.lerpVectors(e, f, Math.min(1, age / delay))
-        coil.filament(e, tip, 0.051, tint, 1.81 * (1 - age / 0.446), age)
-      }
-      if (age >= delay) guns.hit(event, f, n, b.size, tint, age - delay, true)
+      shot(a, b, event, hue, t, age, effect === 'prism' ? 0.001 : 0.336)
     }
   }
   function torpedoes(t) {
-    for (const { from, to, at, life, band, ally, q, axis, series } of salvo) {
+    for (const { from, to, at, life, band, ally, q, normal, series } of salvo) {
       const age = t - at
       if (age < 0 || age > life + 1.6) continue
       guns.torpedo(q, from, to, age / life, ally, tip, null, series)
       if (age >= life) {
-        n.copy(axis).negate()
+        n.copy(normal)
         const elapsed = age - life
         if (!band) {
           coil.light(to, 0.37, 0xff9668, 0.91 * Math.exp(-18 * elapsed))
@@ -312,71 +308,57 @@ export function choreography(guns, breakup, ships, core) {
     }
   }
   function phaseFire(t) {
-    if (t < 25 || t > 34) return
-    f.copy(anchor).addScaledVector(X, -2.16)
+    if (!phase || t < 25 || t >= 33.18) return
+    const aim = rack.point
+    const hue = 0xff5731
     for (let i = 0; i < 4; i++) {
       const level = (i + 1) / 4
       const age = t - 26.66 - i * 1.95
       if (age < -1.2 || age > 1.18) continue
-      const hue = 0xff466e
-      if (age < 0) coil.charge(rack, f, 0.46 + level * 0.44, 1 + age / 1.2, hue, t, i)
+      const gain = (1 - smooth(age, 0.36, 1.18)) * (0.51 + level)
+      const from = align(phase, aim, gain * smooth(age, -1.2, 0))
+      if (age < 0) coil.light(from, 0.117, hue, 0.261 * (1 + age / 1.2))
       else {
-        const gain = (1 - smooth(age, 0.36, 1.18)) * (0.39 + level)
-        coil.lance(rack, f, 0.088 + 0.35 * level, hue, gain, age, 1)
-        coil.globe(f, X, 0.67 + level * 0.89, hue, gain * 1.78, t, 2, i)
-        n.copy(X).negate()
-        guns.hit({ effect: 'prism', seq: 530 + i, amount: 171 }, f, n, 8, hue, age, false)
+        coil.laser(from, aim, 0.012 + 0.022 * level, hue, gain, age)
+        f.copy(aim).addScaledVector(rack.normal, 0.047)
+        coil.light(f, 0.311 + 0.27 * level, 0xffb169, gain)
+        if (age < 0.43)
+          guns.hit({ effect: 'prism', seq: 530 + i, amount: 171 }, aim, rack.normal, 2.32, hue, age, false)
+        break
       }
     }
   }
   function returnStroke(t) {
-    if (t < 38 || t > 47) return
-    const socket = polar(Math.PI, 3.51, 2.4)
-    if (t < 43.2) coil.charge(socket, frontLine[0], 2.64, smooth(t, 38, 43.2), 0x53dfff, t)
-    for (const [i, p] of frontLine.entries()) {
-      coil.arc(i ? frontLine[i - 1] : socket, p, 0.232, 0x60a6ff, t - 43.2 - i * 0.336, 1.38, i * 13)
+    if (t < 38 || t > 47 || !installations) return
+    const socket = installations.anode
+    if (t < 43.2)
+      coil.light(socket, 0.267 + 0.447 * smooth(t, 38, 43.2), 0x62d6ff, 1.614 * smooth(t, 38, 43.2))
+    for (const [i, p] of targets.entries()) {
+      coil.arc(i ? targets[i - 1] : socket, p, 0.177, 0x60a6ff, t - 43.2 - i * 0.336, 1.38, i * 13)
     }
   }
   function beam(t) {
-    if (t < 50 || t > 61) return
-    if (t < 55.5) {
-      coil.charge(origin, column[0], 2.28, smooth(t, 50, 55.5), 0x4acfff, t)
-      return
-    }
+    if (t < 50 || t > 61 || !lance) return
     const age = t - 55.5
-    const power = 1 - smooth(age, 1.86, 3.14)
-    tip.copy(origin).addScaledVector(X, Math.min(81, age * 42))
-    coil.lance(origin, tip, 0.641, 0x45ceff, power, age)
-    for (const [i, p] of column.entries()) {
-      const dt = t - contactTime(p)
-      if (dt > 0) coil.impact(p, X, 1.67, 3, dt, 67 + i)
-    }
-  }
-  function cutter(t) {
-    if (t < 62 || t > 72) return
-    const slide = smooth(t, 66.43, 68.41) - smooth(t, 68.41, 70.45)
-    const angle = t < 68.41 ? -2.39 + 2.42 * slide : 0.03 + 2.83 * (1 - slide)
-    f.copy(polar(angle, 10 * (1 - slide ** 5), 1.24))
-    const age = t - 66.43
-    if (age < 0) coil.charge(turret, port, 2.01, smooth(t, 62, 66.43), 0xff4b19, t)
-    else {
-      const power = 1 - smooth(age, 3.69, 4.67)
-      coil.lance(turret, f, 0.58, 0xff5423, power, age)
-      for (let j = 1; j < 31; j++) {
-        e.copy(polar(angle - j * 0.011, 10 * (1 - slide ** 5), 1.28))
-        coil.filament(turret, e, 0.093, 0xff2b16, power * (1 - j / 31) * 0.108, age)
-      }
-      coil.globe(f, Y, 1.39, 0xff6717, 1.22 * power, t, 2)
-      n.subVectors(turret, f).normalize()
-      coil.impact(f, n, 2.27, 4, 0.15 + 0.1 * Math.sin(t * 7), 39)
+    const gain = 1 - smooth(age, 1.86, 3.14)
+    const power = gain * smooth(age, -5.5, 0)
+    const from = align(lance, column[0], power)
+    coil.light(from, 0.297 + 0.291 * power, 0x64cfff, power)
+    if (age < 0) return
+    tip.copy(from).addScaledVector(X, Math.min(81, age * 42))
+    coil.laser(from, tip, 0.089, 0x49c9ff, 1.77 * gain, age, false)
+    if (age < 81 / 42) coil.light(tip, 0.46, 0x7de7ff, gain)
+    for (const [i, h] of gate.entries()) {
+      const dt = t - ships.get('column' + i).death
+      if (dt > 0) coil.light(h.point, 1.213, 0x77cfff, Math.exp(-dt * 5) * 1.723)
     }
   }
   function disrupt(t) {
     if (t < 78 || t > 90) return
-    const source = intercept
-    if (t < 83) coil.charge(source, patrols[2], 3.51, smooth(t, 78, 83), 0x5d8cff, t)
+    const source = align(hardware('pulse'), intercept, smooth(t, 78, 83) * (1 - smooth(t, 83, 84)))
+    if (t < 83) coil.light(source, 0.321, 0x5d8cff, smooth(t, 78, 83))
     else {
-      const r = 0.61 + 10.18 * (t - 83)
+      const r = 10.18 * (t - 83)
       const power = 1 - smooth(t, 84.3, 89)
       coil.globe(source, Y, r, 0x4f8cff, 1.62 * power, t, 1)
       coil.sheet(source, Y, r, 0x78cdff, power, t, 5)
@@ -389,8 +371,10 @@ export function choreography(guns, breakup, ships, core) {
   function fan(t) {
     if (t < 89 || t > 100) return
     const p = focus
-    const source = emitter
-    if (t < 94) coil.charge(source, p, 2.22, smooth(t, 89, 94), 0xff9231, t)
+    const source = hardware('cone')
+      ? align(hardware('cone'), p, smooth(t, 89, 94) * (1 - smooth(t, 98, 100)))
+      : emitter
+    if (t < 94) coil.light(source, 0.541, 0xff9231, smooth(t, 89, 94))
     else {
       const age = t - 94
       const power = 1 - smooth(age, 3.81, 5.79)
@@ -413,7 +397,8 @@ export function choreography(guns, breakup, ships, core) {
       }
       // Searing fragments ride the pressure front. Each target meets
       // that front at its own axial depth, inside the growing cone.
-      for (const [i, end] of patrols.entries()) {
+      for (const [i, center] of patrols.entries()) {
+        const end = spread?.[i].point || center
         const f = (source.x - end.x) / fanSpeed
         if (age > f + 0.74) continue
         const strength = 1 - smooth(age, f, f + 0.74)
@@ -427,63 +412,36 @@ export function choreography(guns, breakup, ships, core) {
     }
   }
   function final(t) {
-    if (t < 102) return
+    if (t < 102 || !end) return
     const age = t - towerBreak
+    const heat = smooth(t, 102, towerBreak - coreFlight) * (1 - smooth(age, -coreFlight, -0.87))
+    const muzzle = align(end, altar, heat)
     if (age < 0) {
-      const charge = smooth(t, 102, towerBreak - coreFlight)
-      coil.charge(lens, altar, 2.074, charge * (1 - 0.71 * smooth(t, 106.3, 110)), 0xb272ff, t)
-      if (age > -coreFlight) {
-        tip.copy(core.centre)
-        coil.lance(lens, tip, 1.31, 0x9961ff, 1.05, t, 1)
-      }
-    } else if (age < 5) {
-      const power = 1 - smooth(age, 1.32, 4.88)
-      coil.lance(lens, altar, 1.71, 0xab72ff, power, t, 1)
-      coil.globe(altar, X, 8 + 18 * smooth(age, 0, 1.8), 0x8762ff, power * 0.86, t, 1)
-      for (let i = 0; i < 6; i++) {
-        light.copy(altar).add(V(-4, 51 * Math.sin(2.4 * i), 56 * Math.cos(2.4 * i)))
-        coil.arc(altar, light, 1.23, 0xc195ff, age - i * 0.239, 0.98, i)
-      }
+      coil.light(muzzle, 0.77, 0xb182ff, 1.41 * heat)
+      if (age >= -coreFlight && age < -0.84) coil.laser(muzzle, core.centre, 0.051, 0xba80ff, heat, t, false)
     }
   }
-  function shock(t) {
-    const time = t - towerBreak
-    if (time > 0 && time < 15) {
-      const strength = 1 - smooth(time, 1.16, 13)
-      const s = 1 - Math.exp(-time * 0.23)
-      n.set(0.143, 0.975, 0.129).normalize()
-      coil.sheet(altar, n, 342 * s, 0xff9964, 1.61 * strength, time * 0.31, 19)
-      if (time < 9) coil.sheet(altar, n, 217 * s, 0x62c6ff, 0.85 * strength, time * 0.53, 37)
-      coil.light(altar, 78, 0xff8a3e, strength)
-    }
-    const since = t - portBreak
-    if (since > 0 && since < 6.5) {
-      n.set(-0.24, 0.85, 0.45).normalize()
-      coil.sheet(
-        port,
-        n,
-        32 * (1 - Math.exp(-since * 0.52)),
-        0xfcb069,
-        1.58 * (1 - smooth(since, 0.34, 6.11)),
-        since * 0.43,
-        11,
-      )
+  function reset(t) {
+    // A seek must not leave the gun tracking a previous frame.
+    for (const a of ships.values()) {
+      a.rack?.open(t)
+      a.battery?.park()
     }
   }
   function play(t, camera, h, quiet, sun) {
+    reset(t)
     losses(t, camera, h, quiet, sun)
     crossfire(t)
     torpedoes(t)
     phaseFire(t)
     returnStroke(t)
     beam(t)
-    cutter(t)
+    installations?.cut.update(t, laser, coil)
     disrupt(t)
     fan(t)
     final(t)
-    shock(t)
-    leaks(t)
+    installations?.vent(t, camera, coil, quiet)
     guns.finish(t, active.ruptures, ships, 14)
   }
-  return { play, followMissile }
+  return { play, followMissile, salvo, rack }
 }

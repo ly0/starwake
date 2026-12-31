@@ -290,7 +290,10 @@ async function picture(key,name,small,slide){
 // exposing any model. Both the desktop and public readers use this codec.
 function storeModel(src,dest,transform,raw=readFileSync(source(src))){
   const packed=transform(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length))
-  const file=gzipSync(packed,{level:9})
+  // Smaller DEFLATE blocks follow the transitions between position,
+  // normal and index streams. Leave room for full-size combat plates
+  // without dropping any viewer geometry or reducing image quality.
+  const file=gzipSync(packed,{level:9,memLevel:6})
   const plain=gunzipSync(file)
   const decoded=transform(plain.buffer.slice(plain.byteOffset,plain.byteOffset+plain.length),true)
   if(!raw.equals(Buffer.from(decoded)))throw Error('Model round trip failed '+src)

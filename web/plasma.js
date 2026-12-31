@@ -6,7 +6,7 @@ import { item } from './chartkit.js'
 import { contactDelay, tracer, setTracer, passBy } from './salvolight.js'
 import { shieldSkin, shieldField, intercept } from './shieldskin.js'
 import { shipModel } from './shipkeys.js'
-import { pointOnHull } from './hardpoints.js'
+import { pointOnHull, fixturePoint } from './hardpoints.js'
 import { rocketTrace } from './rockettrack.js'
 import { batteries } from './batteries.js'
 import { aidSignals } from './aidsignal.js'
@@ -176,6 +176,10 @@ export function pulses(scene, prepare, canvas) {
     const radius = (id) => (id === s.id ? ship.scale.x * 5.72 : size(actors.get(id)))
     const art = (id) =>
       id === s.id ? active : actors.get(id)?.model >= 0 ? actors.get(id).obj.userData.solid : null
+    const locate = (fx, id, body, source, heading, launch, out, axis) =>
+      art(id)
+        ? pointOnHull(fx, body, art(id), heading, length(id), launch, out, axis)
+        : fixturePoint(fx, body, source, heading, launch, out, axis)
     const length = (id) => (id === s.id ? ship.scale.x * 10 : actors.get(id)?.obj?.scale.x || 0.2)
     const model = (id) => (id === s.id ? shipModel(s.self.class ?? 0) : actors.get(id)?.model)
     const skinSize = (id) => (model(id) >= 0 ? length(id) : 2 * radius(id))
@@ -206,8 +210,8 @@ export function pulses(scene, prepare, canvas) {
       // Several guns may strike one panel in the same fleet volley.
       // Keep the leading front legible under the overlapping decays.
       const overlap = lit && !steady ? shieldHits.get(id) || 0 : 0
-      if (lit && !steady) shieldHits.set(id,overlap+1)
-      u.level.value = n/(1+.82*overlap)
+      if (lit && !steady) shieldHits.set(id, overlap + 1)
+      u.level.value = n / (1 + 0.82 * overlap)
       u.tint.value.setHex(tint)
       u.continuous.value = steady ? 1 : 0
       u.hush.value = calm ? 1 : 0
@@ -234,7 +238,7 @@ export function pulses(scene, prepare, canvas) {
         const src = lookup(b.source)
         if (src) axis.subVectors(src.position, target.position).normalize()
         else axis.set(0, 1, 0)
-        if (pointOnHull(b, target, art(b.victim), axis, length(b.victim), false, contact, normal))
+        if (locate(b, b.victim, target, src?.position, axis, false, contact, normal))
           scars.show(b, contact, normal, radius(b.victim), age - (b.bloom || 0), false)
       }
     for (const b of foreground(s, t)) {
@@ -264,9 +268,14 @@ export function pulses(scene, prepare, canvas) {
       const protectedHull = b.effect === 'immune' || b.effect === 'limit'
       const missed = b.effect === 'miss'
       const skin = spentShield || protectedHull || b.effect === 'supply'
+      const supply = b.effect === 'supply',
+        linked = b.effect === 'link' || supply,
+        prism = b.effect === 'prism',
+        jam = b.effect === 'null'
+      const barrels = b.source === s.id && !linked ? mounts.muzzles(b.effect, b.bank) : []
       let punched = false
       if (target && spentMetal) {
-        punched = pointOnHull(b, target, art(b.victim), dir, length(b.victim), false, contact, normal)
+        punched = locate(b, b.victim, target, barrels[0] || src?.position, dir, false, contact, normal)
         if (!punched) {
           normal.copy(dir)
           contact.copy(end).addScaledVector(dir, radius(b.victim) * 0.42)
@@ -287,43 +296,55 @@ export function pulses(scene, prepare, canvas) {
           )
         } else if (spentMetal) end = contact
       }
-      const supply = b.effect === 'supply',
-        linked = b.effect === 'link' || supply,
-        prism = b.effect === 'prism',
-        jam = b.effect === 'null'
       const wing = actors.get(b.source)?.prior
-      const lineTint = wing?.livery === 73 && (b.effect === 'pulse' || b.effect === 'shard' || prism)
-        ? wing.kind === 'guard'
-          ? prism ? 0x29baff : b.effect === 'shard' ? 0x67ffcf : 0x728dff
-          : prism ? 0xff4321 : b.effect === 'shard' ? 0xffb037 : 0xff4c54
-        : null
-      const tint = b.optics?.spool != null ? 0xff5069 : lineTint ?? (b.ring ? pulseColour(item(s,b.ring)) : linked
-        ? supply
-          ? pigments.supply
-          : 0x41ffc1
-        : b.effect !== 'pulse' && pigments[b.effect]
-          ? pigments[b.effect]
-          : b.source === s.id
-            ? self?.flare
-              ? 0xff482c
-              : 0x68cfff
-            : b.victim === s.id
-              ? 0xff3d43
-              : 0x9ae3ff)
+      const lineTint =
+        wing?.livery === 73 && (b.effect === 'pulse' || b.effect === 'shard' || prism)
+          ? wing.kind === 'guard'
+            ? prism
+              ? 0x29baff
+              : b.effect === 'shard'
+                ? 0x67ffcf
+                : 0x728dff
+            : prism
+              ? 0xff4321
+              : b.effect === 'shard'
+                ? 0xffb037
+                : 0xff4c54
+          : null
+      const tint =
+        b.optics?.spool != null
+          ? 0xff5069
+          : (lineTint ??
+            (b.ring
+              ? pulseColour(item(s, b.ring))
+              : linked
+                ? supply
+                  ? pigments.supply
+                  : 0x41ffc1
+                : b.effect !== 'pulse' && pigments[b.effect]
+                  ? pigments[b.effect]
+                  : b.source === s.id
+                    ? self?.flare
+                      ? 0xff482c
+                      : 0x68cfff
+                    : b.victim === s.id
+                      ? 0xff3d43
+                      : 0x9ae3ff))
       const delay = b.bloom ?? contactDelay(b.effect)
       echo.listen(s, camera, b, src, end, age)
       if (
         src &&
         src !== target &&
-        !b.ring && b.effect !== 'tide' &&
+        !b.ring &&
+        b.effect !== 'tide' &&
         age < (linked ? 0.895 : prism ? 0.68 : 0.55) &&
         src.position.distanceToSquared(end) > 0.001
       ) {
         const r = radius(b.source)
-        const tips = b.source === s.id && !linked ? mounts.muzzles(b.effect, b.bank) : []
+        const tips = barrels
         if (!tips.length) {
           axis.copy(dir).negate()
-          if (!pointOnHull(b, src, art(b.source), axis, length(b.source), true, muzzle, answer)) {
+          if (!locate(b, b.source, src, end, axis, true, muzzle, answer)) {
             muzzle.copy(src.position).addScaledVector(axis, Math.min(r * 0.32, 0.04))
             answer.copy(axis)
           }
@@ -337,12 +358,10 @@ export function pulses(scene, prepare, canvas) {
           if (lit && !missed && (prism || b.effect === 'pulse' || b.effect === 'shard'))
             guns.fire(b, source, end, length(b.source), tint, age, delay)
           if (missed) {
-            if (target && passBy(source, end, radius(b.victim), b.seq, pos))
-              line(source, pos, tint, age, 4)
+            if (target && passBy(source, end, radius(b.victim), b.seq, pos)) line(source, pos, tint, age, 4)
           } else if (prism) {
-            if (!lit || b.optics?.spool == null) line(source, end, tint, age, 3, lit ? length(b.source) : 0)
-          }
-          else if (jam || b.effect === 'echo') {
+            if (!lit) line(source, end, tint, age, 3, 0)
+          } else if (jam || b.effect === 'echo') {
             for (let i = 0; i < 3; i++) if (age >= 0.091 * i) line(source, end, tint, age - 0.091 * i, 5)
           } else if (!lit || (b.effect !== 'pulse' && b.effect !== 'shard'))
             line(source, end, tint, age, b.effect === 'shard' ? 4 : 0)
@@ -372,10 +391,25 @@ export function pulses(scene, prepare, canvas) {
             b.victim,
             elapsed,
             (surge ? 0.783 : jam ? 1.48 : 1.18) * (1 - elapsed * 0.5),
-            surge ? 0x399dff : supply ? pigments.supply : linked ?
-              0x61ffe5 : b.victim === s.id ? 0x5dbbff : tint,
+            surge
+              ? 0x399dff
+              : supply
+                ? pigments.supply
+                : linked
+                  ? 0x61ffe5
+                  : b.victim === s.id
+                    ? 0x5dbbff
+                    : tint,
             false,
-            !spentShield || protectedHull || linked ? 0 : surge ? 1 : prism ? 0.79 : b.effect === 'shard' ? 0.64 : 0.49,
+            !spentShield || protectedHull || linked
+              ? 0
+              : surge
+                ? 1
+                : prism
+                  ? 0.79
+                  : b.effect === 'shard'
+                    ? 0.64
+                    : 0.49,
           )
         if (spentMetal && target) {
           if (skin && elapsed < 0.155 && !linked) {
@@ -388,8 +422,7 @@ export function pulses(scene, prepare, canvas) {
         }
       }
     }
-    for (const key of launches.keys())
-      if (!s.scene?.signals?.some((q) => q.seq === key)) launches.delete(key)
+    for (const key of launches.keys()) if (!s.scene?.signals?.some((q) => q.seq === key)) launches.delete(key)
     for (const signal of s.scene?.signals || []) {
       const target = lookup(signal.mark)
       if (!target) continue
@@ -407,8 +440,14 @@ export function pulses(scene, prepare, canvas) {
         if (launch < 0.46) {
           const slot =
             signal.ship === s.id && s.self.systems?.runs?.find((r) => r.launch === signal.seq)?.slot
-          const barrel = Number.isInteger(slot) && mounts.muzzles('tide', 1 << slot)[0]
-          spark(barrel || source, pigments.tide, 1.15 * (1 - launch / 0.46), 0.55)
+          const emitter = lookup(signal.ship)
+          let barrel = Number.isInteger(slot) && mounts.muzzles('tide', 1 << slot)[0]
+          if (!barrel && emitter) {
+            axis.subVectors(target.position, emitter.position).normalize()
+            if (locate(signal, signal.ship, emitter, target.position, axis, true, muzzle, answer))
+              barrel = muzzle
+          }
+          if (barrel) spark(barrel, pigments.tide, 1.15 * (1 - launch / 0.46), 0.55)
         }
         continue
       }
@@ -419,21 +458,13 @@ export function pulses(scene, prepare, canvas) {
       if (!origin) {
         origin = new T.Vector3(x, z, -y)
         if (emitter) {
-          const ignition = signal.ship === s.id && mounts.muzzles('tide')[0]
+          const reported =
+            signal.ship === s.id && s.self.systems?.runs?.find((r) => r.launch === signal.seq)?.slot
+          const ignition =
+            signal.ship === s.id && mounts.muzzles('tide', Number.isInteger(reported) ? 1 << reported : 0)[0]
           axis.subVectors(target.position, emitter.position).normalize()
           if (ignition) origin.add(answer.subVectors(ignition, emitter.position))
-          else if (
-            pointOnHull(
-              signal,
-              emitter,
-              art(signal.ship),
-              axis,
-              length(signal.ship),
-              true,
-              muzzle,
-              normal,
-            )
-          )
+          else if (locate(signal, signal.ship, emitter, target.position, axis, true, muzzle, normal))
             origin.add(answer.subVectors(muzzle, emitter.position))
         }
         launches.set(signal.seq, origin)
@@ -444,12 +475,19 @@ export function pulses(scene, prepare, canvas) {
       contact.copy(target.position)
       if (surface)
         intercept(shieldSkin(model(signal.mark)), target, skinSize(signal.mark), axis, struck, contact)
-      else
-        pointOnHull(signal, target, art(signal.mark), axis, length(signal.mark), false, contact, normal)
+      else locate(signal, signal.mark, target, origin, axis, false, contact, normal)
       const battery = actors.get(signal.ship)?.prior
       if (lit) {
         const fleet = battery?.livery === 73
-        guns.torpedo(signal, origin, contact, phase, fleet && battery.kind === 'guard', pos, fleet ? null : curve)
+        guns.torpedo(
+          signal,
+          origin,
+          contact,
+          phase,
+          fleet && battery.kind === 'guard',
+          pos,
+          fleet ? null : curve,
+        )
         continue
       }
       const point = (q, u) => {
@@ -485,8 +523,8 @@ export function pulses(scene, prepare, canvas) {
         line(source, pos, tint, t, 1)
       }
     }
-    echo.pass(s,camera,actors,t)
-    echo.finish(s,t)
+    echo.pass(s, camera, actors, t)
+    echo.finish(s, t)
     guns.finish(t, lit ? s.ruptures : null, lit && s.features?.wakes ? actors : null)
     support.finish()
   }

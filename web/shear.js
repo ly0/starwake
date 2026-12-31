@@ -196,13 +196,15 @@ const vertexShader = `
     float wave=abs(centre.x-.08*breach.x)*.34+.025*noise.x;
     // Continue tumbling after the light goes out. The largest sections
     // turn slowly enough to keep their silhouette in the wide shot.
-    float coast=max(0.,age-1.);
-    float driftTime=min(1.,age)+.17*(1.-exp(-5.*coast))+.07*coast;
-    float t=max(0.,driftTime-wave);
+    // Accelerate only while the frame tears. Once clear of the ship,
+    // angular speed and drift stay constant even after the light fades.
+    float free=max(0.,age-max(0.,wave));
+    float push=.056-.037*outboard;
+    float t=free<push?.5*free*free/push:free-.5*push;
     float angle=t*(1.43+noise.z*.75+outboard*2.7);
     float c=cos(angle),s=sin(angle);
     vec3 dir=centre*vec3(.93,2.,2.)+noise*(.081+.135*outboard)-breach*.07;
-    vec3 drift=momentum*max(0.,age)+dir*(t+.048*t*t);
+    vec3 drift=momentum*max(0.,age)+dir*t;
     vec3 pt=centre+drift+rotatePart(local-centre,spin,c,s);
     p=local;
     face=rotatePart(normal,spin,c,s);

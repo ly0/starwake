@@ -27,7 +27,7 @@ export const frontLine = [
 ]
 export const column = [V(-3, 1.6, -16), V(5, 1.6, -16), V(11, 1.6, -16), V(19, 1.6, -16)]
 export const emitter = V(119, 2, -6)
-export const focus = V(62, 1, -6)
+export const focus = V(62, 2, -6)
 // The pressure front and the delayed break-up have one speed and axis.
 export const fanReach = emitter.distanceTo(focus)
 export const fanSpeed = fanReach * 0.19
@@ -51,7 +51,7 @@ export const intercept = V(80, 0, -6)
 export const anchor = V(1, -1.8, 0)
 export const dread = V(-22, 0.25, 2)
 export const thunder = V(-39, 1.6, -16)
-export const origin = thunder.clone().addScaledVector(V(1), 6.75)
+export const origin = thunder.clone().addScaledVector(V(1), classLength.get(206) * 0.567)
 export const contactTime = (p) => 55.5 + p.distanceTo(origin) / 42
 export const blade = V(-33, 4.8, 19)
 export const siege = V(118, 6, 20)
@@ -103,8 +103,8 @@ export async function flotilla(scene) {
   add('mark', 202, anchor, -1, true, 33.18)
   add('salvo', 202, carrier, 1, true)
   for (const [i, p] of flankingRacks.entries()) add('tube' + i, 186, p, 1, i === 2)
-  add('pulse', 170, intercept, 1, true)
-  add('cone', 206, emitter.clone().addScaledVector(V(1), 6.76), -1, true)
+  add('pulse', 170, intercept.clone().addScaledVector(V(0.581, 0.0449), -classLength.get(170)), 1, true)
+  add('cone', 206, emitter.clone().addScaledVector(V(1), classLength.get(206) * 0.567), -1, true)
   const flagship = add('end', 213, siege, 1, true)
   flagship.obj.quaternion.setFromUnitVectors(V(1, 0, 0), altar.clone().sub(siege).normalize())
   for (const [i, p] of volleyTargets.entries()) add('screen' + i, 186, p, -1, true, 24.7 + i * 0.32)
