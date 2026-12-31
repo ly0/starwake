@@ -229,7 +229,15 @@ export function choreography(guns, breakup, ships, core) {
     aim.addScaledVector(forward, 0.096 + part * 1.65).addScaledVector(up, 0.052 + part * 0.18)
     return { eye, aim }
   }
+  let lightweight = false
   function losses(t, camera, h, quiet, sun) {
+    // A paused quality switch can occur inside a break. Release the previous
+    // shell leases and resample the active ship attitudes in the new mode.
+    if (lightweight !== quiet) {
+      lightweight = quiet
+      breakup.clear()
+      for (const b of bursts) if (b.model >= 0) b.rotation = null
+    }
     const field = active.ruptures
     field.length = 0
     for (const b of bursts) {
@@ -239,7 +247,9 @@ export function choreography(guns, breakup, ships, core) {
       }
       field.push(b)
     }
-    breakup.snapshot(active, ships, null, null, quiet)
+    // The full interceptor wave can overlap. Capture every shell at impact,
+    // including the ones that enter the frame later. Cloud budgets stay fixed.
+    breakup.snapshot(active, ships, null, null, quiet, patrols.length)
     breakup.draw(active, camera, t, h, false, sun, quiet ? 2 : 6)
   }
   function crossfire(t) {

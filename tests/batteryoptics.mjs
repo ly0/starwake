@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import products from '../internal/sim/territory.json' with { type: 'json' }
 import { battery, batteryOptics, chargeDamage, fitsCharge, missile, ordnance } from '../web/gunstock.js'
+import { breakLight } from '../web/breaklight.js'
+import { choreography } from '../web/siege/volley.js'
 import { broadside } from '../web/broadside.js'
 import { leadFlight } from '../web/missilestream.js'
 import { chapter, reels, moments, span, V } from '../web/siege/course.js'
@@ -160,4 +162,45 @@ for (const p of patrols) {
   assert(distance > 0 && distance / fanSpeed < 5)
   assert(Math.hypot(emitter.y - p.y, emitter.z - p.z) < (24 * distance) / 57)
 }
+// Every interceptor can be shedding armour at once. Keep the test camera
+// behind the action to count surface leases independently of frustum culling.
+const plates = new Set()
+const guards = new Map()
+for (const [i, start] of patrols.entries()) {
+  const obj = new T.Group()
+  const skin = new T.Group()
+  obj.userData.solid = skin
+  skin.userData.outerPlate = () => ({})
+  skin.userData.borrowOuter = () => {
+    assert(!plates.has(i))
+    plates.add(i)
+    return { release: () => assert(plates.delete(i)) }
+  }
+  guards.set('guard' + i, {
+    obj,
+    model: 170,
+    side: -1,
+    size: 3.47,
+    start,
+    death: 94 + (emitter.x - start.x) / fanSpeed,
+  })
+}
+const tears = breakLight(scene)
+const { play } = choreography(guns, tears, guards)
+camera.position.z = -180
+camera.updateMatrixWorld()
+function armour(t, light = false) {
+  guns.start(camera, t, 'siege')
+  play(t, camera, 720, light, normal)
+  return plates.size
+}
+assert.equal(armour(97.8), 12)
+assert.equal(armour(97.8, true), 0)
+assert.equal(armour(97.8), 12)
+const rear = armour(100.97)
+assert(rear > 0 && rear < 12)
+assert.equal(armour(101.6), 0)
+assert.equal(armour(100.97), rear)
+assert.equal(armour(92), 0)
+console.log('PASS overlapping interceptor armour, quality changes, rewind and release')
 console.log('PASS owner-only battery receipts, four warheads, charge, sabot, rail and reversible salvos')

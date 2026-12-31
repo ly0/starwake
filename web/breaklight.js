@@ -619,7 +619,7 @@ export function breakLight(scene, canvas, prepare) {
   }
   // Capture attitude before the old actor is recycled. Pilots already
   // leave a persistent, open wreck with its own physical break planes.
-  function snapshot(s, actors, ship, model, quiet) {
+  function snapshot(s, actors, ship, model, quiet, plateLimit = 6) {
     if (debris.size) trim(s, performance.now() / 1000)
     for (const b of s.ruptures || []) {
       if (b.rotation) continue
@@ -628,8 +628,8 @@ export function breakLight(scene, canvas, prepare) {
       if (!quiet && b.type === 'ship' && source && actor && actor.prior?.kind !== 'player') {
         const mesh = source.userData.solid?.userData.outerPlate?.()
         if (mesh) {
-          if (debris.size >= 6 && cooled.length) drop(cooled.shift())
-          if (debris.size < 6)
+          if (debris.size >= plateLimit && cooled.length) drop(cooled.shift())
+          if (debris.size < plateLimit)
             debris.set(b, {
               detail: source.userData.solid.userData.borrowOuter?.(),
               mesh,

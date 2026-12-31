@@ -25,6 +25,7 @@ export async function theatre(canvas, simple) {
   const breakup = breakLight(scene, canvas)
   const [sun, complexes, fleet] = await Promise.all([eclipse(scene), facilities(scene), flotilla(scene)])
   const { ships } = fleet
+  const firstLoss = Math.min(...Array.from(ships.values(), (ship) => ship.death))
   const { play, followMissile } = choreography(guns, breakup, ships, core)
   let quality,
     previous = -1
@@ -43,6 +44,13 @@ export async function theatre(canvas, simple) {
     glass.resize(true, true)
   }
   function draw(t, orbit) {
+    // The first torn hull introduces the plating, ejecta and spall programs.
+    // Submit them in the real lighting pass behind the loading screen, then
+    // replace the frame synchronously before starting the clock or sound.
+    if (previous < 0 && quality && Number.isFinite(firstLoss)) render(firstLoss + 0.09)
+    return render(t, orbit)
+  }
+  function render(t, orbit) {
     const cut = dolly(camera, t, orbit, followMissile)
     if (t < previous || t - previous > 0.36) guns.start(null, t)
     previous = t
