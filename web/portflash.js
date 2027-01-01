@@ -131,7 +131,10 @@ export function portExposure(canvas) {
       // the tower fills the screen. The firing pilot also sees the flare
       // from a chase camera pointed back along the ship.
       const point = loss.flashPoint || center
-      if (loss.source !== state.id && (!camera || (!inSight(camera, center, loss.radius) &&
+      const assault = state.scene?.siege
+      const leading = assault?.lead === state.id && assault.result === 'won' &&
+        loss.victim === 'yard-' + assault.post.toString(16)
+      if (!leading && loss.source !== state.id && (!camera || (!inSight(camera, center, loss.radius) &&
           !inSight(camera, point, loss.radius)))) continue
       loss.exposed = true
       last = t

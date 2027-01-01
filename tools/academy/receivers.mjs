@@ -1,6 +1,7 @@
 // A local range officer and instrumented ships. They connect as ordinary
 // pilots to this one private sortie. The range officer requires "start".
-// The XL gunner only returns fire on a confirmed hostile projector charge.
+// The XL gunner returns fire on incoming cruise missiles. The command
+// ship has an independent pilot and a normal ship, lock and loss record.
 // No URL, credentials or aim are taken from Chrome.
 import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -53,7 +54,10 @@ class Receiver {
       throw Error('陪练席离开演习场')
   }
   sample() {
-    if (this.team.course === 'titan') return this.defend()
+    if (this.team.course === 'titan') {
+      if (this.index === 1) this.defend()
+      return
+    }
     if (this.team.patrol) return this.supervise()
     const incoming = this.me.waves?.in || []
     for (const effect of incoming) {
@@ -86,16 +90,16 @@ class Receiver {
     const args = { ref, runId: deck.session, trade: deck.sequence, target }
     if (track.left < 0) return this.send({ ...args, mode: 'lock' })
     if (track.left) return
-    const incoming = this.scene.signals?.some(
-      (h) => h.unit && h.ship === target && h.mark === this.team.host,
-    )
-    if (!incoming) {
-      this.fired = null
-      return
+    // Respond to the fleet, including a commander who holds personal fire.
+    // Fire control assigns each rack once per 33 s salvo. The actual deck
+    // still checks contact, range, cycle, magazine and flight independently.
+    const battle = this.scene.siege
+    if (battle?.post !== ref || battle.lead !== target || !battle.order || battle.result || !battle.tick) return
+    const salvo = Math.floor((battle.tick - 1) / 165)
+    if (this.salvo !== salvo) {
+      this.salvo = salvo
+      this.fired = new Set()
     }
-    // One salvo from three different launchers, each with its own
-    // ammunition, delay and flight. A warning is not proof of a hit.
-    this.fired ??= new Set()
     const racks = (deck.racks || []).filter(
       (r) =>
         [5397, 5393].includes(r.mount) &&
@@ -202,7 +206,7 @@ export async function receivers(base, decode, packet, tokens) {
     armed: false,
     field: false,
   }
-  const seats = [1, ...(course === 'ripple' ? [2] : [])].map((i) => new Receiver(team, i))
+  const seats = [1, ...(course === 'ripple' || course === 'titan' ? [2] : [])].map((i) => new Receiver(team, i))
   const close = () => {
     team.closed = true
     for (const s of seats) s.socket?.close()

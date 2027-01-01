@@ -239,7 +239,7 @@ func (z *sector) scannable(p *pilot, e *Entity) bool {
 // sensor lock. Only a visible ship on a departure lane can receive this
 // reply through its guard. Attack and aid orders still need a normal fix.
 func (z *sector) canAddress(p *pilot, e *Entity, reply bool) bool {
-	if z.armada != nil && z.armada.over && fleetContact(e) {
+	if fleetContact(e) && ((z.armada != nil && z.armada.over) || (z.assault != nil && z.assault.result != "")) {
 		return false
 	}
 	if e == nil || e.Kind == catchKind || e.Action == "slip" || e == &p.ship || p.Docked || p.veiled() || (p.Optics.Calibrate != 0 && p.Optics.Calibrate > z.world.gateTime()) || p.crossing() || p.Action == "slip" {

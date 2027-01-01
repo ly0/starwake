@@ -1,5 +1,6 @@
-// Appended to the temporary training client only. Observes ordinary
-// acknowledgments and simulation frames. Never submits a game command.
+// Appended to the temporary training client only. Progress observes live
+// receipts. The Titan command strip relays explicit clicks through the
+// normal client and server command checks.
 ;((origin) => {
   if (parent === window || !sessionStorage.swGuest) return
   const { exercise, course, portal, stops, id } = origin
@@ -595,15 +596,15 @@
   const siegeTarget = () => s.entities.find((e) => e.id === citadelID && e.kind === 'habitat' && e.variant === 5340)
   const siegeRuin = () => s.entities.find((e) => e.kind === 'wreck' && e.id === 'ruin-' + home.fort.toString(16))
   if (course === 'titan') s.onPortGlare = (on) => report('yard-glare', { on })
-  let siegeRoute = 0, recovery, destroyedAt = 0
+  let siegeRoute = 0, recovery, destroyedAt = 0, orders, lastOrders = ''
   let lastStrike = 0, delivered = Number(sessionStorage.getItem(key + '-hit')) || 0
   function siegeStatus() {
     // A flight entry proves launch only. Score each accepted damage
     // receipt once, including split volleys and partial final hits.
     for (const fx of s.impacts || []) {
-      if (fx.seq <= lastStrike || fx.victim !== citadelID || fx.source !== s.id || stage === 3) continue
+      if (fx.seq <= lastStrike || fx.victim !== citadelID || stage === 3) continue
       lastStrike = fx.seq
-      if (fx.amount > 0 && fx.parts?.[2] > 0) {
+      if (fx.source === s.id && fx.amount > 0 && fx.parts?.[2] > 0) {
         delivered += fx.parts[2]
         sessionStorage.setItem(key + '-hit', String(delivered))
       }
@@ -614,34 +615,61 @@
     }
     // A pilot who rejoins during impact can miss the short-lived
     // receipts. The registered wreck proves loss without replaying it.
+    const battle = s.scene.siege
     const wreck = siegeRuin()
-    if (wreck && stage !== 3) advance(3)
+    const batteries = s.self.systems?.runs?.filter((r) => r.id === 7847 && r.left > 0 && r.target === citadelID) || []
+    const seconds = batteries.length ? Math.ceil(Math.min(...batteries.map((r) => r.left)) / 5) : 0
+    const focus = s.target()
+    const locks = s.self.sensors?.tracks || []
+    const lock = locks.find((t) => t.id === citadelID)
+    const enemy = battle?.hostile && locks.find((t) => t.id === battle.hostile)
+    const charging = s.self.systems?.runs?.find((r) => r.id === 7651 && r.delay > 0)
+    orders = battle?.lead === s.id && !battle.result && !s.self.docked && s.self.class === 199 ? {
+      order: battle.order, focus: battle.focus, hostile: battle.hostile, wave: battle.wave,
+      strength: battle.strength, medics: battle.medics, escorts: battle.escorts,
+      left: battle.left, initial: battle.initial,
+      repeating: batteries.some((r) => r.repeat), seconds,
+      locked: !!lock && !lock.left && !lock.waiting,
+      enemyLock: !enemy ? 'free' : enemy.left || enemy.waiting ? 'pending' : 'locked',
+      charging: charging ? Math.ceil(charging.delay / 5) : 0,
+      marked: focus?.livery === 73 && focus.kind === 'pirate' ? focus.id : '',
+      review: !!document.querySelector('dialog[open]'),
+      target: s.selected === battle.hostile && !!battle.hostile,
+      danger: s.self.shield < 0.34 * s.self.maxShield,
+    } : null
+    const stamp = JSON.stringify(orders)
+    if (stamp !== lastOrders) {
+      lastOrders = stamp
+      report('yard-fleet', { orders })
+    }
+    if ((wreck || battle?.result === 'won') && stage !== 3) advance(3)
     if (stage === 3) {
       siegeRoute = wreck ? 0 : 19
       recovery = wreck && ruinOrder(s.self, wreck)
       if (!wreck || (destroyedAt && performance.now() - destroyedAt < 4000))
-        return delivered ? '结构命中　' + delivered.toLocaleString('zh-CN') : '天垒已摧毁'
+        return delivered ? '本舰命中　' + delivered.toLocaleString('zh-CN') : '天垒已摧毁'
       if (recovery?.seconds) return recovery.label + '　' + recovery.seconds + ' 秒'
       return wreck.distance < 5
         ? '外缘 ' + Math.round(wreck.distance * 1000).toLocaleString('zh-CN') + ' m'
         : '外缘 ' + wreck.distance.toFixed(1) + ' km'
     }
     const tower = siegeTarget()
-    const lock = s.self.sensors?.tracks?.find((t) => t.id === citadelID)
     const flights = s.scene.signals?.filter((x) => x.unit && x.ship === s.id && x.mark === citadelID) || []
     const fixed = lock && !lock.left && !lock.waiting
-    const next = flights.length ? 2 : fixed ? 1 : 0
+    const next = flights.length || battle?.order ? 2 : fixed ? 1 : 0
     if (stage !== next) {
       stage = next
       sessionStorage.setItem(key, String(stage))
     }
     const recovered = tower?.hp === tower?.maxHp && tower?.maxHp > 0
-    const spent = s.self.systems?.runs?.filter((r) => r.id === 7847 && r.left > 0) || []
-    siegeRoute = recovered ? 18 : !tower || s.self.class !== 199 ? 19 : !flights.length && spent.length === 3 ? 17 : 0
+    siegeRoute = battle?.result === 'lost' || s.self.class !== 199 ? 17 : recovered ? 18 : !tower ? 19 : 0
     if (siegeRoute === 18) return '天垒已修复'
     if (siegeRoute === 19) return '目标不在本航区'
-    if (siegeRoute === 17) return '冷却　' + Math.ceil(Math.min(...spent.map((r) => r.left)) / 5) + ' 秒'
+    if (siegeRoute === 17) return '指挥中断'
+    if (orders?.charging) return '坠星蓄能　' + orders.charging + ' 秒'
     if (flights.length) return '巡航导弹　' + flights.length + ' 枚在途'
+    if (orders?.target) return '敌方指挥舰'
+    if (seconds) return (orders?.repeating ? '下轮齐射　' : '装填　') + seconds + ' 秒'
     if (lock?.left) return '锁定　' + (lock.left / 5).toFixed(1) + ' 秒'
     if (!fixed) return '泰坦 · 初始奇点'
     return '结构　' + Number(lock.layers?.left?.[2] ?? tower.hp).toLocaleString('zh-CN')
@@ -732,6 +760,27 @@
     open('radio', tower)
   }
   addEventListener('message', (e) => {
+    if (course === 'titan' && started && authenticated && e.origin === portal && e.source === parent &&
+        e.data?.exercise === exercise && e.data.type === 'yard-order') {
+      const battle = s.scene?.siege
+      if (battle?.lead !== s.id || battle.result || battle.post !== home.fort ||
+          s.self?.docked || s.self?.class !== 199 || document.querySelector('dialog[open]')) return
+      const mode = e.data.action
+      const grid = { origin: s.scene.sector.id + 1, item: orbitOf(s) }
+      if (mode === 'flag') {
+        if (battle.hostile && s.entities.some(x => x.id === battle.hostile && x.kind === 'player')) select(battle.hostile)
+      } else if (mode === 'cease') {
+        for (const r of s.self.systems?.runs || []) {
+          if (r.id === 7847 && r.repeat && r.target === citadelID)
+            send('systemCycle', { ...grid, value: r.id, slot: r.slot, pulse: 3, runId: r.key, ref: s.brief.career.equipment.order })
+        }
+      } else if (['siege','screen','cover'].includes(mode)) {
+        const mark = mode === 'screen' && s.target()?.kind === 'pirate' && s.target().livery === 73 ? s.selected : ''
+        send('siegeOrder', { ...grid, ref: battle.post, mode, target: mark })
+        if (mode === 'siege' && siegeTarget()) select(citadelID)
+      }
+      return
+    }
     if (
       e.origin === portal &&
       e.source === parent &&
@@ -1135,7 +1184,9 @@
           : course === 'furnace' && brief.returnLots
             ? 4
             : 0
-    const state = stage + '-' + detail + '-' + route + '-' + (recovery?.label || '') + '-' + (recovery?.op || '')
+    const state = stage + '-' + detail + '-' + route + '-' + (recovery?.label || '') + '-' + (recovery?.op || '') +
+      (orders ? [orders.order, orders.danger, orders.target, orders.marked, orders.repeating, orders.wave,
+        orders.focus, orders.enemyLock, orders.charging, orders.locked, orders.medics, orders.hostile].join('|') : '')
     if (previous === state) return
     previous = state
     report('yard-step', { stage, detail, route, recovery })

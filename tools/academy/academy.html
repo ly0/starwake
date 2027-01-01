@@ -113,6 +113,24 @@
         <button type="button" id="watch-battle" hidden>会战镜头</button>
         <button type="button" id="next" class="primary" hidden>下一场 →</button>
       </div>
+      <section id="siege-fleet" aria-label="舰队指挥" hidden>
+        <div class="siege-hull">
+          <span>天垒结构</span><b id="siege-hp"></b>
+          <div class="siege-life" aria-hidden="true"><i></i></div>
+        </div>
+        <div class="siege-roll">
+          <span title="我方僚舰，含后勤">友舰 <b id="siege-blue"></b></span><span title="敌方护航，含轰炸舰">敌舰 <b id="siege-red"></b></span>
+          <span title="我方后勤舰">后勤 <b id="siege-logi"></b></span><span title="敌方轰炸舰">轰炸 <b id="siege-bombers"></b></span>
+        </div>
+        <small id="siege-phase"></small>
+        <div class="siege-buttons">
+          <button type="button" data-direct="siege" title="攻坚舰集火天垒，护航舰继续对舰作战">集火天垒</button>
+          <button type="button" data-direct="screen" title="优先消灭轰炸舰，也可先在总览选中一艘敌方护航舰">清护航</button>
+          <button type="button" data-direct="cover" title="加强本舰护盾回充，重舰保护后勤，轻舰拦截轰炸舰">回防</button>
+          <button type="button" data-direct="flag" title="选定霜锋的无畏舰，L 锁定，按 F4 后点「启动一轮」并确认">敌旗舰</button>
+          <button type="button" data-direct="cease" title="停止本舰后续巡航弹齐射，已发射的导弹继续飞行">停射</button>
+        </div>
+      </section>
       <div id="battle-bar" role="group" aria-label="会战观礼">
         <span id="battle-result" role="status"></span>
         <div id="camera-bank" role="group" aria-label="观战机位" hidden>

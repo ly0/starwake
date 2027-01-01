@@ -42,6 +42,13 @@ func (z *sector) signalsInFlight() []resonance {
 			events = append(events, wave)
 		}
 	}
+	if b := z.assault; b != nil {
+		for _, shot := range b.salvos {
+			if z.objects[shot.Ship] != nil && z.objects[shot.Mark] != nil {
+				events = append(events, shot.resonance)
+			}
+		}
+	}
 	if b := z.armada; b != nil {
 		for _, v := range b.salvos {
 			if z.objects[v.Ship] != nil && z.objects[v.Mark] != nil {

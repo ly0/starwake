@@ -4,7 +4,7 @@ import { at, controlsRead, readings, sec, riskText } from './shipdevices.js'
 import { plan } from './systemcontrol.js'
 
 // A compact version of the ship systems review for the flight rack. A key
-// press opens it, but only a subsequent click can authorize a single cycle.
+// press opens it. Only a subsequent click can authorize the displayed order.
 // Both surfaces use the same price, range, safety and command builder.
 export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
   if (document.querySelector('dialog[open]')) return
@@ -28,6 +28,7 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
       </dl>
       <aside></aside>
       <label hidden><input type="checkbox" checked><span id="salvo-label"></span></label>
+      <label hidden><input id="siege-repeat" type="checkbox">连续齐射</label>
       <label><input id="flash-setting" type="checkbox">摧毁时全屏闪光</label>
       <output role="status"></output>
     </section>
@@ -38,6 +39,11 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
   }
   const salvo = find('label')
   const linked = salvo.querySelector('input')
+  const repeat = find('#siege-repeat')
+  const assault = s.scene.siege
+  const command = assault?.lead === s.id && !assault.result && target === 'yard-' + assault.post.toString(16)
+  repeat.parentElement.hidden = !command
+  repeat.checked = command && s.siegeRepeat !== false
   const flash = find('#flash-setting')
   flash.checked = s.portFlash ?? !matchMedia('(prefers-reduced-motion: reduce)').matches
   flash.onchange = () => { s.portFlash = flash.checked }
@@ -79,7 +85,8 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
       synced = d?.target === target && d.revision === revision ? now : 0
     }
     const live = synced && now - synced < 2500
-    const p = live ? plan(s, { fields: {} }, fitting, 1) : null
+    const pulse = command && repeat.checked ? 2 : 1
+    const p = live ? plan(s, { fields: {} }, fitting, pulse) : null
     const u = p?.u
     const e = s.target()
     const track = s.self.sensors?.tracks?.find((v) => v.id === target)
@@ -87,7 +94,7 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
     const needLock = live && tower && !u.block && !track
     const gun = u?.gun
     const ammo = item(s, gun?.id)
-    // A bank is a set of independent, ordinary one-cycle orders. A busy,
+    // Linked launchers cycle independently on the server. A busy,
     // offline or differently loaded slot cannot silently join the salvo.
     const group = [p]
     if (gun?.units && tower) {
@@ -95,7 +102,7 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
         if (other.slot === slot || other.unit !== a.id || other.offline || other.block ||
             other.gun?.id !== gun.id || !other.gun.units || at(s, other.slot) ||
             carried(s, ship)[other.slot] !== a.id) continue
-        const next = plan(s, { fields: {} }, { ...fitting, slot: other.slot }, 1)
+        const next = plan(s, { fields: {} }, { ...fitting, slot: other.slot }, pulse)
         if (next.args.target === target && next.args.mode === p.args.mode && !next.r &&
             next.u?.siege && !next.why) group.push(next)
       }
@@ -112,7 +119,9 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
     text(rows[2], ammo ? ammo.name + ' × ' + orders.length : '未装填')
     const time = gun?.target?.time
     text(rows[3], time ? dots(time, 1) + ' 秒' : '—')
-    text(find('aside'), '导弹离舰后可解除锁定。目标进入强化或弹头被拦截时，弹药仍会消耗。')
+    text(find('aside'), pulse === 2
+      ? '保持天垒锁定，按周期连续发射。点「停射」结束循环，在途导弹继续飞行。'
+      : '导弹离舰后可解除锁定。目标进入强化或弹头被拦截时，弹药仍会消耗。')
     const reason = !live
       ? '正在核对交战许可'
       : u?.block || (!tower ? '请重新选择驻港设施' : track?.left ? '正在锁定 · ' + sec(track.left)
@@ -127,6 +136,7 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
     return orders
   }
   linked.onchange = update
+  repeat.onchange = update
   fire.onclick = () => {
     const consent = approved
     const orders = update()
@@ -142,6 +152,7 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
     }
     if (orders.some((p) => p.why || p.r || p.args.target !== target || !p.u.siege?.left)) return
     fire.disabled = true
+    if (command) s.siegeRepeat = repeat.checked
     for (const order of orders) {
       if (!send('systemCycle', order.args)) break
     }

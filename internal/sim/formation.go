@@ -15,7 +15,7 @@ func (z *sector) movingMark(e *Entity) formationRef {
 		return formationRef{}
 	}
 	at := func(v axis3) formationRef { return formationRef{e.ID, axis3{e.X, e.Y, e.Z}, v} }
-	if z.armada != nil && fleetContact(e) {
+	if (z.armada != nil || z.assault != nil) && fleetContact(e) {
 		return at(axis3{float64(e.Wake[0]), float64(e.Wake[1]), float64(e.Wake[2])}.mul(.0001))
 	}
 	if r := z.portShip(e); r != nil {

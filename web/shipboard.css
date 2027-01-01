@@ -321,7 +321,7 @@ body > #port-glare {
 #siege-order footer button:last-child{min-width:142px;background:#e8b065;color:#17140f;font-weight:650;border-color:#ffcf93}
 #siege-order footer button:enabled:hover{filter:brightness(1.19)}
 #siege-order button:disabled{opacity:.46}
-@media(max-height:490px){
+@media(max-height:535px){
   #siege-order section{padding-block:10px 6px}
   #siege-order dl{margin:7px 0;gap:6px;padding:6px 0}
 }

@@ -150,6 +150,8 @@ func (z *sector) command(p *pilot, c Command) {
 	switch c.Op {
 	case "siphon":
 		z.theftOrder(p, c)
+	case "siegeOrder":
+		z.siegeOrder(p, c)
 	case "systemCycle":
 		z.orderSystem(p, c)
 	case "array":

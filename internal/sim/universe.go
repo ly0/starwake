@@ -13,6 +13,7 @@ import (
 // finally hub. A hub transaction never locks another sector or changes live
 // properties of another pilot. Deliver offline assets to holding accounts.
 type ledger struct {
+	SiegeSchool  *siegeMission               `json:"siegeSchool,omitempty"`
 	BattleSchool bool                        `json:"battleSchool,omitempty"`
 	SurveySchool bool                        `json:"surveySchool,omitempty"`
 	Districts    map[int]*planetDistrict     `json:"districts,omitempty"`

@@ -123,6 +123,7 @@ type hullField struct {
 }
 type Scene struct {
 	Armada        *fleetReport         `json:"armada,omitempty"`
+	Siege         *siegeReport         `json:"siege,omitempty"`
 	Nodes         []nodeSignal         `json:"nodes,omitempty"`
 	Fields        []hullField          `json:"fields,omitempty"`
 	Hazards       []fireZone           `json:"hazards,omitempty"`

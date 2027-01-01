@@ -203,6 +203,46 @@ function guide(visible) {
   if (visible) one('#back').focus()
   else if (active) frame.focus()
 }
+const wing = one('#siege-fleet')
+let fleet
+function displayFleet(v) {
+  fleet = v
+  wing.hidden = !v || v.review
+  if (wing.hidden) return
+  const put = (selector, value) => {
+    const label = one(selector)
+    if (label.textContent !== String(value)) label.textContent = value
+  }
+  const percent = Math.max(0, Math.min(100, 100 * v.left / v.initial))
+  put('#siege-hp', v.left.toLocaleString('zh-CN'))
+  one('.siege-life i').style.width = percent + '%'
+  put('#siege-blue', v.strength[0])
+  put('#siege-red', v.strength[1])
+  put('#siege-logi', v.medics)
+  put('#siege-bombers', v.escorts)
+  put('#siege-phase', !v.order ? '编队待命' : !v.wave ? '先遣接战' : '增援 ' + v.wave + ' / 2')
+  wing.classList.toggle('danger', v.danger)
+  for (const b of wing.querySelectorAll('[data-direct]')) {
+    const key = b.dataset.direct
+    if (key === 'flag') {
+      b.disabled = !v.hostile
+      b.textContent = v.hostile ? '敌旗舰' : '已击沉'
+      b.setAttribute('aria-pressed', String(v.target))
+    } else if (key === 'cease') b.disabled = !v.repeating
+    else b.setAttribute('aria-pressed', String(key === v.order))
+    if (key === 'screen') {
+      b.textContent = v.marked ? '集火目标' : '清护航'
+      b.setAttribute('aria-pressed', String(v.order === key && (v.focus || '') === v.marked))
+    }
+  }
+}
+wing.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-direct]')
+  if (!b || b.disabled || !active || selected.course !== 'titan' || !fleet || fleet.review) return
+  guide(false)
+  frame.contentWindow.postMessage({ type: 'yard-order', exercise: active.id, action: b.dataset.direct }, active.origin)
+  frame.focus()
+})
 function progress(step, detail, ready, route = 0, recovery) {
   const steps = selected.plan.steps.slice()
   const battle = selected.course === 'armada'
@@ -211,7 +251,30 @@ function progress(step, detail, ready, route = 0, recovery) {
   if (titan) {
     if (ready && stage.dataset.ready !== 'true') frame.focus()
     stage.classList.toggle('siege-finished', retry)
-    if (route === 17 && step < 3) steps[step] = '本轮未能摧毁天垒。可等冷却结束再开火，或点「再战」重新出航。'
+    if (!ready || step === 3 || retry) displayFleet(null)
+    if (fleet && step < 3) {
+      if (fleet.charging) steps[step] = '「坠星」蓄能中。保持锁定，舰队仍听你指挥。'
+      else if (fleet.target) steps[step] = fleet.enemyLock === 'locked'
+        ? '按 F4，点「启动一轮」并确认。无需解锁天垒。'
+        : fleet.enemyLock === 'pending' ? '正在锁定敌方无畏舰。锁定完成后按 F4。'
+        : '按 L 锁定敌方无畏舰。无需解锁天垒。'
+      else if (fleet.marked && fleet.marked !== fleet.focus)
+        steps[step] = '点「集火目标」，命令舰队攻击选中的护航舰。'
+      else if (step === 2) steps[2] =
+        fleet.danger && fleet.order !== 'cover' && fleet.medics ? '护盾告急。点「回防」加强后勤。'
+        : !fleet.repeating && !fleet.seconds ? fleet.locked
+          ? '本舰停射。点「选中天垒」，按 F1 重新开火。'
+          : '本舰停射。选中天垒，L 锁定后按 F1。'
+        : fleet.order === 'cover' ? fleet.medics
+          ? '正在保护后勤并加强回充。稳住护盾后点「集火天垒」。'
+          : '后勤舰已全损。尽快压制轰炸舰或攻破天垒。'
+        : fleet.order === 'screen' ? fleet.focus
+          ? '舰队正在集火指定目标。击沉后转向轰炸舰。'
+          : '优先击落轰炸舰。点「集火天垒」恢复攻城。'
+        : fleet.hostile ? '点「敌旗舰」，L 锁定后用 F4。或点「清护航」压制轰炸。'
+        : '敌方指挥中断。点「清护航」压制轰炸，或继续攻城。'
+    }
+    if (route === 17 && step < 3) steps[step] = '旗舰失去战斗力。点「再战」重新部署。'
     if (route === 18 && step < 3) steps[step] = '守军已完成修复。点「再战」回到最后的攻城窗口。'
     if (route === 19 && step < 3) steps[step] = '已离开攻城现场。点「再战」重新出航。'
     if (step === 3) {
@@ -417,6 +480,7 @@ setInterval(() => {
   if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
 }, 175)
 function show(value) {
+  displayFleet(null)
   stage.classList.remove('scenic', 'ended', 'show-battle', 'siege-finished', 'port-glare')
   const battle = catalog[value?.plan - 1]?.course === 'armada'
   stage.classList.toggle('armada', battle)
@@ -539,6 +603,10 @@ addEventListener('message', (e) => {
     ['auto', 'high', 'compat'].includes(m.quality)
   ) {
     localStorage.swLandLight = m.quality
+  } else if (
+    m?.type === 'yard-fleet' && m.exercise === active.id && selected.course === 'titan'
+  ) {
+    displayFleet(m.orders)
   } else if (
     m?.type === 'yard-glare' && m.exercise === active.id &&
     selected.course === 'titan' && typeof m.on === 'boolean'

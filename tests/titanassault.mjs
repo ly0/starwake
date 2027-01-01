@@ -28,8 +28,9 @@ function observe(ws) {
   let last = 0
   ws.on('framesent', ({ payload }) => {
     if (typeof payload !== 'string' || payload[0] !== '{') return
-    const { op, value, slot, charge, target } = JSON.parse(payload)
-    if (op === 'systemCycle') (run.racks ??= []).push([slot, value, charge])
+    const { op, value, slot, charge, target, pulse, mode } = JSON.parse(payload)
+    if (op === 'systemCycle') (run.racks ??= []).push([slot, value, charge, pulse])
+    if (op === 'siegeOrder') (run.tactics ??= []).push(mode)
     if (op === 'slip') run.warp = target
     if (['lock', 'unlock', 'systemCycle'].includes(op)) run.orders.push(op)
   })
@@ -48,6 +49,7 @@ function observe(ws) {
     run.ruins = m.entities?.filter((e) => e.kind === 'wreck' && e.variant === 5340)
     if (wall) run.fort ??= wall.id
     run.tower = wall?.hp
+    run.battle = m.siege
     for (const x of m.signals || []) {
       if (x.unit === 7847 && x.ship === run.id && x.mark === run.fort) run.launched.add(x.seq)
     }
@@ -90,7 +92,10 @@ try {
   await p.click('#pilot-titan')
   await p.waitForURL(origin + '/?yard=titan')
   await p.click('#embark')
-  const progress = (step) => p.waitForSelector('#stage[data-ready="true"][data-progress="' + step + '"]')
+  const progress = (step) =>
+    p.waitForSelector('#stage[data-ready="true"][data-progress="' + step + '"]', {
+      timeout: step === 3 ? 400000 : 30000,
+    })
   const frame = p.frameLocator('#game')
   const review = frame.locator('#siege-order[open]')
   const accept = review.getByRole('button', { name: '确认开火' })
@@ -106,8 +111,12 @@ try {
   await progress(0)
   await watchLight()
   const one = flights.at(-1)
-  assert.equal(one.tower, 68400)
+  assert.equal(one.tower, 1020000)
   assert.deepEqual(one.orders, [])
+  assert.deepEqual(one.battle.strength, [56, 40])
+  assert.equal(one.battle.tick, 0)
+  assert.equal(one.battle.lead, one.id)
+  assert(one.battle.hostile)
   await p.keyboard.press('l')
   await progress(1)
   // A capital weapon can be fitted without making a structure a legal
@@ -117,12 +126,15 @@ try {
   assert.equal(await review.count(), 0)
   await p.keyboard.press('F1')
   await accept.waitFor()
-  await review.getByText('结构 68,400').waitFor()
+  await review.getByText('结构 1,020,000').waitFor()
   const terms = await review.locator('dd').allTextContents()
   assert.match(terms[1], /75,000/)
   assert.match(terms[2], /动能超大型巡航导弹 × 3/)
   assert.match(terms[3], /14.8 秒/)
   const group = review.getByRole('checkbox', { name: /同型齐射/ })
+  const repeat = review.getByRole('checkbox', { name: '连续齐射' })
+  assert(await repeat.isChecked())
+  await repeat.uncheck()
   await group.uncheck()
   await review.getByText('动能超大型巡航导弹 × 1').waitFor()
   await p.keyboard.press('Escape')
@@ -130,7 +142,8 @@ try {
   await p.keyboard.press('l')
   await progress(0)
   assert.deepEqual(one.orders, ['lock', 'unlock'])
-  assert.equal(one.tower, 68400)
+  assert.equal(one.tower, 1020000)
+  assert.equal(one.battle.tick, 0)
   assert(!one.launched.size && !one.missiles.size && !one.daystar)
   assert.equal(await world.getAttribute('data-pulses'), null)
   assert.deepEqual(one.ruins, [])
@@ -145,7 +158,7 @@ try {
   const two = flights.at(-1)
   assert.notEqual(one, two)
   assert.deepEqual(two.orders, [])
-  assert.equal(two.tower, 68400)
+  assert.equal(two.tower, 1020000)
   await frame.locator('#overview.collapsed').waitFor({ state: 'attached' })
   await frame.locator('#modules [data-flight="0"]').tap()
   await review.getByRole('button', { name: '锁定目标' }).tap()
@@ -154,10 +167,27 @@ try {
   await accept.tap()
   await progress(2)
   await p.getByText(/巡航导弹　3 枚在途/).waitFor()
-  assert.equal(two.tower, 68400)
+  assert(two.tower > 950000)
   assert.equal(two.launched.size, 3)
-  assert.deepEqual(two.racks, [[0, 7847, 8006], [1, 7847, 8006], [2, 7847, 8006]])
+  assert.deepEqual(two.racks, [[0, 7847, 8006, 2], [1, 7847, 8006, 2], [2, 7847, 8006, 2]])
   assert(!two.daystar)
+  const tactic = async (mode) => {
+    const order = p.locator('#siege-fleet [data-direct="' + mode + '"]')
+    await order.tap()
+    await p.locator('[data-direct="' + mode + '"][aria-pressed="true"]').waitFor()
+    assert.equal(two.battle.order, mode)
+  }
+  await tactic('screen')
+  const personal = () => two.effects.filter((e) => e.victim === two.fort && e.source === two.id && e.amount > 0)
+  for (let i = 0; i < 240 && personal().length < 3; i++) await wait(100)
+  assert.deepEqual(personal().map((e) => e.parts), [[0, 0, 22859], [0, 0, 22859], [0, 0, 22859]])
+  assert(two.tower > 900000 && !two.battle.result)
+  assert.equal(two.ruins.length, 0)
+  assert.equal(await world.getAttribute('data-pulses'), null)
+  await tactic('cover')
+  await p.getByText(/下轮齐射/).first().waitFor()
+  await tactic('siege')
+  assert.deepEqual(two.tactics, ['screen', 'cover', 'siege'])
   await progress(3)
   await frame.locator('#world[data-pulses]').waitFor()
   await frame.locator('#world[data-exposure]').waitFor({ state: 'detached' })
@@ -169,16 +199,20 @@ try {
   assert(hits.length > 0)
   const discharges = two.effects.filter((e) => e.burst?.shape === 'daystar')
   assert.equal(discharges.length, 0)
-  const impact = two.effects.filter((e) => e.source === two.id && e.victim === two.fort)
-  assert.deepEqual(
-    impact.map((e) => e.effect),
-    ['tide', 'tide', 'tide', 'shatter'],
-  )
-  assert.deepEqual(impact.slice(0, 3).map((x) => x.parts), [[0, 0, 22859], [0, 0, 22859], [0, 0, 22682]])
-  assert.match(await p.locator('#metrics').textContent(), /68,400/)
+  const volleys = two.effects.filter((e) => e.source === two.id && e.victim === two.fort && e.effect === 'tide')
+  const losses = two.effects.filter((e) => e.victim === two.fort && e.effect === 'shatter')
+  assert.equal(losses.length, 1)
+  assert(volleys.length >= 18 && two.launched.size >= 18)
+  assert(volleys.every((e) => e.parts[2] > 0 && e.parts[2] <= 22859))
+  assert.equal(two.battle.wave, 2)
+  assert.equal(two.battle.result, 'won')
+  assert(two.battle.tick > 180 * 5)
+  assert(two.battle.strength[0] < 56 && two.battle.strength[1] < 56)
+  assert(two.effects.some((e) => e.victim === two.fort && e.source !== two.id && e.amount > 0))
+  assert.equal(await p.locator('#siege-fleet').isVisible(), false)
   assert.equal(two.ruins.length, 1)
   const [wreck] = two.ruins
-  assert.equal(wreck.id, impact[3].wreck)
+  assert.equal(wreck.id, losses[0].wreck)
   assert.equal(wreck.badge, '有物资')
   assert(wreck.immortal && wreck.ttl > 7100 && wreck.ttl <= 7200)
   for (const width of [320, 360, 390]) {
@@ -221,7 +255,7 @@ try {
   assert.equal(rooms.size, 0)
   assert.deepEqual(issues, [])
   console.log(
-    'Chrome: XL siege, capital-only doomsday, cancelled review, three XL missiles, warp to wreck, touch controls, defensive salvos, flash and shared salvage passed',
+    'Chrome: XL siege, capital-only doomsday, cancelled review, sustained XL salvos, command changes and reinforcements, warp to wreck, touch controls, defensive salvos, flash and shared salvage passed',
   )
 } finally {
   await chrome?.close()

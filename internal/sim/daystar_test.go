@@ -16,6 +16,12 @@ func titanGrid(t *testing.T, c Rehearsal) (*World, *pilot, *pilot, *Entity) {
 	if err := w.Restore(c.Ledger, names); err != nil {
 		t.Fatal(err)
 	}
+	// Isolate the final three hits for cap, recovery and loot tests. The
+	// playable exercise starts much earlier with two deployed wings.
+	w.hub.SiegeSchool = nil
+	x := w.hub.Yards[c.Stops[0].Fort].clone()
+	x.Wounds[2] = x.hullLayers()[2] - 68400
+	w.hub.publishYard(x)
 	for i := range 2 {
 		if err := w.JoinClient(c.IDs[i], c.Names[i], 0, c.Data[i], "s3", 172); err != nil {
 			t.Fatal(err)
@@ -57,7 +63,7 @@ func titanVolley(t *testing.T, w *World, p *pilot, e *Entity) int {
 	}
 	for slot := range 3 {
 		fireDevice(t, w, p, titanRound(p, slot, e))
-		if p.magazine(slot).Units != 1 {
+		if p.magazine(slot).Units != siegeRounds-1 {
 			t.Fatal("wrong magazine debit", slot)
 		}
 	}
@@ -131,7 +137,7 @@ func TestTitanSiege(t *testing.T) {
 		t.Fatal("missile salvo affected engines or isotope supply", p.notices, d.notices)
 	}
 	w.Command(p.ID, shot)
-	if len(z.signalsInFlight()) != 3 || p.magazine(0).Units != 1 || p.Combat.Queued != 3 {
+	if len(z.signalsInFlight()) != 3 || p.magazine(0).Units != siegeRounds-1 || p.Combat.Queued != 3 {
 		t.Fatal("duplicate or missing rocket")
 	}
 	w.Command(d.ID, wallBid(t, w, d, "once", 0, p.ID))
@@ -179,7 +185,7 @@ func TestTitanSiege(t *testing.T) {
 		}
 	}
 	steps(fresh, 10)
-	if fresh.hub.Yards[post] != nil || fresh.registry[p.ID].Load[7115] != 50000 || fresh.registry[p.ID].magazine(2).Units != 1 || len(fresh.hub.Safety) != len(w.hub.Safety) {
+	if fresh.hub.Yards[post] != nil || fresh.registry[p.ID].Load[7115] != 50000 || fresh.registry[p.ID].magazine(2).Units != siegeRounds-1 || len(fresh.hub.Safety) != len(w.hub.Safety) {
 		t.Fatal("destruction or fuel not persisted")
 	}
 }
@@ -255,7 +261,7 @@ func TestTitanBatteryInterlocks(t *testing.T) {
 		t.Helper()
 		v := titanSolution(t, w, p, e.ID)
 		w.Command(p.ID, shot)
-		if v.Block == "" || v.Siege != nil || p.systems != nil || p.magazine(0).Units != 2 || p.Load[7115] != 50000 || p.Energy != 100 {
+		if v.Block == "" || v.Siege != nil || p.systems != nil || p.magazine(0).Units != siegeRounds || p.Load[7115] != 50000 || p.Energy != 100 {
 			t.Fatal(reason, v, p.notices)
 		}
 	}
@@ -307,7 +313,7 @@ func TestTitanBatterySafety(t *testing.T) {
 	untouched := func() {
 		t.Helper()
 		w.Command(p.ID, shot)
-		if p.magazine(0).Units != 2 || p.systems != nil || p.Law.Suspect != 0 || p.Law.Weapons != 0 ||
+		if p.magazine(0).Units != siegeRounds || p.systems != nil || p.Law.Suspect != 0 || p.Law.Weapons != 0 ||
 			p.Load[7115] != 50000 || len(z.signalsInFlight()) != 0 || e.HP != 68400 {
 			t.Fatal("unapproved shot changed ship, law or target", p.notices)
 		}
@@ -318,7 +324,7 @@ func TestTitanBatterySafety(t *testing.T) {
 	untouched() // a stale confirmation cannot bypass safety
 	p.Safety = safetyOff
 	fireDevice(t, w, p, shot)
-	if p.magazine(0).Units != 1 || p.Law.Suspect <= w.now() || p.Law.Weapons <= w.now() ||
+	if p.magazine(0).Units != siegeRounds-1 || p.Law.Suspect <= w.now() || p.Law.Weapons <= w.now() ||
 		len(z.signalsInFlight()) != 1 || p.anchored() || p.Load[7115] != 50000 || e.HP != 68400 {
 		t.Fatal("authorized conventional shot", p.notices, p.Law)
 	}
@@ -379,7 +385,7 @@ func TestTitanBatteryInFlight(t *testing.T) {
 					}
 				}
 			}
-			if fields, _ := z.activeFields(); len(fields) > 0 || h.Yards[prior.ID] == nil || h.Yards[prior.ID].Wounds != prior.Wounds || p.Load[7115] != 50000 || p.magazine(0).Units != 1 {
+			if fields, _ := z.activeFields(); len(fields) > 0 || h.Yards[prior.ID] == nil || h.Yards[prior.ID].Wounds != prior.Wounds || p.Load[7115] != 50000 || p.magazine(0).Units != siegeRounds-1 {
 				t.Fatal("damage or refund", p.Load, p.notices)
 			}
 		})
