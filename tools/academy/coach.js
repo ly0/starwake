@@ -594,38 +594,57 @@
   const citadelID = course === 'titan' ? 'yard-' + home.fort.toString(16) : ''
   const siegeTarget = () => s.entities.find((e) => e.id === citadelID && e.kind === 'habitat' && e.variant === 5340)
   const siegeRuin = () => s.entities.find((e) => e.kind === 'wreck' && e.id === 'ruin-' + home.fort.toString(16))
-  let siegeRoute = 0
+  if (course === 'titan') s.onPortGlare = (on) => report('yard-glare', { on })
+  let siegeRoute = 0, recovery, destroyedAt = 0
+  let lastStrike = 0, delivered = Number(sessionStorage.getItem(key + '-hit')) || 0
   function siegeStatus() {
-    const own = s.impacts?.filter((e) => e.source === s.id) || []
-    const fire = own.some((e) => e.burst?.shape === 'daystar' && e.burst.mark === citadelID)
-    const damage = own.find((e) => e.victim === citadelID && e.effect === 'nova' && e.amount > 0)
-    if (fire && damage && own.some((e) => e.victim === citadelID && e.effect === 'shatter')) {
-      sessionStorage.setItem(key+'-hit', String(damage.amount))
-      advance(3)
+    // A flight entry proves launch only. Score each accepted damage
+    // receipt once, including split volleys and partial final hits.
+    for (const fx of s.impacts || []) {
+      if (fx.seq <= lastStrike || fx.victim !== citadelID || fx.source !== s.id || stage === 3) continue
+      lastStrike = fx.seq
+      if (fx.amount > 0 && fx.parts?.[2] > 0) {
+        delivered += fx.parts[2]
+        sessionStorage.setItem(key + '-hit', String(delivered))
+      }
+      if (fx.effect === 'shatter' && fx.wreck) {
+        destroyedAt = performance.now()
+        advance(3)
+      }
     }
+    // A pilot who rejoins during impact can miss the short-lived
+    // receipts. The registered wreck proves loss without replaying it.
+    const wreck = siegeRuin()
+    if (wreck && stage !== 3) advance(3)
     if (stage === 3) {
-      siegeRoute = siegeRuin() ? 0 : 19
-      return '结构命中　'+Number(sessionStorage.getItem(key+'-hit')).toLocaleString('zh-CN')
+      siegeRoute = wreck ? 0 : 19
+      recovery = wreck && ruinOrder(s.self, wreck)
+      if (!wreck || (destroyedAt && performance.now() - destroyedAt < 4000))
+        return delivered ? '结构命中　' + delivered.toLocaleString('zh-CN') : '天垒已摧毁'
+      if (recovery?.seconds) return recovery.label + '　' + recovery.seconds + ' 秒'
+      return wreck.distance < 5
+        ? '外缘 ' + Math.round(wreck.distance * 1000).toLocaleString('zh-CN') + ' m'
+        : '外缘 ' + wreck.distance.toFixed(1) + ' km'
     }
     const tower = siegeTarget()
     const lock = s.self.sensors?.tracks?.find((t) => t.id === citadelID)
-    const run = s.self.systems?.runs?.find((r) => r.id === 7651 && r.slot === 0)
+    const flights = s.scene.signals?.filter((x) => x.unit && x.ship === s.id && x.mark === citadelID) || []
     const fixed = lock && !lock.left && !lock.waiting
-    const aiming = run && !run.cold && run.target === citadelID
-    const next = aiming ? 2 : fixed ? 1 : 0
-    if (stage !== next && !run?.cold) {
+    const next = flights.length ? 2 : fixed ? 1 : 0
+    if (stage !== next) {
       stage = next
       sessionStorage.setItem(key, String(stage))
     }
     const recovered = tower?.hp === tower?.maxHp && tower?.maxHp > 0
-    siegeRoute = recovered ? 18 : !tower || s.self.class !== 199 ? 19 : run?.cold ? 17 : 0
+    const spent = s.self.systems?.runs?.filter((r) => r.id === 7847 && r.left > 0) || []
+    siegeRoute = recovered ? 18 : !tower || s.self.class !== 199 ? 19 : !flights.length && spent.length === 3 ? 17 : 0
     if (siegeRoute === 18) return '天垒已修复'
     if (siegeRoute === 19) return '目标不在本航区'
-    if (siegeRoute === 17) return '冷却　'+Math.ceil(((run.left || 0) + (run.cool || 0))/5)+' 秒'
-    if (run?.delay) return '蓄能　'+(run.delay/5).toFixed(1)+' 秒'
-    if (lock?.left) return '锁定　'+(lock.left/5).toFixed(1)+' 秒'
+    if (siegeRoute === 17) return '冷却　' + Math.ceil(Math.min(...spent.map((r) => r.left)) / 5) + ' 秒'
+    if (flights.length) return '巡航导弹　' + flights.length + ' 枚在途'
+    if (lock?.left) return '锁定　' + (lock.left / 5).toFixed(1) + ' 秒'
     if (!fixed) return '泰坦 · 初始奇点'
-    return '结构　'+Number(lock.layers?.left?.[2] ?? tower.hp).toLocaleString('zh-CN')
+    return '结构　' + Number(lock.layers?.left?.[2] ?? tower.hp).toLocaleString('zh-CN')
   }
   function openBrief() {
     if (course === 'titan') {
@@ -1116,9 +1135,9 @@
           : course === 'furnace' && brief.returnLots
             ? 4
             : 0
-    const state = stage + '-' + detail + '-' + route
+    const state = stage + '-' + detail + '-' + route + '-' + (recovery?.label || '') + '-' + (recovery?.op || '')
     if (previous === state) return
     previous = state
-    report('yard-step', { stage, detail, route })
+    report('yard-step', { stage, detail, route, recovery })
   }, 180)
 })(__FLIGHT_OPTIONS__)

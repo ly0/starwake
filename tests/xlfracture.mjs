@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { unpackCasting, template, castingBounds } from '../web/partsweep.js'
 import { fixtureMesh } from '../web/hardpoints.js'
-import { exposedPlate, travelTime } from '../web/fortressfall.js'
+import { exposedPlate, portRound, travelTime } from '../web/fortressfall.js'
 import { initialYaw } from '../web/proportions.js'
 import { restPort } from '../web/fallenport.js'
 import { ruinNumber } from '../web/berthspec.js'
@@ -52,6 +52,19 @@ for (let variant = 5332; variant <= 5345; variant++) {
     assert.equal(ruinNumber({ ...wreck, ...change }), 0)
   const first = await casting(variant)
   const second = await casting(variant)
+  // A normal cruise round ends on a real, frontmost plate of every
+  // installation. Neither the grid centre nor propellant expiry is a hit.
+  const shooter = new T.Vector3(100, 50, 800)
+  const launch = { ship: 'titan', seq: 15, start: 100, end: 260, from: [100, -800, 50], step: [0, 10, 0] }
+  const round = portRound(launch, launch.start, first.actor, shooter, null, 150)
+  assert.equal(round.ticks, Math.ceil((shooter.length() - 150) / 10))
+  assert.equal(round.wave.end, launch.start + round.ticks)
+  assert.equal(launch.end, 260)
+  assert.equal(round.wave.seq, launch.seq)
+  assert.equal(portRound(launch, 102, first.actor, shooter, null, 150), undefined)
+  const ray = new T.Raycaster(shooter, round.end.clone().sub(shooter).normalize())
+  const contact = ray.intersectObject(first.actor, true)[0]
+  near(round.end, contact.point, 0.0001)
   const pose = ({ actor, body, center, radius }) => {
     const count = body.children.length
     const release = restPort(body, variant, actor.scale.x, { center, radius }, seed)
@@ -72,7 +85,7 @@ for (let variant = 5332; variant <= 5345; variant++) {
   assert.deepEqual(a.plates, b.plates)
   assert.deepEqual(a.state, b.state)
 }
-console.log('PASS independent wreck placement for all 14 port models')
+console.log('PASS independent wreck placement for all 14 port models and XL cruise contacts')
 
 // Use the actual two dockyard meshes at an off-axis berth. Check both
 // a direct shot and one through the hollow central approach. A loose

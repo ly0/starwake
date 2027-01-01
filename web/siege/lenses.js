@@ -1,3 +1,4 @@
+import { followVolley } from './singularity.js'
 import { V, smooth, span, ringAngle, port, fortress } from './course.js'
 import { blade, classLength, dread, fanShip, siege, siegeAttitude, suppressor, thunder } from './ships.js'
 
@@ -102,12 +103,13 @@ const shots = [
     lens(fan, 0.646, 0.028, -0.172, 0.475, 0.048, 0, 37, -0.044),
   ],
   [101, [97, 11, 25, 104, 1, -6, 48, -0.083], [86, -5, 24, 97, 2, -5, 51, 0.094]],
-  [106.3, [100, 9, 31, 117, 5, 16, 41, 0.102], [116, 7, 30, 130, 5, 13, 44, -0.102]],
   [
-    110.23,
-    lens(crown, 0.631, 0.048, 0.147, 0.432, 0.008, 0, 36, 0.091),
-    lens(crown, 0.691, 0.103, 0.506, 0.49, 0.001, 0, 39, -0.056),
+    103.16,
+    lens(crown, 0.567, 0.028, 0.059, 0.502, 0.001, 0, 35, 0.076),
+    lens(crown, 0.689, 0.065, 0.178, 0.578, 0.008, 0, 43, -0.082),
   ],
+  [108.1, [125, 5, 11, 160, -1, 9, 49, 0.11], [180, -5, 22, 199, -8, 2, 54, -0.07]],
+  [110.93, [149, -3, 19, 224, -30, -20, 54, 0.12], [177, -8, 13, 242, -38, -26, 51, -0.08]],
   [114.58, [99, 13, 51, 160, -0.1, 2, 51, 0.067], [114, 9, 47, 199, -8, -13, 53, -0.038]],
   [
     119.12,
@@ -135,8 +137,9 @@ export function dolly(camera, t, orbit, followMissile) {
   const p = a.map((v, j) => v + (b[j] - v) * k)
   const target = V(p[3], p[4], p[5])
   const eye = camera.position.set(p[0], p[1], p[2])
-  if (t >= 10 && t < 13.33) {
-    const { eye: point, aim } = followMissile(t)
+  const final = t >= 103.16 && t < 108.1
+  if (final || (t >= 10 && t < 13.33)) {
+    const { eye: point, aim } = final ? followVolley(t) : followMissile(t)
     target.copy(aim)
     eye.copy(point)
   }

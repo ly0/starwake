@@ -13,11 +13,11 @@ import {tmpdir} from 'node:os'
 import {Cohort,radio,role} from './cohort.mjs'
 
 export const files=fileURLToPath(new URL('.',import.meta.url))
-const serverHash='f91648b094dc112384aa7ccf66256e89c2f6765f0f1b51b18ce0e369affc76e1'
+const serverHash='94642335c13c194d566f11a2f8c388738b65d5d7dd4a7e680489f8cdc8c61242'
 const sha=buf=>createHash('sha256').update(buf).digest('hex')
 async function checked(path, hash){
   const bytes=await readFile(path)
-  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.522.0 文件。')
+  if (sha(bytes)!==hash) throw Error('演习入口需要同一版游戏和演习资料。请核对 0.523.0 文件。')
   return bytes
 }
 
@@ -36,7 +36,7 @@ export async function loadGame(root=resolve(files,'../..'),binary=join(root,'.bu
       {cwd:root,stdio:'inherit',env:{...process.env,GOWORK:'off'}})
     buildHash=sha(await readFile(binary))
   } else await checked(binary,serverHash)
-  const client=await checked(join(web,'client.js'),'ccac984632e97a69de5176b82ff3290f9526cc1aa8fb042f0e2f878f0a9a61b2')
+  const client=await checked(join(web,'client.js'),'29a15fb3449f1b863914d7fdbcff6520a4828f67ef0108e48bf4557d683e521a')
   await checked(join(web,'deepguide.js'),'9e3d7fe23eb936a7a250309b33afb8f41aafecd9b6e77a0ab589d726cebca663')
   await checked(join(web,'operationflight.js'),'b1b013538d35505f55a86189615cbab97dc0acb49a87c471637e7c4a99e5163b')
   const roster=await checked(join(files,'sorties.json.gz'),'63130cb36242025264527053e5af35848ff9b4c32a78a64c583475ef76c5c3e9')

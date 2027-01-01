@@ -10,11 +10,11 @@ import { ticketOf, canObserve } from './deepguide.js'
 import { targetTag } from './sortietags.js'
 import { citadel, dockIssue, dockLabel } from './citadel.js'
 import { attentionText, warrant } from './mandate.js'
-import { slipBlock } from './flightbounds.js'
+import { ruinOrder, slipBlock } from './flightbounds.js'
 import { activity } from './astrometry.js'
 import { stars } from './galaxy.js'
 import { vesselID } from './vessels.js'
-import { anchors, hasTarget } from './ui.js'
+import { slipAnchor, hasTarget } from './ui.js'
 import { instrument, readInstrument, reportHit, positionControls } from './lockscope.js'
 import { dialOrder } from './lockorder.js'
 import { scanClock, scanFraction as progress } from './scanclock.js'
@@ -595,7 +595,7 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
         ['hold', '保持 ' + (s.hold || 8) + ' km · E'],
         ['distance', s.features?.rangeSlip ? '设置机动距离与默认落距' : '设置环绕与保持距离', 'tune'],
       )
-      if (anchors.includes(e.kind)) {
+      if (slipAnchor(e)) {
         const why = slipBlock(e, s.self.energy, s.scene?.sector?.orbit)
         opts.push([
           'slip',
@@ -619,7 +619,10 @@ export function targeting(s, { act, select, send, cue, toast, groupsFor, stopGro
       if (!s.self.docked && s.features?.playerWrecks && (e.kind === 'flotsam' || (e.kind === 'wreck' && e.livery & 4)))
         opts.push(['markWreck',e.kind === 'flotsam' ? '保存货柜位置' : '保存残骸位置','flag'])
       if (e.kind === 'flotsam') opts.push(['salvage', '打开货柜'])
-      if (e.kind === 'wreck') opts.push(['salvage', ruinNumber(e) ? '拾取废墟物资' : e.livery & 4 ? '回收残骸' : '打捞残骸'])
+      if (ruinNumber(e)) {
+        const order = ruinOrder(s.self, e)
+        opts.push(['salvage', order.op === 'open' ? '拾取废墟物资' : order.detail || order.why, 'cargo', !!order.why])
+      } else if (e.kind === 'wreck') opts.push(['salvage', e.livery & 4 ? '回收残骸' : '打捞残骸'])
       if (e.kind === 'echo') opts.push(['recover', '解码遗迹', 'echo'])
       if (e.kind === 'breach') opts.push(['scan', '查看裂隙难度', 'breach'])
       if (e.kind === 'relay') opts.push(['guild', '领地状态'])

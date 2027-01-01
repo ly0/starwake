@@ -550,7 +550,7 @@ func (t *workTx) listYards() {
 			delete(h.Safety, id)
 			continue
 		}
-		if !b.Free && b.entitled(h, p.ID) || b.Free && b.Realm == v.System && b.Way == v.Here {
+		if t.canSeeLot(b) {
 			v.Claims = append(v.Claims, b)
 			v.planRuinLoad(p, b)
 		}

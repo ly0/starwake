@@ -1,7 +1,8 @@
 import { hullPoint, terminal } from './artillery.js'
 import * as T from 'three'
 import { flightPath, rackRound } from '../missilestream.js'
-import { V, dice, smooth, altar, towerBreak, coreFlight } from './course.js'
+import { V, dice, smooth, altar, towerBreak, cruiseFlight } from './course.js'
+import { finalVolley } from './singularity.js'
 import {
   frontLine,
   column,
@@ -24,7 +25,7 @@ const e = V(),
   tip = V()
 const arsenal = [0x75cdff, 0xff9946, 0x9f92ff, 0xff7352]
 
-export function choreography(guns, breakup, ships, core, installations) {
+export function choreography(guns, breakup, ships, installations) {
   const { coil } = guns
   for (const ship of ships.values()) for (const slot of ship.rack?.slots || []) slot.shots.length = 0
   const bursts = [],
@@ -454,14 +455,21 @@ export function choreography(guns, breakup, ships, core, installations) {
     }
   }
   function final(t) {
-    if (t < 102 || !end) return
-    const age = t - towerBreak
-    const heat = smooth(t, 102, towerBreak - coreFlight) * (1 - smooth(age, -coreFlight, -0.87))
-    const muzzle = align(end, altar, heat)
-    if (age < 0) {
-      coil.light(muzzle, 0.263, 0xb182ff, 0.613 * heat)
-      if (age >= -coreFlight && age < -0.84) coil.laser(muzzle, core.centre, 0.051, 0xba80ff, heat, t, false)
+    if (t < 101 || !end || t > towerBreak + 1.4) return
+    let heat = 0
+    for (const { at, q, from, series } of finalVolley) {
+      const age = t - at
+      if (age < -0.36) continue
+      heat = Math.max(heat, smooth(age, -0.28, 0) * (1 - smooth(age, 0.09, 0.42)))
+      guns.torpedo(q, from, altar, age / cruiseFlight, true, tip, null, series)
+      if (age >= cruiseFlight) {
+        const normal = n.subVectors(from, altar).normalize()
+        coil.impact(altar, normal, 4.8, 3, age - cruiseFlight, q.seq)
+        guns.hit({ seq: q.seq, effect: 'tide', amount: 22859 }, altar, normal, 15, 0xffbb69, age - cruiseFlight, false)
+      }
     }
+    const muzzle = align(end, altar, heat)
+    if (heat) coil.light(muzzle, 0.47, 0x9ac2ff, 0.81 * heat)
   }
   function reset(t) {
     // A seek must not leave the gun tracking a previous frame.

@@ -18,7 +18,7 @@ func systemScene(t *testing.T, w *World, clock *int64, path string, ids []string
 	h, ok := map[string]int{
 		"magazine": 156, "switchAmmo": 157, "optic": 156, "battery": 157,
 		"fish": 159, "field": 48, "tide": 165, "security": 157,
-		"cutter": 0, "superDock": 192, "launchBeam": 192, "launchStar": 192, "releaseLock": 192,
+		"cutter": 0, "superDock": 192, "launchBeam": 192, "launchStar": 192, "launchKinetic": 199, "releaseLock": 192,
 		"launchSweep": 192, "launchCone": 192, "pulse": 186, "lance": 168,
 		"liftGroup": 172, "industryBridge": 152, "mobileBay": 152, "sharedBay": 172, "boarding": 172, "transfer": 152,
 		"aid": 180, "relay": 180, "alertPulse": 172, "leap": 172,
@@ -188,9 +188,9 @@ func systemScene(t *testing.T, w *World, clock *int64, path string, ids []string
 	case "field":
 		install(8, 7765)
 		attack, passenger, dist = true, 8, 2
-	case "launchBeam", "launchStar", "launchCone", "launchSweep", "releaseLock", "pulse", "lance":
+	case "launchBeam", "launchStar", "launchKinetic", "launchCone", "launchSweep", "releaseLock", "pulse", "lance":
 		attack = true
-		k := map[string]int{"launchBeam": 7652, "launchStar": 7648, "launchSweep": 7656, "launchCone": 7660, "releaseLock": 7648, "pulse": 7665, "lance": 7644}[stage]
+		k := map[string]int{"launchBeam": 7652, "launchStar": 7648, "launchKinetic": 7651, "launchSweep": 7656, "launchCone": 7660, "releaseLock": 7648, "pulse": 7665, "lance": 7644}[stage]
 		install(0, k)
 		if stage == "lance" {
 			install(1, 7619)
@@ -304,6 +304,11 @@ func systemScene(t *testing.T, w *World, clock *int64, path string, ids []string
 			w.shiftRealm(p, mouth{star, 0}, 10)
 			systemsAway(t, w, p, -60+float64(i)*dist, 65)
 		}
+	}
+	if stage == "launchStar" || stage == "launchKinetic" {
+		// Keep the two hulls clear of the port's silhouette in both
+		// observers' views. Only the opposing capital is a legal mark.
+		a.ship.Z, b.ship.Z = 180, 180
 	}
 	if stage == "nearTitan" {
 		b.ship.Z = 15

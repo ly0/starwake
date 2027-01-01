@@ -69,7 +69,6 @@ type systemRun struct {
 	runRecord
 	meter    *pressMeter // only while this compression cycle is running
 	source   *Entity
-	siege    *siegeLock // live charge only, never restored from a checkpoint
 	risk     string
 	start    axis3
 	axis     axis3

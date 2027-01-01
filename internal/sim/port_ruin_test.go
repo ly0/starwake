@@ -18,16 +18,14 @@ func TestPortRuin(t *testing.T) {
 	z, id := p.grid, defender.Citadel
 	original := w.hub.Yards[id]
 	targetDevice(t, w, p, e)
-	shot := launchDevice(p, 0)
-	shot.Target = e.ID
-	run := fireDevice(t, w, p, shot)
-	steps(w, run.Delay-1)
+	wait := titanVolley(t, w, p, e)
+	steps(w, wait-1)
 	if len(w.hub.Ruins) != 0 || len(z.ruins) != 0 {
 		t.Fatal("early wreck")
 	}
 	steps(w, 1)
 	wreck := z.objects[ruinID(id)]
-	if wreck == nil || wreck != z.ruins[id] || wreck.Kind != "wreck" || wreck.Variant != e.Variant || wreck.X != e.X || wreck.Y != e.Y || wreck.Z != e.Z || wreck.RimM != e.RimM || wreck.Face != e.Face || !wreck.Immortal || wreck.Badge != "可拾取" || wreck.Lifetime != 7200 {
+	if wreck == nil || wreck != z.ruins[id] || wreck.Kind != "wreck" || wreck.Variant != e.Variant || wreck.X != e.X || wreck.Y != e.Y || wreck.Z != e.Z || wreck.RimM != e.RimM || wreck.Face != e.Face || !wreck.Immortal || wreck.Badge != "有物资" || wreck.Lifetime != 7200 {
 		t.Fatalf("ruin placement: %+v", wreck)
 	}
 	losses := 0
@@ -111,6 +109,8 @@ func TestPortRuin(t *testing.T) {
 	}
 	before := p.Load[k]
 	request := workRequest{Action: "yardRelease", Ticket: open.ID, Count: 1}
+	denyDeck(t, w, p, k, request)
+	p.ship.X, p.ship.Y, p.ship.Z = e.X+e.rim()+p.ship.rim()+2, e.Y, e.Z
 	doDeck(t, w, p, k, request)
 	if p.Load[k] != before+1 || w.hub.Safety[open.ID].Sealed[k] != open.Sealed[k]-1 || len(w.hub.Safety[private.ID].Sealed) != len(private.Sealed) {
 		t.Fatal("partial salvage did not debit the original lot")
@@ -133,6 +133,138 @@ func TestPortRuin(t *testing.T) {
 	w.Command(p.ID, stale)
 	if p.Load[k] != before+1 {
 		t.Fatal("executed expired quote")
+	}
+}
+
+// No special travel rules on the training grid. An ordinary cruise
+// launcher does not anchor the Titan. Alignment and flight still take time.
+func TestPortRuinFlight(t *testing.T) {
+	c, err := NewRehearsal("titan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, p, defender, fort := titanGrid(t, c)
+	z, id := p.grid, defender.Citadel
+	targetDevice(t, w, p, fort)
+	steps(w, titanVolley(t, w, p, fort))
+	e := z.ruins[id]
+	if e == nil || distance(&p.ship, e) < slipMinKM || p.anchored() {
+		t.Fatal("no departure baseline or unexpected immobilization")
+	}
+	order := Command{Op: "slip", Target: e.ID}
+	// A ship wreck or a cargo can is never a fixed installation.
+	unrelated := &Entity{ID: "wreck-other", Kind: "wreck", Immortal: true, Variant: e.Variant}
+	z.objects[unrelated.ID] = unrelated
+	w.Command(p.ID, Command{Op: "slip", Target: unrelated.ID})
+	delete(z.objects, unrelated.ID)
+	if p.Action == "align" || p.Action == "slip" {
+		t.Fatal("unrelated wreck used as an anchor")
+	}
+	w.Command(p.ID, order)
+	if p.Action != "align" || p.Target != e.ID {
+		t.Fatal("no alignment", p.notices)
+	}
+	for i := 0; i < 1201 && p.Action == "align"; i++ {
+		steps(w, 1)
+	}
+	if p.Action != "slip" || p.Inbound == nil || p.Inbound.Ticks < 1 {
+		t.Fatal("missing flight", p.notices)
+	}
+	steps(w, p.Inbound.Ticks)
+	if p.Action != "idle" || distance(&p.ship, e) < 1.99 || distance(&p.ship, e) > 2.01 {
+		t.Fatal("wrong arrival", p.Action, distance(&p.ship, e))
+	}
+	for _, b := range w.hub.Safety {
+		if b.Ruin == id && b.Sealed[5372] > 0 {
+			doDeck(t, w, p, 5372, workRequest{Action: "yardRelease", Ticket: b.ID, Count: 1})
+			return
+		}
+	}
+	t.Fatal("no claim at destination")
+}
+
+func TestPortRuinLocalClaims(t *testing.T) {
+	c, err := NewRehearsal("titan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, p, d, fort := titanGrid(t, c)
+	z, id, h := p.grid, d.Citadel, &w.hub
+	z.damagePost(p, fort, fort.HP, &p.ship, "pulse")
+	e := z.ruins[id]
+	var open safetyLot
+	for _, b := range h.Safety {
+		if b.Ruin == id {
+			open = b
+		}
+	}
+	if e == nil || open.Sealed[5372] == 0 {
+		t.Fatal("missing lots")
+	}
+	piece := h.refract(8159, 8288, p.ship.Name, w.now())
+	b := open
+	b.Sealed, b.Piece, b.ID = nil, piece, h.next()
+	h.Safety[b.ID] = b
+	crystal := prOrder(piece, "prismClaim")
+	crystal.Ticket = b.ID
+	take := workRequest{Page: "stead", Action: "yardRelease", Ticket: open.ID, Count: 1}
+	place := func(km float64) {
+		p.ship.X, p.ship.Y, p.ship.Z = e.X, e.Y, e.Z+e.rim()+p.ship.rim()+km
+	}
+	boards := func(visible bool) {
+		t.Helper()
+		for _, page := range []string{"stead", "prism"} {
+			var v struct {
+				Pages struct {
+					Stead yardDetails
+					Prism prismSheet
+				}
+			}
+			raw := w.Details(p.ID, Command{Mode: "workshop", Work: &workRequest{Page: page}})
+			if err := json.Unmarshal(raw, &v); err != nil {
+				t.Fatal(err)
+			}
+			claims := v.Pages.Stead.Claims
+			want := 2
+			if page == "prism" {
+				claims = v.Pages.Prism.Claims
+				want = 1
+			} else if (len(v.Pages.Stead.RuinRoom) > 0) != visible {
+				t.Fatal("leaked capacity hints", visible)
+			}
+			if !visible {
+				want = 0
+			}
+			if len(claims) != want {
+				t.Fatal(page, "claims", len(claims), "want", want)
+			}
+		}
+	}
+	for _, km := range []float64{94, 2.501} {
+		place(km)
+		boards(false)
+		denyDeck(t, w, p, 5372, take)
+		denyDeck(t, w, p, 0, crystal)
+	}
+	place(2.5)
+	boards(true)
+	quote, _ := deckPreview(t, w, p, 5372, take)
+	chip, _ := deckPreview(t, w, p, 0, crystal)
+	if quote.Target == "" || chip.Target == "" {
+		t.Fatal("boundary refused")
+	}
+	place(2.501)
+	badDeck(t, w, p, quote)
+	badDeck(t, w, p, chip)
+	place(2.499)
+	delete(z.objects, e.ID)
+	boards(false)
+	denyDeck(t, w, p, 5372, take)
+	z.objects[e.ID] = e
+	boards(true)
+	doDeck(t, w, p, 0, crystal)
+	if len(p.Prisms) != 1 || p.Prisms[0] != piece {
+		t.Fatal("prism claim")
 	}
 }
 

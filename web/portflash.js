@@ -1,13 +1,12 @@
 import * as T from 'three'
 
-// A single clipped exposure over the rendered scene, including the bridge.
-// HUD and pointer targets stay live throughout the exposure. Time is supplied
-// by the simulation view or the theatre playhead, never a CSS animation.
-export const whiteoutTime = 1.48
-export const revealAt = 0.205
+// One optical event. The film pass below also supports deterministic
+// scrubbing in the theatre. In flight the HUD whites out with the scene.
+export const whiteoutTime = 1.68
+export const revealAt = 0.26
 export function exposureAt(age) {
   if (!(age > 0 && age < whiteoutTime)) return 0
-  return T.MathUtils.smoothstep(age, 0, 0.173) * (1 - T.MathUtils.smoothstep(age, 0.276, whiteoutTime)) ** 2
+  return T.MathUtils.smoothstep(age, 0, 0.16) * (1 - T.MathUtils.smoothstep(age, 0.61, whiteoutTime)) ** 2
 }
 
 const vertex = `
@@ -28,10 +27,10 @@ const fragment = `
     float core=exp(-r*r*2.8);
     float edge=1.-smoothstep(.15,.56,r-28.*time);
     float film=mix(edge,1.,smoothstep(.072,.163,time));
-    float white=1.-smoothstep(.28,.72,time);
-    float bloom=exp(-max(time-.12,0.)*4.)*(core*.72+ray*.63);
+    float white=1.-smoothstep(.61,1.19,time);
+    float bloom=exp(-max(time-.60,0.)*2.9)*(core*.83+ray*.78);
     float alpha=clamp(peak*film+bloom*(1.-peak)*smoothstep(0.,.057,time), 0.,1.);
-    vec3 tint=mix(vec3(.57,.72,.91),vec3(1.,.79,.55),clamp(core+ray+.23,0.,1.));
+    vec3 tint=mix(vec3(.58,.76,.98),vec3(1.,.84,.64),clamp(core+ray+.23,0.,1.));
     tint=mix(tint,vec3(1.),white);
     gl_FragColor=vec4(tint,alpha);
   }
@@ -84,52 +83,71 @@ export function portExposure(canvas) {
       }
       return
     }
-    if (!layer) make()
-    v.copy(point).project(camera)
-    u.source.value.set(T.MathUtils.clamp(v.x, -1, 1), T.MathUtils.clamp(v.y, -1, 1))
-    u.aspect.value = camera.aspect
-    u.peak.value = peak
-    u.time.value = age
-    const clear = renderer.autoClear
-    renderer.autoClear = false
-    try {
-      renderer.render(layer, lens)
-    } finally {
-      renderer.autoClear = clear
+    if (renderer && camera) {
+      if (!layer) make()
+      v.copy(point).project(camera)
+      u.source.value.set(T.MathUtils.clamp(v.x, -1, 1), T.MathUtils.clamp(v.y, -1, 1))
+      u.aspect.value = camera.aspect
+      u.peak.value = peak
+      u.time.value = age
+      const clear = renderer.autoClear
+      renderer.autoClear = false
+      try {
+        renderer.render(layer, lens)
+      } finally {
+        renderer.autoClear = clear
+      }
     }
     if (shade) shade.style.opacity = String(1 - peak)
     const phase = peak > 0.98 ? 'white' : age < revealAt ? 'rise' : 'recover'
     if (canvas.dataset.exposure !== phase) canvas.dataset.exposure = phase
   }
-  let last = -Infinity
+  // A dropped frame must not spend the peak before it is displayed.
+  // Keep a presentation clock independent of the simulation and of camera
+  // changes. A late join, hidden tab or a second loss cannot replay it.
+  const center = new T.Vector3()
+  let pulse, glare, last = -Infinity, resumed = -Infinity
+  function end() {
+    if (!pulse) return
+    glare?.remove()
+    pulse.notify?.(false)
+    pulse = null
+  }
+  if (canvas.id === 'world') {
+    document.addEventListener('visibilitychange', () => {
+      resumed = performance.now() * 0.001
+      end()
+    })
+  }
   function battle(renderer, camera, state, t, quiet) {
-    let brightest = 0,
-      age = 0,
-      point
+    if (pulse && (quiet || document.hidden || !state.ruptures?.includes(pulse.loss))) end()
     for (const loss of state.ruptures || []) {
-      if (!loss.ruin) continue
-      const dt = t - loss.ignite
-      if (dt < 0) continue
-      if (loss.exposed == null) {
-        loss.exposed =
-          !quiet &&
-          !document.hidden &&
-          dt < 0.33 &&
-          loss.ignite - last > whiteoutTime &&
-          !!loss.flashPoint &&
-          inSight(camera, loss.flashPoint, loss.radius)
-        if (loss.exposed) last = loss.ignite
+      if (!loss.ruin || loss.exposed != null || t < loss.ignite) continue
+      loss.exposed = false
+      if (pulse || quiet || document.hidden || loss.start < resumed ||
+          t - last < whiteoutTime || t - loss.ignite >= whiteoutTime) continue
+      center.fromArray(loss.center)
+      // A close pass can put the hit triangle outside the view while
+      // the tower fills the screen. The firing pilot also sees the flare
+      // from a chase camera pointed back along the ship.
+      const point = loss.flashPoint || center
+      if (loss.source !== state.id && (!camera || (!inSight(camera, center, loss.radius) &&
+          !inSight(camera, point, loss.radius)))) continue
+      loss.exposed = true
+      last = t
+      pulse = { loss, start: t, point: point.clone(), notify: state.onPortGlare }
+      // The compositor keeps the pulse visible during shader compilation
+      // and low-power frame pacing. The layer never takes pointer focus.
+      if (!glare) {
+        glare = document.createElement('div')
+        glare.id = 'port-glare'
+        glare.setAttribute('aria-hidden', 'true')
       }
-      if (quiet || document.hidden) loss.exposed = false
-      if (!loss.exposed) continue
-      const value = exposureAt(dt)
-      if (value > brightest) {
-        brightest = value
-        age = dt
-        point = loss.flashPoint
-      }
+      document.body.append(glare)
+      pulse.notify?.(true)
     }
-    expose(renderer, camera, age, point)
+    if (pulse && t - pulse.start >= whiteoutTime) end()
+    expose(renderer, camera, pulse ? t - pulse.start : 0, pulse?.point)
   }
   return { expose, battle, inSight }
 }

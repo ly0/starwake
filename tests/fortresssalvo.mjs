@@ -11,7 +11,7 @@ export async function trial(page) {
     const { choreography } = await import('/siege/volley.js')
     const { incision } = await import('/siege/incision.js')
     const { ringPort } = await import('/siege/ringport.js')
-    const { aperture } = await import('/siege/singularity.js')
+    const { aperture, finalVolley } = await import('/siege/singularity.js')
     const { V, altar, cutStart, portBreak } = await import('/siege/course.js')
     const { flightPath, rackRound, motorPower } = await import('/missilestream.js')
     const { ships } = await flotilla(new T.Scene())
@@ -40,12 +40,39 @@ export async function trial(page) {
       const attached = actor.obj.children.filter((c) => c !== actor.obj.userData.solid)
       const [block] = cast.intersectObjects(attached)
       check(!block, id + ' emitter blocked by ' + block?.object.name)
-      cast.set(from, ray.clone().negate())
-      const [glass] = cast.intersectObject(head.gun)
-      check(
-        glass && glass.distance < head.reach && glass.object.material.isShaderMaterial,
-        id + ' no exposed optical surface',
-      )
+      if (id === 'end') {
+        // The three tubes have a recessed steel breech and an open bore.
+        // Probe the rim, then sweep the round's fin radius out of the cell.
+        const unit = actor.size / 1000
+        const span = (rackRound.nose - rackRound.tail) * rackRound.calibre
+        const aft = ray.clone().negate()
+        check(finalVolley.length === 3, 'missing cruise cell')
+        for (const { from: cell, series } of finalVolley) {
+          near(series.axis, ray)
+          const radial = cell.clone().sub(from).normalize()
+          cast.set(cell, aft)
+          const [floor] = cast.intersectObject(head.gun)
+          check(floor && floor.distance > span && floor.distance < head.reach, 'no breech behind missile')
+          for (let j = 0; j < 16; j++) {
+            const side = radial.clone().applyAxisAngle(ray, j * Math.PI / 8)
+            const lip = cell.clone().addScaledVector(side, unit * 3.6)
+            cast.set(lip.clone().addScaledVector(ray, unit), aft)
+            const [ring] = cast.intersectObject(head.gun)
+            check(ring && Math.abs(ring.distance - unit) < 1e-4, 'missing launch collar')
+            const fin = cell.clone().addScaledVector(side, rackRound.calibre * rackRound.fin)
+            cast.set(fin.addScaledVector(aft, span), ray)
+            const [hit] = cast.intersectObjects(attached)
+            check(!hit, 'cruise fin crosses ' + hit?.object.name)
+          }
+        }
+      } else {
+        cast.set(from, ray.clone().negate())
+        const [glass] = cast.intersectObject(head.gun)
+        check(
+          glass && glass.distance < head.reach && glass.object.material.isShaderMaterial,
+          id + ' no exposed optical surface',
+        )
+      }
       const inv = actor.obj.quaternion.clone().invert()
       const start = from.clone().sub(actor.obj.position).applyQuaternion(inv).divideScalar(actor.size)
       check(!actor.skin.intercept(start, ray.applyQuaternion(inv)), id + ' self occlusion')
@@ -299,7 +326,7 @@ export async function trial(page) {
     'm',
   )
   console.log(
-    'PASS muzzle axes, launch doors and missile clearances',
+    'PASS muzzle axes, launch doors and missile clearances including three XL cruise tubes',
     r.lanes,
     'sweeps',
     r.paths,

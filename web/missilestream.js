@@ -20,7 +20,7 @@ const vertex = `
   varying vec3 viewPoint;
   varying vec2 st;
   varying vec4 mist;
-  varying float range;
+  varying float range, plume;
   varying vec3 trail;
   void main() {
     vec3 eye=(viewMatrix*vec4(position,1.)).xyz;
@@ -30,8 +30,10 @@ const vertex = `
     float age=max(0.,exhaust.z);
     float width=.029+.112*sqrt(age)+.095*age;
     range=-eye.z;
+    plume=step(1.5,exhaust.w)*smoothstep(8.,74.,range);
     float screen=clamp(-eye.z/projectionMatrix[1][1],.0001,65.);
     width=clamp(width,screen*(.006+.0045*age),screen*(.086+.072*age));
+    width*=1.+1.25*plume;
     station=position;
     sideRay=side*mat3(viewMatrix);
     columnRay=cross(tangent,sideRay);
@@ -51,7 +53,7 @@ const fragment = `
   varying vec3 station;
   varying vec3 sideRay, columnRay;
   varying vec3 viewPoint;
-  varying float range;
+  varying float range, plume;
 
   float cloud(vec3 q){
     float a=texture(vapour,q).r-.5;
@@ -117,6 +119,10 @@ const fragment = `
     vec3 drive=mist.rgb*(.53*tail+spine*.91+shock*1.76);
     drive+=vec3(.56,.79,1.)*(spine*(.21+.79*focus)+nozzle*.46);
     drive+=vec3(.86,.95,1.)*exp2(-abs(v)*34.-age*48.)*(.56+1.4*focus);
+    // A hot leading column decays into a broken trail at fleet range.
+    float filament=exp2(-radius*18.-age*2.8);
+    float sheath=exp2(-radius*5.-age*1.47);
+    flame+=plume*(.54+flow)*mist.rgb*(1.68*filament+.26*sheath);
     float light=1.-smoothstep(.0,.31,cool);
     float alpha=clamp(vapor*.66,0.,.81);
     gl_FragColor=vec4((ash*alpha+mix(flame,drive,close)*light)*fade,alpha*fade);
@@ -182,7 +188,7 @@ function gasRibbon() {
       values[at + 6] = side
       values[at + 7] = phase - (row.release?.at || 0)
       values[at + 8] = (row.phase - phase) * row.life + coast
-      values[at + 9] = Number(row.friendly)
+      values[at + 9] = row.capital ? 2 : Number(row.friendly)
       values[at + 10] = row.salt
       values[at + 11] = coast
       at += stride
@@ -614,6 +620,7 @@ export function missileStream(scene) {
       row.life = Math.max(0.2, (signal.end - signal.start || 15) * 0.2)
       row.salt = (id % 701) * 0.783
       row.friendly = !!friendly
+      row.capital = !!series?.capital
       row.rack = rack
       // A scheduled salvo can be entered after its leading round has
       // expired. The live rack continues to group only actual launches.

@@ -203,7 +203,7 @@ function guide(visible) {
   if (visible) one('#back').focus()
   else if (active) frame.focus()
 }
-function progress(step, detail, ready, route = 0) {
+function progress(step, detail, ready, route = 0, recovery) {
   const steps = selected.plan.steps.slice()
   const battle = selected.course === 'armada'
   const titan = selected.course === 'titan'
@@ -214,8 +214,20 @@ function progress(step, detail, ready, route = 0) {
     if (route === 17 && step < 3) steps[step] = '本轮未能摧毁天垒。可等冷却结束再开火，或点「再战」重新出航。'
     if (route === 18 && step < 3) steps[step] = '守军已完成修复。点「再战」回到最后的攻城窗口。'
     if (route === 19 && step < 3) steps[step] = '已离开攻城现场。点「再战」重新出航。'
-    if (step === 3) steps[3] = route === 19 ? '天垒已摧毁。当前航区内没有它的废墟。'
-      : '天垒已摧毁。点「拾取」查看物资。'
+    if (step === 3) {
+      const button = one('#loot-port')
+      const op = recovery?.op
+      const tips = {
+        slip: '点「抵近」滑跃至废墟外缘 2 km。',
+        approach: '点「抵近」靠近至 2,500 米内。',
+        open: '已抵达，点「拾取」查看物资。',
+      }
+      button.disabled = !op
+      button.textContent = recovery?.label || '抵近'
+      button.title = recovery?.detail || recovery?.why || ''
+      steps[3] = route === 19 ? '天垒已摧毁。当前航区内没有它的废墟。'
+        : tips[op] || (recovery?.seconds ? (recovery.label === '固定中' ? '推进解锁后点「抵近」。' : '正在校准，抵达后可拾取。') : button.title)
+    }
   }
   const over = battle && (route === 15 || route === 16)
   if (battle) {
@@ -405,7 +417,7 @@ setInterval(() => {
   if (active && circuits.has(selected.course) && performance.now() - lastCheck > 320) exchange()
 }, 175)
 function show(value) {
-  stage.classList.remove('scenic', 'ended', 'show-battle', 'siege-finished')
+  stage.classList.remove('scenic', 'ended', 'show-battle', 'siege-finished', 'port-glare')
   const battle = catalog[value?.plan - 1]?.course === 'armada'
   stage.classList.toggle('armada', battle)
   one('#camera-bank').hidden = true
@@ -528,13 +540,18 @@ addEventListener('message', (e) => {
   ) {
     localStorage.swLandLight = m.quality
   } else if (
+    m?.type === 'yard-glare' && m.exercise === active.id &&
+    selected.course === 'titan' && typeof m.on === 'boolean'
+  ) {
+    stage.classList.toggle('port-glare', m.on)
+  } else if (
     m?.type === 'yard-step' &&
     m.exercise === active.id &&
     Number.isInteger(m.stage) &&
     m.stage >= 0 &&
     m.stage <= 3
   ) {
-    progress(m.stage, String(m.detail).slice(0, 48), true, Number.isInteger(m.route) ? m.route : 0)
+    progress(m.stage, String(m.detail).slice(0, 48), true, Number.isInteger(m.route) ? m.route : 0, m.recovery)
   }
 })
 one('#guide').onclick = () => guide(walk.hidden)

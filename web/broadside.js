@@ -438,12 +438,14 @@ export function broadside(scene) {
     if (!burn) return
     const tint = friendly ? 0x7cd9ff : 0xff993c
     hue.setHex(tint)
-    const far = T.MathUtils.smoothstep(eye?.distanceTo(a) ?? 11, 0.43, 4.12)
+    const range = eye?.distanceTo(a) ?? 11
+    const far = T.MathUtils.smoothstep(range, 0.43, 4.12)
+    const distant = series?.capital ? T.MathUtils.smoothstep(range, 9, 110) : 0
     flare(
       a,
-      (0.033 + 0.174 * far) * (1 + 0.29 * offset),
+      (0.033 + 0.174 * far + 1.32 * distant) * (1 + 0.29 * offset),
       hue,
-      burn * (0.125 + 1.28 * far) * (1 + 0.21 * offset),
+      burn * (0.125 + 1.28 * far + 1.39 * distant) * (1 + 0.21 * offset),
       0.015,
     )
     if (series?.release) bank.lamp(a, null, tint, 0.461, 1.841 * burn)

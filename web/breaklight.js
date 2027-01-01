@@ -596,8 +596,7 @@ export function breakLight(scene, canvas, prepare, collapse) {
     cooled.length = 0
     for (const [b, part] of debris) {
       const active = s?.ruptures?.includes(b)
-      if (part.actor && (!active || quiet || (!b.fall && t >= b.ignite))) finish(part)
-      if (quiet && b.fall) { drop(b); continue }
+      if (part.actor && (!active || (!b.fall && (quiet || t >= b.ignite)))) finish(part)
       if (active) continue
       if (
         s &&
@@ -635,9 +634,10 @@ export function breakLight(scene, canvas, prepare, collapse) {
       const source = b.victim === s.id ? model === b.model && ship : actor?.model === b.model && actor.obj
       // Detached metal stays in the scene, outside the actor map. The
       // target, its pick surface, lock channels and controls retire now.
-      if (b.ruin && collapse && actor && (quiet || debris.size < plateLimit)) {
+      if (b.ruin && collapse && actor && debris.size < plateLimit) {
         b.fall = collapse(scene, b, actor, s)
-        if (b.fall && !quiet) debris.set(b, { actor })
+        // Even low-power rendering keeps the intact mesh through impact.
+        if (b.fall) debris.set(b, { actor })
       }
       if (!quiet && b.type === 'ship' && source && actor && actor.prior?.kind !== 'player') {
         const mesh = source.userData.solid?.userData.outerPlate?.()

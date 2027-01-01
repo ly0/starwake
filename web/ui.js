@@ -1,6 +1,7 @@
 import { contactHull } from './fleetmarks.js'
 import { operationModel } from './sortietags.js'
 import { shipModel } from './shipkeys.js'
+import { ruinNumber } from './berthspec.js'
 import { moonType, moonIcon } from './moonore.js'
 import { icon, gateSymbol, color, escapeHTML as esc, num } from './icons.js'
 import { portRating, sector, portName, stars, gateType, plateColor } from './galaxy.js'
@@ -132,7 +133,7 @@ export const signals = [
   'silo',
   'billow',
 ]
-export const anchors = [
+const anchors = [
   'gate',
   'habitat',
   'station',
@@ -146,6 +147,7 @@ export const anchors = [
   'echo',
   'breach',
 ]
+export const slipAnchor = e => anchors.includes(e?.kind) || !!ruinNumber(e)
 export const taskNames = {
   mine: '星砂供应',
   kill: '巡防悬赏',

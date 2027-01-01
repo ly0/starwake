@@ -6,6 +6,102 @@ import (
 	"math/rand/v2"
 )
 
+// Bind the firing solution to the installation, not a name, a marker or
+// its mutable hit points. Supply, fittings and other volleys can change
+// the yard revision during missile flight.
+type siegeLock struct {
+	post, corp, born int64
+	owner            string
+	model            int
+	pad              [3]float64
+	face             heading
+}
+
+func (x *stead) siegeLock() siegeLock {
+	return siegeLock{x.ID, x.Corporation, x.Born, x.Owner, x.Item, x.Pad, x.installedFace()}
+}
+
+// Only sent to the pilot inspecting their own launchers or turrets. Exact health
+// belongs to a completed lock. The per-second limit isn't a reservation.
+type siegeReading struct {
+	Banner string `json:"banner,omitempty"`
+	Rate   int    `json:"rate"`
+	Layer  string `json:"layer,omitempty"`
+	Left   int    `json:"left,omitempty"`
+}
+
+// Retain targeting and ownership checks for conventional capital fire.
+// Same-size ships and incidental structures keep their own target rules.
+func portTarget(e *Entity) bool {
+	return e != nil && e.Kind == "habitat" && e.Variant >= 5332 && e.Variant <= 5345
+}
+
+// Both the grid and exchange locks are held here.
+func (z *sector) batteryPost(h *clearingHouse, p *pilot, e *Entity, now int64) (*stead, string) {
+	a := z.postFor(e.ID)
+	if a == nil || &a.Entity != e || z.objects[e.ID] != e || e.Kind != "habitat" {
+		return nil, "未找到当前驻港设施"
+	}
+	x := h.Yards[a.id]
+	if x == nil || x.citadelSize() == 0 {
+		return nil, "未找到当前驻港设施"
+	}
+	if x.ID != a.id || x.Realm != z.realm() || x.Way != z.info.Orbit || x.Item != e.Variant ||
+		x.Owner != e.Principal || x.Pad != [3]float64{e.X, e.Y, e.Z} || x.installedFace() != e.Face {
+		return nil, "设施或归属已变更，请重新确认"
+	}
+	if x.shielded(now) || e.Immortal || h.titled(x) {
+		return nil, "设施处于强化或保护中"
+	}
+	g, owner := h.Network.member(p.ID), h.Network.Charters[x.Corporation]
+	if x.Corporation != 0 && owner == nil {
+		return nil, "无法确认设施所属军团"
+	}
+	if x.Owner == p.ID || g != nil && g.ID == x.Corporation {
+		return nil, "无法攻击自己或本军团的驻港设施"
+	}
+	if g != nil && owner != nil && g.Alliance != 0 && g.Alliance == owner.Alliance {
+		return nil, "无法攻击同盟驻港设施"
+	}
+	return x, ""
+}
+
+func (z *sector) batteryLock(p *pilot, e *Entity, now int64) (*siegeLock, string) {
+	h := &z.world.hub
+	h.Lock()
+	defer h.Unlock()
+	x, why := z.batteryPost(h, p, e, now)
+	if x == nil {
+		return nil, why
+	}
+	fix := x.siegeLock()
+	return &fix, ""
+}
+
+func (z *sector) readBatteryPost(p *pilot, e *Entity, locked bool, now int64) (*siegeReading, string) {
+	h := &z.world.hub
+	h.Lock()
+	defer h.Unlock()
+	x, why := z.batteryPost(h, p, e, now)
+	if x == nil {
+		return nil, why
+	}
+	v := &siegeReading{Rate: x.model().n("rate")}
+	if g := h.Network.Charters[x.Corporation]; g != nil {
+		v.Banner = "[" + g.Tag + "] " + g.Name
+	}
+	if locked {
+		for i, n := range x.hullLayers() {
+			if n > x.Wounds[i] {
+				v.Layer = [...]string{"护盾", "装甲", "结构"}[i]
+				v.Left = n - x.Wounds[i]
+				break
+			}
+		}
+	}
+	return v, ""
+}
+
 func batteryPhase(a *article) int {
 	switch a.Flight.Family {
 	case 53, 1986:
@@ -63,6 +159,14 @@ func (z *sector) startBattery(p *pilot, a *article, c Command, ramp int) string 
 		return "目标已离开递增炮最佳射程"
 	}
 	now := z.world.now()
+	var fix *siegeLock
+	if portTarget(e) {
+		var why string
+		fix, why = z.batteryLock(p, e, now)
+		if why != "" {
+			return why
+		}
+	}
 	risk := z.liability(p, e, now)
 	if risk == forbidden {
 		return "该目标受保护或无法交战"
@@ -88,10 +192,16 @@ func (z *sector) startBattery(p *pilot, a *article, c Command, ramp int) string 
 	p.controller().slots[c.Slot] = r
 	phase := batteryPhase(a)
 	f := z.chamber(p, e, phase, 1<<c.Slot, 0)
-	f.unit, f.charge, f.lens = a.ID, b.ID, 0
+	f.unit, f.charge, f.lens, f.siege = a.ID, b.ID, 0, fix
 	if phase == tideDrive {
 		z.sendRocket(p, e, shot, f)
 		p.systems.slots[c.Slot].Launch = z.sequence
+		if fix != nil {
+			if d := z.fireDecks[fix.post]; d != nil && d.helm != nil {
+				d.helm.notice(fmt.Sprintf("驻港火控预警 · %s 已向 %s 发射 %s", p.ship.Name, e.Name, b.Name))
+				d.helm.fresh = true
+			}
+		}
 	} else {
 		guess := z.predictHeavy(p, e, shot)
 		z.applyHeavyShot(p, e, shot, f, gunRoll(guess.Chance, rand.Float64()))

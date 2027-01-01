@@ -167,8 +167,8 @@ func (z *sector) command(p *pilot, c Command) {
 			return
 		}
 		e := z.objects[c.Target]
-		if e == nil || !(e.Kind == "station" || e.Kind == "habitat" || e.Kind == "beacon" || e.Kind == "landmark" || e.Kind == "siphon" || e.Kind == "silo" || e.Kind == "ferry" || e.Kind == "gate" || e.Kind == "echo" || e.Kind == "breach" || (e.Kind == "asteroid" && e.HP > 0)) {
-			p.notice("请选择固定设施、星门或可采集的矿脉")
+		if e == nil || !(e.Kind == "station" || e.Kind == "habitat" || e.Kind == "beacon" || e.Kind == "landmark" || e.Kind == "siphon" || e.Kind == "silo" || e.Kind == "ferry" || e.Kind == "gate" || e.Kind == "echo" || e.Kind == "breach" || z.portWreck(e) || (e.Kind == "asteroid" && e.HP > 0)) {
+			p.notice("请选择固定设施、驻港废墟、星门或可采集的矿脉")
 			return
 		}
 		if !p.canSlipTo(e) {

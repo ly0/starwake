@@ -757,6 +757,38 @@ function point(actor, p) {
   return p.clone().multiplyScalar(actor.size).applyQuaternion(actor.obj.quaternion).add(actor.obj.position)
 }
 
+// The exhibition Titan has three launch cells in the existing prow.
+// Cell centres are in hull lengths, shared by the steel and ejectors.
+export const cruiseCells = [0, 1, 2].map((i) => {
+  const angle = i * tau / 3
+  return V(0, 0.0071 * Math.cos(angle), 0.0071 * Math.sin(angle))
+})
+
+function magazine(body, lit, r, h) {
+  // Recessed breech, stepped blast shields and independent guide rails.
+  body.revolve([[-h, r * .94], [1, r], [3, r * .92], [3, 0]], iron)
+  for (let i = 0; i < 24; i++) {
+    const angle = i * tau / 24
+    body.revolve([[1, r], [4, r * .98], [12, r * .88], [13, r * .81], [3, r * .83]],
+      i % 4 ? steel : gold, angle, .234, 4)
+    lit.revolve([[6, r], [6.32, r]], line, angle, .182, 4)
+  }
+  for (const cell of cruiseCells) {
+    const y = cell.y * 1000, z = cell.z * 1000
+    const cast = (mesh, ring, tint, turn = 0, arc = tau, count = 40) =>
+      mesh.revolve(ring, tint, turn, arc, count, 0, y, z)
+    cast(body, [[2, 4.85], [9, 4.74], [13, 4.23], [h, 3.87], [h, 3.04], [3, 3.04], [3, 0]], iron)
+    cast(body, [[11, 4.65], [13, 4.61], [14, 4.26]], bronze)
+    cast(body, [[15, 4.18], [h, 3.95], [h, 3.45], [17.71, 3.11]], ceramic)
+    for (let i = 0; i < 8; i++) {
+      const turn = i * tau / 8
+      cast(body, [[4, 3.13], [4, 2.71], [16, 2.71], [h, 3.06]], steel, turn, .142, 4)
+      cast(lit, [[17.5, 3.15], [h, 3.17]], line, turn + .16, .41, 5)
+      cast(body, [[7, 4.93], [11, 4.81], [15, 4.29], [17, 4.11]], satin, turn, .18, 4)
+    }
+  }
+}
+
 export function optic(actor, spec) {
   const root = actor.obj,
     key = root.name
@@ -783,7 +815,9 @@ export function optic(actor, spec) {
       fins.push({ side, node })
     }
   }
-  const gun = make(root, small ? 'port' : 'optic:' + key, '轴向光室', (body, lit) => {
+  const tubes = key === 'end' && actor.model === 213
+  const gun = make(root, tubes ? 'cruise' : small ? 'port' : 'optic:' + key, tubes ? '三联巡航弹舱' : '轴向光室', (body, lit) => {
+    if (tubes) return magazine(body, lit, size, height)
     if (small) {
       body.revolve(
         [
@@ -819,7 +853,7 @@ export function optic(actor, spec) {
     ? make(gun, 'iris:' + key, '聚焦叶片', (body, lit) => apertureRing(body, lit, size, height, 9))
     : null
   const tip = new T.Object3D()
-  tip.name = '出射面'
+  tip.name = tubes ? '弹舱口基准面' : '出射面'
   tip.quaternion.setFromUnitVectors(Z, X)
   tip.position.x = height * 0.001
   gun.add(tip)

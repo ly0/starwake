@@ -210,12 +210,6 @@ func (z *sector) launchHeavy(p *pilot, a *article, r *systemRun) {
 	now := z.world.now()
 	p.Law.Weapons = max(p.Law.Weapons, now+weaponsSeconds)
 	r.lastTick = -1
-	if r.siege != nil {
-		if d := z.fireDecks[r.siege.post]; d != nil && d.helm != nil {
-			d.helm.notice(fmt.Sprintf("驻港火控预警 · %s 正瞄准 %s，%.1f 秒后释放 %s", p.ship.Name, r.source.Name, flightStep*float64(r.Delay), a.Name))
-			d.helm.fresh = true
-		}
-	}
 	for _, q := range z.pilots {
 		if q == p || q.Docked || q.crossing() {
 			continue
@@ -337,7 +331,7 @@ func (z *sector) castPulse(p, q *pilot, a *article, r *systemRun) {
 }
 
 func (z *sector) advanceHeavy(p *pilot, a *article, r *systemRun, now int64) {
-	if a.Role == "daystar" && (r.source == nil || z.objects[r.Target] != r.source || !z.hasFix(p, r.source)) {
+	if a.Role == "daystar" && (!z.daystarHull(r.source) || z.objects[r.Target] != r.source || !z.hasFix(p, r.source)) {
 		// Reacquiring the contact cannot resume a broken charge.
 		r.Cold, r.Repeat, r.Delay = true, false, 0
 		p.notice("定向末日中断 · 已丢失锁定")
@@ -356,10 +350,6 @@ func (z *sector) advanceHeavy(p *pilot, a *article, r *systemRun, now int64) {
 	r.lastTick = age
 	if a.Role == "daystar" {
 		r.Cold = true
-		if r.siege != nil {
-			z.strikeCitadel(p, a, r, now)
-			return
-		}
 		e := r.source
 		if !z.daystarHull(e) || !z.commitAuthorized(p, e, now, r.risk) {
 			return

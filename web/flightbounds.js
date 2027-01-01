@@ -3,6 +3,7 @@
 // of the flight envelope, including reconnects to pre-extension servers.
 // The server uses full 3D precision. A public anchor and the observing
 // ship can each have up to 5 metres of rounding error on each axis.
+import { inRuinRange, ruinNumber } from './berthspec.js'
 import { complex, reachKind } from './reach.js'
 import { onChord } from './midcourse.js'
 import { positionLimitKM, positionEnvelope } from './positionlimit.js'
@@ -38,6 +39,28 @@ export function slipBlock(e, energy, orbit=0) {
   if (energy < 35) return '滑跃需要 35 点能量'
   return ''
 }
+// One local action on every input surface. The short warp deliberately
+// uses a 2 km arrival even if S has been preset for a distant orbit.
+// Reaching the wreck only enables inspection. Loading still needs a quote.
+export function ruinOrder(m, e) {
+  if (!ruinNumber(e)) return
+  if (e.badge === '已拾空') return { label: '已拾空', why: '现场物资已拾空' }
+  if (m?.docked) return { label: '离港', why: '拾取前请先离港' }
+  if (m?.action === 'slip') return { label: '滑跃中', why: '抵达后才能拾取' }
+  if (inRuinRange(e)) return { label: '拾取', op: 'open', detail: '查看废墟中的物资，确认后装入本舰' }
+  const fixed = Math.ceil((m?.systems?.anchor || 0) / 5)
+  if (fixed > 0) return { label: '固定中', why: '舰体固定，' + fixed + ' 秒后可推进', seconds: fixed }
+  if (m?.target === e.id && m.action === 'align') {
+    const seconds = Math.ceil((m.alignment?.left || 0) / 5)
+    return { label: '校准中', why: '正在校准滑跃' + (seconds ? '，约 ' + seconds + ' 秒后起跳' : ''), seconds }
+  }
+  if (m?.target === e.id && m.action === 'approach')
+    return { label: '接近中', why: '距废墟外缘 2,500 米内可拾取' }
+  if (e.distance >= slipSpan)
+    return { label: '抵近', op: 'slip', detail: '滑跃至废墟外缘 2 km，消耗 35 能量' }
+  return { label: '抵近', op: 'approach', detail: '常规推进至废墟外缘 1 km，2,500 米内可拾取' }
+}
+
 export let localLimitKM = 192
 export let maxArrivalKM = 100
 // Structural envelope in whole metres, matched against all three

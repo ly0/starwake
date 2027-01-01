@@ -7,6 +7,7 @@ import { contactDelay, tracer, setTracer, passBy } from './salvolight.js'
 import { shieldSkin, shieldField, intercept } from './shieldskin.js'
 import { shipModel } from './shipkeys.js'
 import { pointOnHull, fixturePoint } from './hardpoints.js'
+import { portRound } from './fortressfall.js'
 import { rocketTrace } from './rockettrack.js'
 import { batteries } from './batteries.js'
 import { aidSignals } from './aidsignal.js'
@@ -267,11 +268,6 @@ export function pulses(scene, prepare, canvas) {
       }
     for (const b of foreground(s, t)) {
       const age = t - b.start
-      // The axial renderer already shows a deflection at the surface
-      // when the shared damage budget is exhausted.
-      if (b.effect === 'limit' && b.victim?.startsWith('yard-') && s.impacts.some(e =>
-        e.start === b.start && e.source === b.source && e.burst?.shape === 'daystar' &&
-        e.burst.mark === b.victim)) continue
       if (b.effect === 'nova') {
         if (!b.radius || k >= 2) continue
         const mesh = pick(surges, k++, novaMesh),
@@ -470,6 +466,23 @@ export function pulses(scene, prepare, canvas) {
         const visibleAge = release
           ? (s.scene.frame - release.observed) * 0.2 + T.MathUtils.clamp(t - s.received, 0, 0.2)
           : launch
+        // For the local launch, constrain the photographed arc to the
+        // sleeve that actually fired. A late observer keeps the live fix.
+        if (lit && actors.get(signal.mark)?.kind === 'habitat') {
+          let track = launches.get(signal.seq)
+          if (!track && s.scene.frame - signal.start <= 1) {
+            const slot = signal.ship === s.id && s.self.systems?.runs?.find((r) => r.launch === signal.seq)?.slot
+            const origin = release?.origin || (Number.isInteger(slot) && mounts.muzzles('tide', 1 << slot, signal.seq)[0])
+            const rim = actors.get(signal.mark).prior?.rimM
+            track = portRound(signal, s.scene.frame, target, origin, release?.bore, rim * 0.001)
+            if (track) launches.set(signal.seq, track)
+          }
+          if (track?.wave) {
+            const phase = Math.min(1, launch / (track.ticks * 0.2))
+            guns.torpedo(track.wave, track.start, track.end, phase, true, pos, track.rise, track.series)
+            continue
+          }
+        }
         if (lit) guns.rocket(pos, source, release, visibleAge)
         else if (source.distanceToSquared(pos) > 0.000001) line(source, pos, pigments.tide, t, 2)
         if (release) continue

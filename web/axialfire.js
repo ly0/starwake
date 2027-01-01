@@ -2,10 +2,10 @@
 // only a replicated charge or discharge can energize them. Positions on
 // this side of the wire are render coordinates (east, up, south) in km.
 import * as T from 'three'
-import { surfaceOf } from './hardpoints.js'
+import { pointOnHull, surfaceOf } from './hardpoints.js'
 import { optic, optics } from './siege/focusing.js'
 import { shotZone, telegraph } from './shotzones.js'
-import { exposedPlate, travelTime } from './fortressfall.js'
+import { travelTime } from './fortressfall.js'
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const { smoothstep, clamp } = T.MathUtils
@@ -191,7 +191,7 @@ function ejecta(coil, point, normal, r, age, key, laser) {
   }
 }
 
-function release(coil, weapon, key, face, heat, accepted, t, r, calm) {
+function release(coil, weapon, key, face, accepted, t, r, calm) {
   const { point, normal, origin: port } = face
   dir.subVectors(point, port)
   const span = dir.length()
@@ -249,8 +249,7 @@ function release(coil, weapon, key, face, heat, accepted, t, r, calm) {
     }
   }
   if (age >= 0) {
-    // Only an accepted layer event supplies a destructive flash. A pulse
-    // absorbed at the per-second ceiling leaves no scorch or flying plates.
+    // Only an accepted damage event supplies a destructive flash.
     const fade = intensity * Math.exp(-3.7 * age)
     if (!accepted) {
       coil.sheet(point, normal, 4.1 * r, 0x70bcff, 0.43 * fade, age, key)
@@ -261,7 +260,6 @@ function release(coil, weapon, key, face, heat, accepted, t, r, calm) {
       coil.light(point, 8.3 * r, 0xc6eeff, 1.33 * fade)
       return
     }
-    heat?.light(point, 34 * r, hue, 4 * fade)
     coil.flood(point, 32 * r, hue, 9.7 * fade)
     coil.light(point, 8.7 * r, hue, 2.1 * fade)
     if (calm) return
@@ -303,7 +301,7 @@ export function axialFire(scene, canvas) {
     function render(x, event) {
       if (
         x?.shape !== 'daystar' ||
-        !x.mark?.startsWith('yard-') ||
+        x.mark?.startsWith('yard-') ||
         x.weapon < 7648 ||
         x.weapon > 7651 ||
         !cam ||
@@ -315,7 +313,8 @@ export function axialFire(scene, canvas) {
       const own = x.sender === s.id
       const source = own ? ship : actors.get(x.sender)?.obj
       const art = own ? active : source?.userData.solid
-      const tower = actors.get(x.mark)?.obj
+      const target = x.mark === s.id ? ship : actors.get(x.mark)?.obj
+      const skin = x.mark === s.id ? active : target?.userData.solid
       const size = source ? source.scale.x * (own ? 10 : 1) : 15
       const r = clamp(size * 0.094, 1, 2)
       const age = event ? t - event.start : 0
@@ -341,12 +340,17 @@ export function axialFire(scene, canvas) {
             .applyQuaternion(source.quaternion)
             .add(source.position)
         }
-        place = exposedPlate(tower, x, origin)
-        if (!place) return
-        if (event) {
-          place = { point: place.point.clone(), origin: place.origin.clone(), normal: place.normal.clone() }
-          fired.set(event, place)
+        // A lethal discharge can replace the target with a capsule
+        // in the same frame. Never aim at the replacement.
+        const point = xyz(z.b)
+        const normal = dir.clone().negate()
+        const lost = event && s.ruptures?.some((b) => b.victim === x.mark && b.start === event.start)
+        if (target && skin && !lost) {
+          const length = target.scale.x * (x.mark === s.id ? 10 : 1)
+          pointOnHull(x, target, skin, normal, length, false, point, normal)
         }
+        place = { point, origin: origin.clone(), normal }
+        if (event) fired.set(event, place)
       }
       dir.subVectors(place.point, place.origin).normalize()
       used++
@@ -368,7 +372,7 @@ export function axialFire(scene, canvas) {
             e.victim === x.mark &&
             e.source === x.sender,
         )
-        release(coil, x.weapon, key, place, tower?.userData.solid?.userData.heat, paid, age, r, calm)
+        release(coil, x.weapon, key, place, paid, age, r, calm)
         if (!calm && x.weapon === 7651 && age < travelTime(x.weapon, place.point.distanceTo(place.origin))) {
           const b = (cores[count] ??= payload(scene))
           count++

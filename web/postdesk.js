@@ -16,7 +16,7 @@ import { assemblyHeading, hasKeel } from './yardmanifest.js'
 import { materialSelection, materialPanel, receiving } from './materialdesk.js'
 import { chosenDossier, dossierPicker } from './pressdoses.js'
 import { batchProblem, productionTraining } from './tooling.js'
-import { hasDock, harborName, ruinNumber } from './berthspec.js'
+import { hasDock, harborName, inRuinRange, ruinNumber } from './berthspec.js'
 import { vehicleSpec } from './capspec.js'
 import {depot} from './depot.js'
 import { automatedWell, wellMount } from './welldesk.js'
@@ -1135,14 +1135,14 @@ function claimCargo(s, v, y, o, why, fromRuin = false) {
 function wreckHold(s, v, b, y) {
   const e = s.entities.find((entity) => ruinNumber(entity) === v.ruin)
   const crates = (y.claims || []).filter((o) => o.free && o.ruin === v.ruin && o.drop + 7200 > s.now())
-  const atSite = e && !b.docked
+  const atSite = inRuinRange(e) && !b.docked && s.self?.action !== 'slip'
   const cargo = atSite ? crates.sort((a, b) => a.id - b.id).map((o) => claimCargo(s, v, y, o, '', true)).join('') : ''
   const until = crates.length ? '剩余 ' + when(s, crates[0].drop + 7200) : ''
   return `<section class="ct-card" data-port-ruin="${v.ruin}">
     ${title(esc(e?.name || '城塞废墟'), atSite && cargo ? until : '')}
-    ${note('同航区内可以拾取。物资由在场驾驶员共享，确认后装入本舰。')}
+    ${note('距废墟外缘 2,500 米内可拾取。物资由在场驾驶员共享，确认后装入本舰。')}
     ${pair('货舱剩余', num(b.room) + ' m³')}
-    ${cargo || empty(b.docked ? '请先离港' : e ? '现场物资已拾空' : '废墟已消散或不在本航区', 'cargo')}
+    ${cargo || empty(b.docked ? '请先离港' : !e ? '废墟已消散或不在本航区' : !atSite ? '请先抵近废墟外缘' : e.badge === '已拾空' ? '现场物资已拾空' : '请重新查看废墟物资', 'cargo')}
     ${pads(jump('cargo', '查看货舱'), tab('postTab', '全部资产转移', { k: 'safety' }, 'small'))}
   </section>`
 }
@@ -1152,7 +1152,7 @@ function safety(s, v, b, y) {
  <div class="ct-card">
  ${title('安全转移', num(y.claims?.length || 0) + ' 份')}
  ${note('常规航区的封存货物在 5 天后可在原星系空间站领取，费用为估价的 0.5%。满 20 天后也可异地取回，费用为 15%。')}
- ${note('可自由拾取的残存货物仅在残骸所在航区显示，保留 2 小时。', 'caution')}
+ ${note('残存物资保留 2 小时。驻港废墟中的物资需离港并靠近到外缘 2,500 米内才能查看和拾取。', 'caution')}
  </div>
  <div>${
    (y.claims || [])
@@ -1161,7 +1161,9 @@ function safety(s, v, b, y) {
        const why = o.free
          ? b.docked
            ? '先离港'
-           : ''
+           : o.ruin && !inRuinRange(s.entities.find((e) => ruinNumber(e) === o.ruin))
+             ? '请靠近到废墟外缘 2,500 米内'
+             : ''
          : !b.docked
            ? '请先停靠'
            : end > s.now()

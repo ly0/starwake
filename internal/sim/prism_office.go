@@ -79,7 +79,7 @@ func (t *workTx) prismBoard() {
 		if lot.Piece.Serial == 0 {
 			continue
 		}
-		if !lot.Free && lot.entitled(h, p.ID) || lot.Free && lot.Drop+wreckLifetime > t.now && t.z.realm() == lot.Realm && t.z.info.Orbit == lot.Way {
+		if t.canSeeLot(lot) {
 			s.Claims = append(s.Claims, lot)
 		}
 	}

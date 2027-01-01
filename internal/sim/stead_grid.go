@@ -370,7 +370,18 @@ func (z *sector) damagePost(p *pilot, e *Entity, n int, source *Entity, label st
 	}
 	h.Lock()
 	defer h.Unlock()
-	z.applyPostDamage(h, h.yard(post.id, now), now, p, e, n, source, label)
+	raw := h.yard(post.id, now)
+	if fix := z.salvo.siege; fix != nil && p != nil {
+		// A missile is already paid for. Never redirect it to a new
+		// owner or hit a former enemy after an allegiance change.
+		x, why := z.batteryPost(h, p, e, now)
+		if why != "" || x.siegeLock() != *fix {
+			p.Combat.Last = 0
+			z.impact(source, e, "immune", 0)
+			return
+		}
+	}
+	z.applyPostDamage(h, raw, now, p, e, n, source, label)
 }
 
 // The caller holds the exchange lock. All incoming fire shares this
@@ -652,6 +663,9 @@ func (t *workTx) releaseLot() string {
 	if b.Free {
 		if t.p.Docked || t.z.realm() != b.Realm || t.z.info.Orbit != b.Way || b.Drop+wreckLifetime <= now {
 			return "残存物资已经失效或不在当前航区"
+		}
+		if b.Ruin != 0 && !t.nearRuin(b) {
+			return "请在滑跃结束后靠近废墟，距外缘 2,500 米内才能拾取"
 		}
 	} else {
 		if !b.entitled(h, t.p.ID) || t.local < 0 || b.Drop+5*86400 > now {

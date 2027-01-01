@@ -12,6 +12,8 @@ import {
   cutStart,
   portBreak,
   towerBreak,
+  cruiseFlight,
+  cruiseInterval,
   structureTime,
 } from '../web/siege/course.js'
 import { workshop, assemble, finish, pose, coast, tracer } from '../web/siege/foundry.js'
@@ -20,7 +22,7 @@ import { rotateTensor } from '../web/siege/momentum.js'
 import { ringPort, severRing } from '../web/siege/ringport.js'
 import { bastion } from '../web/siege/bastion.js'
 import { vents, detach } from '../web/siege/spall.js'
-import { aperture } from '../web/siege/singularity.js'
+import { aperture, finalVolley } from '../web/siege/singularity.js'
 import { blade, optics, classLength } from '../web/siege/ships.js'
 import { exposureAt, revealAt, whiteoutTime } from '../web/portflash.js'
 
@@ -234,6 +236,23 @@ const target = altar.clone().sub(tower).applyQuaternion(wallAngle.clone().invert
 const impact = tracer(wall)(source, target.clone().sub(source))
 near(impact.point, target)
 assert.equal(impact.part, slug.leaf.id)
+assert.equal(finalVolley.length, 3)
+const traceTower = tracer(wall)
+for (const [i, round] of finalVolley.entries()) {
+  const contact = round.at + cruiseFlight
+  assert(Math.abs(contact - towerBreak + (2 - i) * cruiseInterval) < 1e-8)
+  near(round.position(round.at), round.from)
+  near(round.position(contact), altar)
+  for (const prior of finalVolley.slice(0, i)) {
+    assert(round.from.distanceTo(prior.from) > 0.01)
+    assert(round.position(round.at + 1).distanceTo(prior.position(round.at + 1)) > 0.1)
+  }
+  // Trace the actual terminal path, including the final turn.
+  const eye = round.position(contact - 0.05).sub(tower).applyQuaternion(wallAngle.clone().invert())
+  const hit = traceTower(eye, target.clone().sub(eye))
+  near(hit.point, target)
+  assert.equal(hit.part, slug.leaf.id)
+}
 
 const mesh = assemble(ring, new T.MeshBasicMaterial({ side: T.DoubleSide }))
 mesh.updateMatrixWorld()
@@ -362,6 +381,17 @@ for (let i = 0; i < 7; i++) {
   if (!i) reference.copy(out)
   else near(reference, out)
 }
+// Normal hit receipts carry seq. A targeted doomsday warning and its
+// corresponding discharge share key, even across different render frames.
+const direction = V(0.85, 0.55, -0.07)
+for (const key of [1, 174, 7651]) {
+  const expected = V(), axis = V()
+  assert(pointOnHull({ seq: key }, body, hull, direction, 3.7, false, expected, axis))
+  assert(pointOnHull({ key }, body, hull, direction, 3.7, false, out, face))
+  near(out, expected)
+  near(face, axis)
+}
+console.log('PASS targeted doomsday contacts on capital hulls')
 console.log(
   'PASS first triangle, clear bores, inertial drift on seek, heated segments, fixture contact and fixed sockets',
 )

@@ -219,7 +219,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦攻城</h2><p>锁定星髓天垒，让「坠星」完成最后一击。白光退去后，选中废墟按 A，看看货舱还能装下多少战利品。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦攻城</h2><p>齐射三枚巡航导弹，击穿星髓天垒。白光退去后，选中废墟按 A 抵近，进入 2,500 米内再按 A 拾取。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }

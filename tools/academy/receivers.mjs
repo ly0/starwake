@@ -86,16 +86,16 @@ class Receiver {
     const args = { ref, runId: deck.session, trade: deck.sequence, target }
     if (track.left < 0) return this.send({ ...args, mode: 'lock' })
     if (track.left) return
-    const warning = this.scene.hazards?.find(
-      (h) => h.shape === 'daystar' && h.sender === target && h.mark === this.team.host && h.delay > 0,
+    const incoming = this.scene.signals?.some(
+      (h) => h.unit && h.ship === target && h.mark === this.team.host,
     )
-    if (!warning) return
+    if (!incoming) {
+      this.fired = null
+      return
+    }
     // One salvo from three different launchers, each with its own
     // ammunition, delay and flight. A warning is not proof of a hit.
-    if (this.charge !== warning.key) {
-      this.charge = warning.key
-      this.fired = new Set()
-    }
+    this.fired ??= new Set()
     const racks = (deck.racks || []).filter(
       (r) =>
         [5397, 5393].includes(r.mount) &&

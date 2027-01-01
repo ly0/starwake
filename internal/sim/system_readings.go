@@ -237,6 +237,8 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 				d.Aid = z.assistanceRisk(p, q, now)
 			}
 		}
+		var siege *siegeReading
+		var blocked string
 		for slot, id := range p.Equipment.Instruments[p.Active] {
 			if id == 0 {
 				continue
@@ -250,12 +252,8 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 			if a.Role == "daystar" && id > 0 && !p.Docked {
 				if z.info.Security >= .5 {
 					unit.Block = "高安航区禁止启动"
-				} else if e := z.objects[d.Target]; e != nil {
-					var why string
-					unit.Siege, why = z.readDaystar(p, e, d.Locked, now)
-					if unit.Block == "" {
-						unit.Block = why
-					}
+				} else if e := z.objects[d.Target]; e != nil && !z.daystarHull(e) {
+					unit.Block = daystarTargets
 				}
 			}
 			if a.Role == linkRole && id > 0 {
@@ -312,7 +310,17 @@ func (z *sector) readSystems(p *pilot, target string, now int64) []byte {
 				}
 			}
 			if heavyBattery(a) {
-				shot := z.mountedSolution(p, z.objects[d.Target], slot, a)
+				e := z.objects[d.Target]
+				if id > 0 && !p.Docked && portTarget(e) {
+					if siege == nil && blocked == "" {
+						siege, blocked = z.readBatteryPost(p, e, d.Locked, now)
+					}
+					unit.Siege = siege
+					if unit.Block == "" {
+						unit.Block = blocked
+					}
+				}
+				shot := z.mountedSolution(p, e, slot, a)
 				unit.Draw = shot.Draw
 				unit.Steps = shot.Steps
 				unit.Reach = int(math.Round(shot.Reach))

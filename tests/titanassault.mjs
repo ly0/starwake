@@ -23,12 +23,14 @@ const local = (url) => {
 function observe(ws) {
   assert(local(ws.url()))
   const decode = sceneDecoder({ privateFix: true })
-  const run = { orders: [], missiles: new Set(), effects: [], collected: [] }
+  const run = { orders: [], launched: new Set(), missiles: new Set(), effects: [], collected: [] }
   flights.push(run)
   let last = 0
   ws.on('framesent', ({ payload }) => {
     if (typeof payload !== 'string' || payload[0] !== '{') return
-    const { op } = JSON.parse(payload)
+    const { op, value, slot, charge, target } = JSON.parse(payload)
+    if (op === 'systemCycle') (run.racks ??= []).push([slot, value, charge])
+    if (op === 'slip') run.warp = target
     if (['lock', 'unlock', 'systemCycle'].includes(op)) run.orders.push(op)
   })
   ws.on('framereceived', ({ payload }) => {
@@ -46,8 +48,11 @@ function observe(ws) {
     run.ruins = m.entities?.filter((e) => e.kind === 'wreck' && e.variant === 5340)
     if (wall) run.fort ??= wall.id
     run.tower = wall?.hp
+    for (const x of m.signals || []) {
+      if (x.unit === 7847 && x.ship === run.id && x.mark === run.fort) run.launched.add(x.seq)
+    }
     for (const h of m.hazards || []) {
-      if (h.shape === 'daystar' && h.sender === run.id && h.mark === run.fort) run.charge ??= performance.now()
+      if (h.shape === 'daystar' && h.sender === run.id) run.daystar = true
       if (h.shape === 'batteryMissile' && h.sender === run.fort && h.mark === run.id) run.missiles.add(h.weapon)
     }
     for (const e of m.effects || []) {
@@ -105,34 +110,36 @@ try {
   assert.deepEqual(one.orders, [])
   await p.keyboard.press('l')
   await progress(1)
+  // A capital weapon can be fitted without making a structure a legal
+  // projector target. Neither the shortcut nor Escape can launch a round.
+  await p.keyboard.press('F4')
+  await frame.getByText(/定向末日只能攻击旗舰/).first().waitFor()
+  assert.equal(await review.count(), 0)
   await p.keyboard.press('F1')
   await accept.waitFor()
   await review.getByText('结构 68,400').waitFor()
   const terms = await review.locator('dd').allTextContents()
   assert.match(terms[1], /75,000/)
-  assert.match(terms[2], /50,000/)
-  assert.match(terms[3], /32,500/)
+  assert.match(terms[2], /动能超大型巡航导弹 × 3/)
+  assert.match(terms[3], /14.8 秒/)
+  const group = review.getByRole('checkbox', { name: /同型齐射/ })
+  await group.uncheck()
+  await review.getByText('动能超大型巡航导弹 × 1').waitFor()
   await p.keyboard.press('Escape')
   await review.waitFor({ state: 'detached' })
-  assert.deepEqual(one.orders, ['lock'])
-  await p.keyboard.press('F1')
-  await accept.click()
-  await progress(2)
-  await frame.locator('#world[data-daystar="charge"]').waitFor()
-  assert(one.charge)
   await p.keyboard.press('l')
-  await p.waitForSelector('#stage.siege-finished')
-  await wait(Math.max(0, one.charge + 13000 - performance.now()))
-  assert.deepEqual(one.orders, ['lock', 'systemCycle', 'unlock'])
+  await progress(0)
+  assert.deepEqual(one.orders, ['lock', 'unlock'])
   assert.equal(one.tower, 68400)
-  assert(!one.effects.some((e) => e.victim === one.fort || e.burst?.shape === 'daystar'))
-  assert.equal(await frame.locator('#world[data-rupture="citadel"]').count(), 0)
+  assert(!one.launched.size && !one.missiles.size && !one.daystar)
   assert.equal(await world.getAttribute('data-pulses'), null)
   assert.deepEqual(one.ruins, [])
   assert(!(await p.isVisible('#loot-port')))
-  assert.equal(await p.locator('#panel').textContent(), '再战')
+  await p.click('#exit')
+  await p.click('#verify #confirm')
+  await p.waitForSelector('#embark:enabled')
   await p.setViewportSize({ width: 390, height: 844 })
-  await p.tap('#panel')
+  await p.tap('#embark')
   await progress(0)
   await watchLight()
   const two = flights.at(-1)
@@ -146,30 +153,33 @@ try {
   assert.deepEqual(two.orders, ['lock'])
   await accept.tap()
   await progress(2)
-  await frame.locator('#world[data-daystar="charge"]').waitFor()
+  await p.getByText(/巡航导弹　3 枚在途/).waitFor()
+  assert.equal(two.tower, 68400)
+  assert.equal(two.launched.size, 3)
+  assert.deepEqual(two.racks, [[0, 7847, 8006], [1, 7847, 8006], [2, 7847, 8006]])
+  assert(!two.daystar)
   await progress(3)
   await frame.locator('#world[data-pulses]').waitFor()
   await frame.locator('#world[data-exposure]').waitFor({ state: 'detached' })
   assert.equal(await world.getAttribute('data-pulses'), '1')
-  assert.deepEqual(two.orders, ['lock', 'systemCycle'])
+  assert.deepEqual(two.orders, ['lock', 'systemCycle', 'systemCycle', 'systemCycle'])
   assert.equal(two.tower, undefined)
   assert.deepEqual([...two.missiles].sort(), [8324, 8325, 8327])
   const hits = two.effects.filter((e) => e.victim === two.id && e.source === two.fort && e.amount > 0)
   assert(hits.length > 0)
   const discharges = two.effects.filter((e) => e.burst?.shape === 'daystar')
-  assert.equal(discharges.length, 1)
-  assert.equal(discharges[0].burst.weapon, 7651)
+  assert.equal(discharges.length, 0)
   const impact = two.effects.filter((e) => e.source === two.id && e.victim === two.fort)
   assert.deepEqual(
     impact.map((e) => e.effect),
-    ['nova', 'shatter'],
+    ['tide', 'tide', 'tide', 'shatter'],
   )
-  assert.deepEqual(impact[0].parts, [0, 0, 68400])
+  assert.deepEqual(impact.slice(0, 3).map((x) => x.parts), [[0, 0, 22859], [0, 0, 22859], [0, 0, 22682]])
   assert.match(await p.locator('#metrics').textContent(), /68,400/)
   assert.equal(two.ruins.length, 1)
   const [wreck] = two.ruins
-  assert.equal(wreck.id, impact[1].wreck)
-  assert.equal(wreck.badge, '可拾取')
+  assert.equal(wreck.id, impact[3].wreck)
+  assert.equal(wreck.badge, '有物资')
   assert(wreck.immortal && wreck.ttl > 7100 && wreck.ttl <= 7200)
   for (const width of [320, 360, 390]) {
     await p.setViewportSize({ width, height: 844 })
@@ -180,8 +190,20 @@ try {
     )
     assert.deepEqual(clipped, [], 'siege strip at width ' + width)
   }
-  await p.tap('#loot-port')
+  const loot = p.locator('#loot-port')
   const hold = frame.locator('[data-port-ruin]')
+  assert.equal(await loot.textContent(), '抵近')
+  await loot.tap()
+  await p.waitForSelector('#loot-port:disabled')
+  assert.equal(two.warp, wreck.id)
+  assert.equal(await hold.count(), 0)
+  assert.deepEqual(two.collected, [])
+  // Let the normal alignment and warp finish. The ship still has to
+  // open the actual wreck and sign the asset transfer after arrival.
+  await p.getByRole('button', { name: '拾取', exact: true }).waitFor({ timeout: 150000 })
+  assert.equal(await hold.count(), 0)
+  assert.deepEqual(two.collected, [])
+  await loot.tap()
   await hold.getByText('12,340 m³', { exact: true }).waitFor()
   assert.match(await hold.innerText(), /舱容不足/)
   await hold.getByRole('button', { name: '拾取' }).and(hold.locator('button:enabled')).first().tap()
@@ -199,7 +221,7 @@ try {
   assert.equal(rooms.size, 0)
   assert.deepEqual(issues, [])
   console.log(
-    'Chrome: XL siege, cancelled review, broken lock, retry, touch controls, defensive salvos, flash and shared salvage passed',
+    'Chrome: XL siege, capital-only doomsday, cancelled review, three XL missiles, warp to wreck, touch controls, defensive salvos, flash and shared salvage passed',
   )
 } finally {
   await chrome?.close()

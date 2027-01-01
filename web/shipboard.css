@@ -273,6 +273,27 @@ body.cinema #firing-zone:not([hidden]){display:none}
 .rs-thermal>div:nth-child(2){height:3px;margin:4px 0 10px;background:#6486a130}
 .rs-thermal i{display:block;height:100%;background:#ef9b6d;box-shadow:0 0 4px #eba44f77}
 
+/* Composite the instruments with the single clipped exposure. The
+   compositor runs through the peak even if a 3D frame takes too long. */
+body > #port-glare {
+  display: block !important;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: white;
+  opacity: 0;
+  pointer-events: none;
+  animation: port-glare 1s ease-in-out;
+}
+@keyframes port-glare {
+  0%, 6% { opacity: 0; }
+  17%, 61% { opacity: 1; }
+  100% { opacity: 0; }
+}
+#siege-order label[hidden]{display:none}
+#siege-order label{display:flex;align-items:center;gap:6px;font-size:12px;color:#c6d8e4;margin-top:9px;cursor:pointer}
+#siege-order input{width:15px;height:15px;margin:0;accent-color:var(--gold);cursor:pointer}
+
 /* The live rack leaves the target visible around its firing review. */
 #siege-order{
   margin:auto;width:min(414px,calc(100vw - 24px));max-height:calc(100dvh - 28px);
@@ -311,6 +332,15 @@ body.cinema #firing-zone:not([hidden]){display:none}
   #siege-order dl{grid-template-columns:1.05fr 1fr 1.35fr .88fr}
   #siege-order dd{font-size:13px}
   #siege-order aside{line-height:1.45}
+  #siege-order label{display:inline-flex;min-height:26px;margin:3px 18px 0 0;vertical-align:middle}
   #siege-order output{margin-top:6px}
   #siege-order footer{padding-block:4px 10px}
+}
+@media(min-width:550px) and (max-height:310px){
+  #siege-order{max-height:calc(100dvh - 8px)}
+  #siege-order header{padding-block:1px}
+  #siege-order section{padding-block:5px 0}
+  #siege-order dl{margin:4px 0;padding:4px 0}
+  #siege-order output{margin-top:2px}
+  #siege-order footer{padding-block:3px 5px}
 }

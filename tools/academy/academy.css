@@ -539,6 +539,24 @@ footer {
 #stage.scenic > .strip {
   display: none;
 }
+/* The game frame exposes its own HUD. Match only the training strip. */
+#loot-port:disabled { color: #abc1ce; border-color: #395364; background: #132531; cursor: default; }
+#stage.port-glare > .strip { position: relative; }
+#stage.port-glare > .strip::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  background: white;
+  opacity: 0;
+  pointer-events: none;
+  animation: port-glare 1s ease-in-out;
+}
+@keyframes port-glare {
+  0%, 6% { opacity: 0; }
+  17%, 61% { opacity: 1; }
+  100% { opacity: 0; }
+}
 .strip {
   height: 40px;
   flex: none;
@@ -948,7 +966,7 @@ form {
 }
 @media (max-width: 444px) {
   #stage.siege-finished[data-progress='3'] #exit { margin-right: auto; }
-  #stage.siege-finished[data-progress='3'] #tip { flex: 1 0 178px; }
+  #stage.siege-finished[data-progress='3'] #tip { flex: 1 1 170px; }
   #stage.siege-finished[data-progress='3'] #metrics { order: 2; flex: 0 0 auto; }
 }
 #camera-bank {

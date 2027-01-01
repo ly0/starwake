@@ -40,6 +40,39 @@ func (b safetyLot) matchesRuin(l *ledger) bool {
 	return ok && b.Free && r.Drop == b.Drop && r.Realm == b.Realm && r.Way == b.Way && r.Title == b.Title
 }
 
+// Like gates and helm readouts, the range is a three-dimensional hull
+// clearance in km. A location shared by two ruins is never a ticket to
+// the other one's hold. Re-evaluate on both preview and signed commit.
+const ruinLootKM = 2.5
+
+func (z *sector) portWreck(e *Entity) bool {
+	if e == nil || e.Kind != "wreck" {
+		return false
+	}
+	for _, r := range z.ruins {
+		if r == e {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *workTx) nearRuin(b safetyLot) bool {
+	p, z := t.p, t.z
+	e := z.ruins[b.Ruin]
+	return !p.Docked && p.Action != "slip" && !p.crossing() &&
+		e != nil && z.objects[e.ID] == e && b.matchesRuin(&t.h.ledger) &&
+		distance(&p.ship, e) <= ruinLootKM+1e-9
+}
+
+func (t *workTx) canSeeLot(b safetyLot) bool {
+	if !b.Free {
+		return b.entitled(t.h, t.p.ID)
+	}
+	return b.Drop+wreckLifetime > t.now && t.z.realm() == b.Realm && t.z.info.Orbit == b.Way &&
+		(b.Ruin == 0 || t.nearRuin(b))
+}
+
 // A per-item preview, not a reservation. The ordinary signed yardRelease
 // quote still checks quantity, location, expiry and the destination hold.
 func (v *yardDetails) planRuinLoad(p *pilot, b safetyLot) {
@@ -139,7 +172,7 @@ func (z *sector) syncRuins(h *clearingHouse, now int64) {
 		}
 		badge := "已拾空"
 		if stocked[id] {
-			badge = "可拾取"
+			badge = "有物资"
 		}
 		if e.Badge != badge {
 			e.Badge = badge

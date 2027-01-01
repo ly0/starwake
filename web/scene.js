@@ -32,6 +32,7 @@ import { novaRadius } from './surge.js'
 import { flightPaths } from './motion.js'
 import { portMeter } from './portmeter.js'
 import { orbitalView } from './orbit.js'
+import { portExposure } from './portflash.js'
 import { icon, dist } from './icons.js'
 import { courseHalo } from './coursehalo.js'
 import { drawSurvey } from './orescan.js'
@@ -90,6 +91,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     effects = $('#effects'),
     ctx = effects.getContext('2d')
   const phaseOf = foldClock()
+  const portLight = portExposure(canvas)
   const touches = new Map()
   const seatButton = $('[data-act=helmSeat]')
   let gl, helm, consoleClick = false
@@ -110,7 +112,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
       follow.setAttribute('aria-pressed', String(on))
       follow.querySelector('span').textContent = on ? '跟镜中' : '跟镜'
       follow.title = (on ? '停止跟镜，保持当前视角' : '留在本舰，跟随选中对象') + ' [Shift+C]'
-    }, seatChange)
+    }, seatChange, portLight)
   } catch (err) {
     console.warn('3D renderer unavailable, tactical mode enabled', err)
   }
@@ -974,6 +976,9 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
     }
     let longExposure = false
     if (s.tactical) {
+      // A browser without WebGL still sees its own confirmed kill.
+      // Share the same pulse when switching between the plot and chase.
+      portLight.battle(null, null, s, t, flying || self.docked || !(s.portFlash ?? !quietKeels.matches))
       const course = flying && flight.show(s, t, null, ctx, w, h)
       if (course) {
         s.flightSample = course

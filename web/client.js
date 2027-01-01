@@ -81,7 +81,7 @@ import { castoffBar, syncCastoff } from './castoff.js'
 import { berthBar, syncBerth } from './berthbar.js'
 import { wakeSpeed } from './waketrack.js'
 import { commandRose } from './commandrose.js'
-import { gateReadout, serverBounds, slipBlock, slipSpan } from './flightbounds.js'
+import { gateReadout, serverBounds, ruinOrder, slipBlock, slipSpan } from './flightbounds.js'
 import { liftDesk } from './liftdesk.js'
 import { stowage } from './stowage.js'
 import { quayDesk } from './quaydesk.js'
@@ -152,7 +152,7 @@ import {
   bracketName,
   paintContactIcon,
   writeReading,
-  anchors,
+  slipAnchor,
   enemies,
   arrivalTime,
   hasTarget,
@@ -1980,9 +1980,13 @@ function commands() {
       ? ' · ' + legal.short
       : ''
   const activity = portActivity(e) || attentionText[legal?.pressure]
+  const salvage = ruinOrder(s.self, e)
   const gateInfo = gateReadout(e, coolingBerth(s))
   const denied = localStation && stationIssue(s)
-  const rangeLine = wharf
+  const rangeLine = salvage ? '外缘 ' + dist(e.distance) + ' · ' +
+    (salvage.seconds ? salvage.label + ' ' + salvage.seconds + 's' : salvage.op === 'open' ? '可拾取' :
+      e.badge === '已拾空' ? '已拾空' : '拾取 ≤ 2.5 km')
+    : wharf
     ? '距引航标 ' + dist(e.distance) + ' · ' +
       (denied ? '不可停靠' : wharf.hull.capital ? '旗舰泊位' : '跨 ' + wharf.size)
     : portWorker(e) ? dist(e.distance) : gateInfo
@@ -2000,6 +2004,7 @@ function commands() {
       ? '站距从本舰回转范围外缘量至引航标，点击「同尺」查看坞口'
       : '站距从本舰中心量至引航标，点击「同尺」查看坞口'),
     e?.kind === 'beacon' && e.variant === 9182 && 'A 穿越三道货运环，V 切换七处镜头，点「栈桥」近看勤务车，R 返回本舰',
+    salvage?.why || salvage?.detail,
     portSignal(e, s.entities),
     gateInfo?.detail,
     legal?.note,
@@ -2018,7 +2023,7 @@ function commands() {
     if (!e.docked) {
       options.push(['approach', '接近', 'Q'], ['orbit', '环绕', 'W'])
       if (field) options.push(['hold', '保持', 'E'])
-      if (anchors.includes(e.kind)) options.push(['slip', '滑跃', 'S'])
+      if (slipAnchor(e)) options.push(['slip', '滑跃', 'S'])
       if (nearVerb(e)) {
         const berth = e.kind === 'habitat' && citadel(s, ticketOf(e))
         options.push([jobFor(e), berth ? '设施' : nearVerb(e), 'A', e.kind])
@@ -2029,7 +2034,7 @@ function commands() {
       } else if (e.kind === 'asteroid') options.push(['mine', '采矿', circuits.plan() ? '2' : 'F2'])
       else if (e.kind === 'flotsam' || (e.kind === 'wreck' && e.livery & 4))
         options.push(['salvage', e.kind === 'wreck' ? '查看残骸' : '打开货柜', 'A'])
-      else if (ruinNumber(e)) options.push(['salvage', '拾取', 'A', 'cargo'])
+      else if (salvage) options.push(['salvage', salvage.label, 'A', 'cargo', salvage.why])
       else if (e.kind === 'wreck') options.push(['salvage', '打捞', 'A'])
       else if (e.kind === 'echo') options.push(['recover', '解码', 'A', 'echo'])
       else if (e.kind === 'breach') options.push(['scan', '裂隙', 'X', 'breach'])
@@ -2086,7 +2091,8 @@ function commands() {
     options
       .map(([op, text, key, shape, blocked]) => {
         const name = text || '锁定目标'
-        const title = op === 'bayLookout' ? '近看值班栈桥 · 滚轮或双指缩放，拖动平移' :
+        const title = op === 'salvage' && salvage ? (salvage.why || salvage.detail) + ' [A]' :
+          op === 'bayLookout' ? '近看值班栈桥 · 滚轮或双指缩放，拖动平移' :
           blocked || (op === 'portScale' ? (e.kind === 'habitat' ? '本舰与设施' : '本舰与空间站') + '同尺对照 · 正交投影' : name + (key ? ' [' + key + ']' : ' · 距舰体 6,500 m 内') + (op === 'slip' ? ' · 距离至少 150 km，消耗 35 能量' : ''))
         return (
           '<button ' + (blocked ? 'disabled ' : '') + 'data-act="' +
@@ -2951,6 +2957,10 @@ function act(op, subject, offsetKM = 0) {
     const e = s.target()
     const ruin = ruinNumber(e)
     if (ruin) {
+      const order = ruinOrder(s.self, e)
+      if (order.why) return toast(order.why, false)
+      if (order.op === 'slip') return act('slip', null, 2)
+      if (order.op === 'approach') return act('approach')
       if (document.body.classList.contains('cinema')) act('hide')
       return charter.access(panel, 'stead', { yardTab: 'safety', ruin, focusPost: 0 })
     }
@@ -3030,7 +3040,7 @@ function act(op, subject, offsetKM = 0) {
     return toast('请先选择目标')
   if (s.self.action === 'slip' && !['repair', 'claim', 'mission'].includes(op))
     return toast('滑跃已经启动，抵达后才可改变航向', false)
-  if (op === 'slip' && !anchors.includes(s.target().kind))
+  if (op === 'slip' && !slipAnchor(s.target()))
     return toast('请选择空间站、星门、遗迹、裂隙或矿脉', false)
   if (op === 'slip') {
     const why = slipBlock(s.target(), s.self.energy, orbitOf(s))
@@ -3040,8 +3050,8 @@ function act(op, subject, offsetKM = 0) {
     ['attack', 'mine', 'hold', 'recover', 'salvage', 'orbit', 'stop', 'dock', 'approach', 'slip'].includes(op)
   )
     route.interrupt()
-  if (op === 'slip' && s.features?.rangeSlip && s.slipRange)
-    return send(op, flightCommand(s.scene.sector, { target: s.selected, rangeKm: s.slipRange }))
+  if (op === 'slip' && s.features?.rangeSlip && (offsetKM || s.slipRange))
+    return send(op, flightCommand(s.scene.sector, { target: s.selected, rangeKm: offsetKM || s.slipRange }))
   if ((op === 'orbit' || op === 'hold') && offsetKM)
     return send(op, flightCommand(s.scene.sector, { target: s.selected, value: offsetKM }))
   return send(op, { target: s.selected, ...(op === 'orbit' || op === 'hold' ? { value: s[op] } : {}) })

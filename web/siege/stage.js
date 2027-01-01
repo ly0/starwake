@@ -1,4 +1,3 @@
-import { singularity } from './singularity.js'
 import * as T from 'three'
 import { V, altar, portBreak, towerBreak } from './course.js'
 import { portExposure } from '../portflash.js'
@@ -20,8 +19,7 @@ export async function theatre(canvas, simple, reduced) {
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(46, 1, 0.014, 1900)
-  const core = singularity()
-  const glass = optics(renderer, scene, core)
+  const glass = optics(renderer, scene)
   const shadow = fleetShadows(renderer, scene)
   const rocks = orbitalFragments(scene)
   const guns = broadside(scene)
@@ -33,7 +31,7 @@ export async function theatre(canvas, simple, reduced) {
   const flare = portExposure(canvas)
   const portHit = complexes.cut.aim(portBreak)
   const firstLoss = Math.min(...Array.from(ships.values(), (ship) => ship.death))
-  const { play, followMissile } = choreography(guns, breakup, ships, core, complexes)
+  const { play, followMissile } = choreography(guns, breakup, ships, complexes)
   let quality,
     previous = -1
   const planet = V()
@@ -61,7 +59,6 @@ export async function theatre(canvas, simple, reduced) {
     const cut = dolly(camera, t, orbit, followMissile)
     if (t < previous || t - previous > 0.36) guns.start(null, t)
     previous = t
-    core.update(camera, t)
     complexes.update(t, renderer, camera, quality)
     fleet.pose(t, camera, simple)
     guns.start(camera, t, 'siege')

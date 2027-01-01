@@ -1,5 +1,5 @@
 import { ordnance } from '../concussion.js'
-import { cutStart, portBreak, towerBreak, span, coreFlight } from './course.js'
+import { cutStart, portBreak, towerBreak, span, cruiseFlight, cruiseInterval } from './course.js'
 
 // Exhibition cues are driven by the same playhead as the visible contacts.
 // No combat state is consulted and a seek never replays the skipped cues.
@@ -37,9 +37,11 @@ hit(84.6, 'salvo', 0.45, 0.24, 0.57)
 hit(92.1, 'ray', 0.2, 0.36, 0.72)
 hit(94, 'salvo', 0.52, 0.56, 0.52)
 for (let i = 0; i < 5; i++) hit(95.2 + i * 0.531, 'break', 0.27, 0.4 - 0.21 * i, 1.34 - 0.12 * i, 7)
-hit(105.53, 'ray', 0.25, -0.18, 0.47)
-hit(108.52, 'ray', 0.33, 0, 0.53)
-hit(towerBreak - coreFlight, 'ray', 0.74, -0.54, 0.47)
+for (let i = 0; i < 3; i++) {
+  const contact = towerBreak - (2 - i) * cruiseInterval
+  hit(contact - cruiseFlight, 'salvo', 0.47, -0.34 + i * 0.27, 0.62)
+  if (i < 2) hit(contact, 'break', 0.31, 0.29, 0.74)
+}
 hit(towerBreak, 'break', 0.73, 0.32, 0.53)
 cues.sort((a, b) => a.at - b.at)
 

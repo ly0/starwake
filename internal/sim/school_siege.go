@@ -28,10 +28,12 @@ func (r *harborClass) enterSiege() error {
 		return err
 	}
 
-	const hull, weapon = 199, 7651
+	const hull, launcher, round, device = 199, 7847, 8006, 7651
+	const banks, rounds = 3, 2
 	p := r.passengers[1]
-	fuel, units, _ := p.systemBill(product(weapon), 0)
-	if err := r.buildWatch(1, 5334, 0, "晨星集结港", []int{5406}, stockpile{}, stockpile{weapon: 1, fuel: units * 2}); err != nil {
+	fuel, units, _ := p.systemBill(product(device), 0)
+	stock := stockpile{launcher: banks, round: banks * rounds, device: 1, fuel: units}
+	if err := r.buildWatch(1, 5334, 0, "晨星集结港", []int{5406}, stockpile{}, stock); err != nil {
 		return err
 	}
 	if err := r.moorWatch(1); err != nil {
@@ -42,10 +44,24 @@ func (r *harborClass) enterSiege() error {
 	if p.Active != hull {
 		return fmt.Errorf("titan boarding: %v", p.notices)
 	}
-	if _, err := r.order(1, weapon, workRequest{Page: "systems", Ticket: p.Citadel, Action: "rackMount", Mode: "vault", Slot: 0}); err != nil {
-		return err
+	// F1–F3 are real missile magazines. The independent F4 projector
+	// remains available against capital ships, never against the tower.
+	for slot, weapon := range []int{launcher, launcher, launcher, device} {
+		if _, err := r.order(1, weapon, workRequest{Page: "systems", Ticket: p.Citadel, Action: "rackMount", Mode: "vault", Slot: slot}); err != nil {
+			return err
+		}
+		if slot < banks {
+			if _, err := r.order(1, round, workRequest{Action: "yardTake", Ticket: p.Citadel, Count: rounds}); err != nil {
+				return err
+			}
+			r.Command(p.ID, Command{Op: "gunFeed", Mode: "load", Origin: p.sector + 1, Item: p.grid.info.Orbit,
+				Value: hull, Ref: p.Equipment.Order, Slot: slot, Charge: round})
+			if load := p.magazine(slot); load.ID != round || load.Units != rounds {
+				return fmt.Errorf("titan launcher %d: %v", slot, p.notices)
+			}
+		}
 	}
-	for left := units * 2; left > 0; {
+	for left := units; left > 0; {
 		n := min(10000, left)
 		if _, err := r.order(1, fuel, workRequest{Action: "yardTake", Ticket: p.Citadel, Count: n}); err != nil {
 			return err
@@ -56,12 +72,12 @@ func (r *harborClass) enterSiege() error {
 		return err
 	}
 	x := r.hub.Yards[r.syllabus.Stops[0].Fort]
-	// The exercise starts outside the defender's envelope with a clear
-	// nose-on firing solution. No contact or fire order is issued here.
+	// Leave room for a normal local warp to the wreck. No flight,
+	// target lock or fire order is issued here.
 	vec := axis3{.155, -1, .102}.direction()
-	r.launch(1, x.ID, vec.mul(x.rim()+p.ship.rim()+94))
+	r.launch(1, x.ID, vec.mul(x.rim()+p.ship.rim()+slipMinKM+5))
 	p.face = initialHeading.turned(vec.mul(-1))
-	if p.Docked || p.grid != r.passengers[0].grid || p.systemAt(0) != product(weapon) || p.sheltered() {
+	if p.Docked || p.grid != r.passengers[0].grid || p.systemAt(0) != product(launcher) || p.systemAt(3) != product(device) || p.sheltered() {
 		return fmt.Errorf("titan departure: %v", p.notices)
 	}
 	return nil

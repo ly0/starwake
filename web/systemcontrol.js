@@ -86,7 +86,7 @@ function direction(s,v,a,d,u){
         html+=pads(tab('link',t?'解除锁定':'锁定目标',{id:target,unlock:!!t},'small'),`<small>${lockOK?'已锁定':t?.waiting?'等待进入锁定距离':t?.left?'剩余 '+sec(t.left):'需要稳定锁定'}</small>`)
         if(!lockOK)why=why||'完成锁定后可启动'
       }
-      if(a.role==='daystar' && aim && u?.siege){
+      if(battery(a) && aim && u?.siege){
         const x=u.siege
         if(x.banner)html+=pair('驻防军团',esc(x.banner))
         if(x.left&&lockOK)html+=pair(x.layer+'剩余',num(x.left))
@@ -153,8 +153,8 @@ export function plan(s,v,k,pulse,heated=false){
   const packet=gun&&item(s,args.charge)
   const bill=[packet&&!generator(a)&&!crystal(packet)?packet.name+' × 1':'',need?dots(need)+' GJ':'',burn?item(s,fuel)?.name+' × '+num(burn):''].filter(Boolean).join('、')
   const posture=a.role==='mandate'?u?.link?.intent||'':''
-  const side=a.role==='daystar'&&u?.siege?
-    (u.siege.banner||'XL 驻港城塞')+' · '+u.siege.layer+'剩余 '+num(u.siege.left)+'，所有攻击共用每秒 '+num(u.siege.rate)+' 点上限。':
+  const side=battery(a)&&u?.siege?
+    (u.siege.banner||'驻港设施')+' · '+u.siege.layer+'剩余 '+num(u.siege.left)+'，所有攻击共用每秒 '+num(u.siege.rate)+' 点上限。':
     posture.startsWith('guard-')?'本盟防守，收复指挥权。':posture.startsWith('attack-')?'以进攻方接入。即使是友军，外盟接入也会削弱守方。':''
   const body=[side,summary+(bill?'。每轮消耗 '+bill:'')+'。',generator(a)||coil(a)?fieldConfirm(a,u,heated):useText(a,u),ring(a)?ringCaution(a,u?.ring,heated):args.mode?riskText(args.mode)+'，可能引来执法舰队或其他驾驶员的攻击。':''].join(' ')
   return {a,slot,u,r,d,why,args,warn,body,aim,course,dose,fuel,burn}
@@ -184,7 +184,7 @@ export function control(s,v,b,k){
   const {u,r,why,aim,course,dose,fuel,burn}=plan(s,v,k,1)
   const run=r?.id===a.id&&installed?r:null
   const step=(pulse,text,cls,heated=false)=>tab('fire',text,{pulse,id:a.id,slot,revision:m.revision,
-    ...(generator(a)?{heated,target:aim.data.target,charge:u?.gun?.id||0,price:u?.gun?.units||0,mode:aim.data.mode}:ring(a)?{heated,scope:scopeCheck(u?.ring)}:tube(a)||a.role==='sphereBay'?{charge:u?.gun?.id||0,price:u?.gun?.units||0}:a.role==='daystar'?{target:aim.data.target,mode:aim.data.mode,banner:u?.siege?.banner||''}:a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode}: {})},cls,why)
+    ...(generator(a)?{heated,target:aim.data.target,charge:u?.gun?.id||0,price:u?.gun?.units||0,mode:aim.data.mode}:ring(a)?{heated,scope:scopeCheck(u?.ring)}:tube(a)||a.role==='sphereBay'?{charge:u?.gun?.id||0,price:u?.gun?.units||0}:a.role==='daystar'?{target:aim.data.target,mode:aim.data.mode}:a.role==='mandate'?{target:aim.data.target,intent:u?.link?.intent||''}:battery(a)?{target:aim.data.target,charge:u?.gun?.id||0,mode:aim.data.mode,banner:u?.siege?.banner||''}: {})},cls,why)
   const mag=chamberDevice(a)?magazine(s,v,b,k):null
   const ops=()=>{
     if(!installed)return note('选择空槽安装，或从左侧点选已装配的设备。')
@@ -266,7 +266,7 @@ export function controlAction(op,x,c,k){
   const matches=()=>a.role==='daystar'?(()=>{
     const next=plan(s,v,k,1)
     return !next.why&&!next.r&&s.selected===x.target&&p.args.target===x.target&&next.args.target===x.target&&
-      next.args.mode===x.mode&&(next.u.siege?.banner||'')===x.banner
+      next.args.mode===x.mode
   })():generator(a)?(()=>{
     const next=plan(s,v,k,x.pulse,x.heated)
     return !next.why&&!next.r&&next.args.charge===x.charge&&next.args.price===x.price&&next.args.target===x.target&&next.args.mode===x.mode&&(!x.charge||s.selected===x.target)
@@ -274,6 +274,7 @@ export function controlAction(op,x,c,k){
     (x.target===s.selected&&p.args.target===x.target&&String(x.intent||'')===(p.args.note||'')&&String(x.intent||'')===(readUnit(s,slot)?.link?.intent||'')&&readings(s)?.target===x.target&&readings(s).locked&&
       s.self.sensors?.tracks?.some(t=>t.id===x.target&&!t.left&&!t.waiting)&&!readUnit(s,slot)?.block):!battery(a)||(x.target===s.selected&&p.args.target===x.target&&
     x.charge===readUnit(s,slot)?.gun?.id&&x.mode===(readings(s)?.strike||'')&&
+    !readUnit(s,slot)?.block&&(readUnit(s,slot)?.siege?.banner||'')===x.banner&&
     readings(s)?.target===x.target&&readings(s).locked&&permits(s,x.mode))
   const launch=()=>{
     if(!matches())return toast(ring(a)?'波及范围、电容或安全许可已变化，请重新核对':a.role==='mandate'?'接管目标或锁定状态已改变，请重新核对':'弹药、目标或安全许可已改变，请重新核对',false)
@@ -281,7 +282,7 @@ export function controlAction(op,x,c,k){
     const sent=send('systemCycle',p.args)
     v.lastSystems=0
     if(v.fields)delete v.fields.zoneRisk
-    if(sent!==false&&a.role==='daystar'&&p.u?.siege)c.close?.()
+    if(sent!==false&&battery(a)&&p.u?.siege)c.close?.()
   }
   if(p.warn)return confirmCycle(s,p,confirm,launch,generator(a)?(x.heated?'超载':'启动')+(x.pulse===2?'并重复':'一轮'):ring(a)?(x.heated?'确认超载':'确认释放')+(x.pulse===2?'并重复':'一次'):x.pulse===2?'开始循环':'确认启动')
   launch()

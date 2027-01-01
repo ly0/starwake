@@ -8,6 +8,8 @@ export const ruinNumber = e =>
   e?.kind === 'wreck' && hasDock(e.variant) && /^ruin-[1-9a-f][0-9a-f]*$/.test(e.id)
     ? parseInt(e.id.slice(5), 16)
     : 0
+export const ruinReach = 2.5
+export const inRuinRange = e => e?.distance <= ruinReach
 export function berthType(x) {
   const id = x?.variant ?? x?.item
   return id >= 5341 && id <= 5343 ? 'works' :

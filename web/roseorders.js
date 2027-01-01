@@ -4,10 +4,10 @@ import { coolingBerth } from './berthwatch.js'
 import { fieldSubject } from './fieldmenu.js'
 import { missionTarget } from './designation.js'
 import { targetTag } from './sortietags.js'
-import { anchors } from './ui.js'
+import { slipAnchor } from './ui.js'
 import { dist, kinds } from './icons.js'
 import { flightCommand, rim } from './spatial.js'
-import { slipBlock, maxArrivalKM, gateReadout } from './flightbounds.js'
+import { ruinOrder, slipBlock, maxArrivalKM, gateReadout } from './flightbounds.js'
 import { orbitOf, foldCost, needsCharge, bearingName, underway } from './astrometry.js'
 import { stars, stationName } from './galaxy.js'
 import { finalApproach } from './approachplan.js'
@@ -168,7 +168,10 @@ function primary(s, e) {
       )
     case 'flotsam':return option('salvage','取货','flotsam','检查漂浮货柜与归属')
     case 'wreck':
-      if (ruinNumber(e)) return option('salvage', '拾取', 'cargo', '查看这座废墟留在现场的物资')
+      if (ruinNumber(e)) {
+        const order = ruinOrder(s.self, e)
+        return option('salvage', order.label, 'cargo', order.detail || order.why, order.why)
+      }
       if(e.livery&4)return option('salvage','回收','wreck','检查货物与高槽打捞器')
       return option('salvage', '打捞', 'wreck', '接近并打捞残骸')
     case 'echo':
@@ -194,7 +197,7 @@ function primary(s, e) {
 }
 
 function localOrders(s, e, targets, view, primaryGroup) {
-  const supported = anchors.includes(e.kind)
+  const supported = slipAnchor(e)
   const noSlip = supported ? slipBlock(e, s.self.energy, orbitOf(s)) : '请选固定航标或矿脉'
   const sensor = targets.track(e.id)
   const lock = sensor ? (sensor.left || sensor.waiting ? '取消锁定' : '解锁') : '锁定'

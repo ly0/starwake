@@ -208,8 +208,8 @@ for(const group of [false,true])await scene(group?'liftGroup':'industryBridge',a
   else assert.equal(await a.read(()=>messages.scene.sector.id),1)
 })
 
-for(const [stage,id,lock] of [['launchBeam',7652,false],['launchStar',7648,true],['releaseLock',7648,true],['launchSweep',7656,false],['launchCone',7660,false],['lance',7644,false],['pulse',7665,false],['relay',7639,true]])await scene(stage,async(a,seed,pilot,companion)=>{
-  const see=['releaseLock','launchStar','launchCone','launchSweep','launchBeam'].includes(stage)
+for(const [stage,id,lock] of [['launchBeam',7652,false],['launchStar',7648,true],['launchKinetic',7651,true],['releaseLock',7648,true],['launchSweep',7656,false],['launchCone',7660,false],['lance',7644,false],['pulse',7665,false],['relay',7639,true]])await scene(stage,async(a,seed,pilot,companion)=>{
+  const see=['releaseLock','launchStar','launchKinetic','launchCone','launchSweep','launchBeam'].includes(stage)
   const peer=see?await charter(pilot,1,1440,900):null
   const enemy=peer?null:await companion(1)
   await show(a)
@@ -251,6 +251,11 @@ for(const [stage,id,lock] of [['launchBeam',7652,false],['launchStar',7648,true]
   await a.close()
   await a.wait(k=>messages.scene.hazards?.some(x=>x.weapon===k&&x.delay>0),id)
   await a.wait(()=>document.querySelector('#world')?.dataset.salvo==='warning'&&document.querySelector('#firing-zone:not([hidden])[data-risk=own]'))
+  const targeted=stage==='launchStar'||stage==='launchKinetic'
+  if(targeted){
+    await a.wait(()=>document.querySelector('#world')?.dataset.daystar==='charge')
+    assert.equal(await a.p.evaluate(k=>messages.scene.hazards.find(x=>x.weapon===k)?.mark,id),target)
+  }
   await a.snapshot(stage+'-warning')
   if(peer){
     await peer.wait(s=>document.querySelector('#firing-zone:not([hidden])')?.dataset.risk===s,lock?'target':'inside')
@@ -273,9 +278,10 @@ for(const [stage,id,lock] of [['launchBeam',7652,false],['launchStar',7648,true]
   await a.wait(k=>messages.self.systems.runs?.some(x=>x.id===k&&!x.delay),id,24000)
   await a.wait(k=>messages.scene.effects?.some(e=>e.burst?.weapon===k),id)
   await a.wait(()=>['active','release'].includes(document.querySelector('#world').dataset.salvo))
+  if(targeted)await a.wait(()=>document.querySelector('#world')?.dataset.daystar==='release')
   await a.snapshot(stage+'-impact')
   if(peer)await peer.snapshot(stage+'-struck')
-  if(stage==='launchStar')await peer.wait(()=>messages.self.class===214)
+  if(targeted)await peer.wait(()=>messages.self.class===214)
   if(stage==='pulse')assert(enemy.self.systems?.buffs?.some(f=>f.id===id))
 })
 

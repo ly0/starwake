@@ -24,9 +24,11 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
       <p></p>
       <dl>
         <div><dt>目标防线</dt><dd></dd></div><div><dt>全舰队承伤上限</dt><dd></dd></div>
-        <div><dt>同位素消耗</dt><dd></dd></div><div><dt>电容消耗</dt><dd></dd></div>
+        <div><dt>本轮用弹</dt><dd></dd></div><div><dt>预计飞行时间</dt><dd></dd></div>
       </dl>
       <aside></aside>
+      <label hidden><input type="checkbox" checked><span id="salvo-label"></span></label>
+      <label><input id="flash-setting" type="checkbox">摧毁时全屏闪光</label>
       <output role="status"></output>
     </section>
     <footer><button type="button">取消</button><button type="button" disabled>核对目标中</button></footer>`
@@ -34,6 +36,11 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
   const text = (node, value) => {
     if (node.textContent !== value) node.textContent = value
   }
+  const salvo = find('label')
+  const linked = salvo.querySelector('input')
+  const flash = find('#flash-setting')
+  flash.checked = s.portFlash ?? !matchMedia('(prefers-reduced-motion: reduce)').matches
+  flash.onchange = () => { s.portFlash = flash.checked }
   const rows = dialog.querySelectorAll('dd')
   const fire = find('footer button:last-child')
   const cancel = () => dialog.close()
@@ -78,53 +85,52 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
     const track = s.self.sensors?.tracks?.find((v) => v.id === target)
     const tower = u?.siege
     const needLock = live && tower && !u.block && !track
-    const fuel = item(s, p?.fuel)
+    const gun = u?.gun
+    const ammo = item(s, gun?.id)
+    // A bank is a set of independent, ordinary one-cycle orders. A busy,
+    // offline or differently loaded slot cannot silently join the salvo.
+    const group = [p]
+    if (gun?.units && tower) {
+      for (const other of d.slots) {
+        if (other.slot === slot || other.unit !== a.id || other.offline || other.block ||
+            other.gun?.id !== gun.id || !other.gun.units || at(s, other.slot) ||
+            carried(s, ship)[other.slot] !== a.id) continue
+        const next = plan(s, { fields: {} }, { ...fitting, slot: other.slot }, 1)
+        if (next.args.target === target && next.args.mode === p.args.mode && !next.r &&
+            next.u?.siege && !next.why) group.push(next)
+      }
+    }
+    salvo.hidden = group.length < 2
+    text(find('#salvo-label'), '同型齐射　' + group.map((q) => hotkey(q?.slot ?? slot)).join(' · '))
+    const orders = linked.checked ? group : [p]
     text(find('header span'), hotkey(slot) + '　/　' + a.name)
     text(find('h2'), e.name)
     text(find('strong'), dots(e.distance, 1) + ' km')
     text(find('p'), tower?.banner || '驻港设施')
-    text(
-      rows[0],
-      tower?.left && track && !track.left && !track.waiting ? tower.layer + ' ' + num(tower.left) : '—',
-    )
+    text(rows[0], tower?.left && track && !track.left && !track.waiting ? tower.layer + ' ' + num(tower.left) : '—')
     text(rows[1], tower?.rate ? num(tower.rate) + ' / 秒' : '—')
-    text(rows[2], fuel ? fuel.name + ' × ' + num(p.burn) : '—')
-    text(rows[3], u?.draw ? num(u.draw) + ' GJ' : '—')
-    const flags = a.flight?.flags
-    text(
-      find('aside'),
-      '蓄能 ' +
-        flags.damageDelayDuration / 1000 +
-        ' 秒，舰体固定 ' +
-        flags.doomsdayImmobilityDuration / 1000 +
-        ' 秒。失锁会中断攻击，燃料不退。' +
-        '启动后 ' +
-        flags.doomsdayNoJumpOrCloakDuration / 1000 +
-        ' 秒内无法跳跃或隐形。',
-    )
+    text(rows[2], ammo ? ammo.name + ' × ' + orders.length : '未装填')
+    const time = gun?.target?.time
+    text(rows[3], time ? dots(time, 1) + ' 秒' : '—')
+    text(find('aside'), '导弹离舰后可解除锁定。目标进入强化或弹头被拦截时，弹药仍会消耗。')
     const reason = !live
       ? '正在核对交战许可'
-      : u?.block ||
-        (!tower ? '请选定敌方 XL 驻港城塞' : track?.left ? '正在锁定 · ' + sec(track.left) : p.why)
-    text(
-      find('output'),
-      reason ||
-        (p.args.mode ? riskText(p.args.mode) + ' · 将产生交战标记' : '锁定稳定 · 与其他攻击共享承伤上限'),
-    )
+      : u?.block || (!tower ? '请重新选择驻港设施' : track?.left ? '正在锁定 · ' + sec(track.left)
+        : p.why || (!time ? '超出导弹射程，请先接近' : ''))
+    const salvoDamage = gun?.volley?.reduce((n, x) => n + x, 0) * (gun?.target?.applied || 0)
+    const forecast = '预计伤害 ' + num(Math.min(tower?.left || Infinity, tower?.rate || Infinity, Math.round(salvoDamage) * orders.length)) + ' 点 · 共享承伤上限'
+    text(find('output'), reason || (p.args.mode ? riskText(p.args.mode) + ' · 将产生交战标记' : forecast))
     find('output').classList.toggle('warning', !!(reason || p?.args.mode))
     fire.disabled = !!reason && !needLock
     text(fire, needLock ? '锁定目标' : track?.left ? '锁定中' : '确认开火')
-    approved = fire.disabled
-      ? null
-      : needLock
-        ? 'lock'
-        : JSON.stringify([p.args, tower.banner, p.burn, u.draw])
-    return p
+    approved = fire.disabled ? null : needLock ? 'lock' : JSON.stringify([orders.map((q) => q.args), tower.banner])
+    return orders
   }
+  linked.onchange = update
   fire.onclick = () => {
     const consent = approved
-    const p = update()
-    if (!p || !consent || consent !== approved) return
+    const orders = update()
+    if (!orders || !consent || consent !== approved) return
     if (consent === 'lock') {
       // Do not leave focus on a button about to change into "fire".
       find('footer button').focus({ preventScroll: true })
@@ -134,9 +140,12 @@ export function reviewCitadel(s, slot, a, { send, act, toast, invalidTarget }) {
       requestAt = -Infinity
       return
     }
-    if (p.why || p.r || p.args.target !== target || !p.u.siege?.left) return
+    if (orders.some((p) => p.why || p.r || p.args.target !== target || !p.u.siege?.left)) return
     fire.disabled = true
-    if (send('systemCycle', p.args)) cancel()
+    for (const order of orders) {
+      if (!send('systemCycle', order.args)) break
+    }
+    cancel()
   }
   find('header button').onclick = find('footer button').onclick = cancel
   dialog.addEventListener('keydown', (e) => {

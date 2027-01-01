@@ -9,6 +9,7 @@ import (
 // these by value with delayed ordnance so an intervening order to another
 // slot or a change of target cannot relabel a projectile in flight.
 type fireSolution struct {
+	siege        *siegeLock
 	unit, charge int
 	pilot        string
 	to           string

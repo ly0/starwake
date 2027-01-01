@@ -349,7 +349,9 @@ export function pointOnHull(fx, body, art, outward, length, origin, out, axis) {
     bearing.copy(outward).applyQuaternion(orientation.copy(body.quaternion).invert())
     if (bearing.lengthSq() < 0.001) bearing.set(0, 1, 0)
     else bearing.normalize()
-    const contact = origin ? surface.muzzle(bearing, fx.bank) : surface.strike(bearing, fx.seq)
+    // A burst carries the same key from its warning through discharge.
+    // Ordinary impact receipts carry a sequence number instead.
+    const contact = origin ? surface.muzzle(bearing, fx.bank) : surface.strike(bearing, fx.seq ?? fx.key)
     placement = track[slot] = { surface, contact }
   }
   const { normal, point } = placement.contact

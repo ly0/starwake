@@ -246,7 +246,7 @@ function position(out, e, field = false, design) {
   return out
 }
 
-export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () => {}, onSeatChange = () => {}) {
+export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () => {}, onSeatChange = () => {}, portLight = portExposure(canvas)) {
   const pass = orbitalPass()
   const boom = followBoom()
   const sightPoint = new T.Vector3()
@@ -416,7 +416,6 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
   const drawPulses = pulses(scene, prepare, canvas)
   const siteSignals = operationEffects(scene,canvas)
   const breakup = breakLight(scene, canvas, prepare, loseCitadel)
-  const portLight = portExposure(canvas)
   const nets = netGlass(scene)
   const fuzes = bombFlight(scene,canvas)
   const dropCamera = trajectoryView(canvas)
@@ -2909,7 +2908,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     // Keep the live shell in front until the last round reaches its plate.
     // Never hide an authoritative wreck for late arrivals or after a camera reset.
     for (const b of s.ruptures || []) {
-      if (!b.ruin || !b.fall || reduced.matches || s.saver || t >= b.ignite + revealAt) continue
+      if (!b.ruin || !b.fall || t >= b.ignite + revealAt) continue
       const remnant = actors.get(b.wreck)
       if (remnant) remnant.obj.visible = false
     }
@@ -2994,7 +2993,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
       if (guest) guest.visible = true
       relief.release()
     }
-    portLight.battle(renderer, cam, s, t, reduced.matches || s.saver || crossing || inside || plate || guideLens?.active?.() || m.docked)
+    const allowFlash = s.portFlash ?? !reduced.matches
+    portLight.battle(renderer, cam, s, t, !allowFlash || crossing || inside || plate || guideLens?.active?.() || m.docked)
     gridMesh?.hide()
     hullGuide.hide()
     for (const p of points) {

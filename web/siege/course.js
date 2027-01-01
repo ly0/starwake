@@ -23,7 +23,8 @@ export function structureTime(t, impact) {
   if (t < impact + revealAt) return Math.min(t, impact)
   return impact + (impact === portBreak ? 8.6 : 18.75)
 }
-export const coreFlight = 1.56
+export const cruiseFlight = 9.34
+export const cruiseInterval = 0.39
 export const span = 132
 export const smooth = MathUtils.smoothstep
 export function dice(n) {
@@ -50,8 +51,8 @@ export const reels = [
     101,
     'citadel',
     '天堡陷落',
-    '定向末日',
-    '暗核击穿连桥。白光退去，舰队从天垒的废墟前驶过。',
+    '超大型巡航导弹',
+    '泰坦从三座弹舱依次发射巡航导弹。最后一枚击中连桥，白光退去后留下天垒废墟。',
   ],
 ]
 // J stops at a representative point within the selected chapter.
