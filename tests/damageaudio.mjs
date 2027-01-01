@@ -41,7 +41,7 @@ await game(
           tail,
         }
       }
-      async function render(name, repeat = false, effects = 1) {
+      async function render(name, repeat = false, effects = 1, layer) {
         const hz = 32000,
           ctx = new OfflineAudioContext(2, Math.ceil(hz * 5), hz)
         const audio = synth(ctx, false)
@@ -59,8 +59,8 @@ await game(
         audio.update(idle, false)
         audio.volume(0, effects)
         if (name) {
-          audio.cue(name)
-          if (repeat) for (let i = 0; i < 16; i++) audio.cue(name)
+          audio.cue(name, layer)
+          if (repeat) for (let i = 0; i < 16; i++) audio.cue(name, layer)
         }
         return rates((await ctx.startRendering()).getChannelData(0), hz)
       }
@@ -68,11 +68,22 @@ await game(
       for (const tone of voices) result.push({ tone, ...(await render(tone)) })
       return {
         result,
+        general: [await render('bridgeAlarm', false, 1, 1), await render('bridgeAlarm', false, 1, 2)],
+        hornsOff: await render('bridgeAlarm', false, 0, 2),
         baseline: await render(''),
         muted: await render(voices[2], false, 0),
         repeat: await render(voices[0], true),
       }
     })
+    assert(report.hornsOff.peak < 0.000001)
+    const [armor, frame] = report.general
+    for (const horn of report.general) {
+      assert(horn.peak > 0.01 && horn.peak < 0.24, JSON.stringify(horn))
+      assert(horn.tail < 1e-6)
+    }
+    assert(armor.energy95 > frame.energy95 + 0.21)
+    assert(armor.crossings !== frame.crossings)
+    console.log('PASS different armor and frame klaxons, bounded tails and silent effects', report.general)
     assert(report.baseline.peak < 0.000001)
     assert(report.muted.peak < 0.000001)
     assert.equal(new Set(report.result.map((x) => x.crossings)).size, 4)

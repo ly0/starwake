@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { stampGLSL, workStamps } from './watchmarks.js'
 import { poseGLSL, shadowGLSL } from './watchshadow.js'
+import { casualtyGLSL } from './cabinheat.js'
 import { finishGLSL } from './bridgefinish.js'
 
 // The room is in ship space. Keep the light vectors in this frame as
@@ -66,6 +67,7 @@ varying float variation;
 uniform float time;
 uniform vec3 solar, irradiance;
 uniform float span,action;
+${casualtyGLSL}
 uniform int wellCount;
 uniform vec4 well[3];
 uniform vec3 lumen[3];
@@ -285,10 +287,32 @@ void main(){
       if(variation>.783 && role!=1.)outLight=mix(outLight,outLight.bgr*vec3(1.12,.724,.28),.66);
       outLight+=vec3(.38,.088,.012)*action*step(.614,variation);
     #endif
+    if(casualty.x>.001){
+      // Stable faults per workstation. A surviving panel has a hot
+      // alarm strip. A failed one can only hold a decaying scan line.
+      float circuit=fract(variation*17.38+floor(role)*.173);
+      float band=step(.88,fract(localPos.y*4.3+.21));
+      outLight+=vec3(.76,.042,.003)*casualty.z*band;
+      float failure=smoothstep(.0,.34,casualty.y-.76*circuit);
+      if(circuit>.75)failure=0.;
+      float line=fract(localPos.y*1.8+incidentClock*.62+variation);
+      float arc=exp2(-644.*abs(line-.4))*step(.47,circuit);
+      vec3 glow=vec3(.007,.011,.015)+vec3(.12,.044,.014)*arc;
+      outLight=mix(outLight,glow,failure);
+    }
   }else if(tag>1.5){
     float pulse=tag<2.5?1.:.35+.65*smoothstep(.16,.25,fract(variation*17.+time*.42));
     outLight=paint*1.33*pulse;
     if(paint.r>paint.b && tag>2.5)outLight+=action*vec3(.64,.072,.007);
+    if(casualty.x>.001){
+      vec3 signal=vec3(1.36,.046,.004)*(.19+casualty.z);
+      #ifdef CASTING
+        outLight*=1.-.978*casualty.y*step(.28,variation);
+        outLight=mix(outLight,signal,casualty.x*step(.75,variation));
+      #else
+        outLight=mix(outLight,signal,casualty.x);
+      #endif
+    }
   }else{
     float grain=noiseAt(.19*p);
     float wear=noiseAt(p*vec3(.408,2.26,.472));
@@ -455,6 +479,12 @@ void main(){
     }
     light*=mix(1.,.699,smoothstep(2.6,9.2,abs(p.x)));
     light*=mix(.673,1.,smoothstep(-.813,.17,n.y));
+    if(casualty.x+casualty.w>.0001){
+      light*=1.-.29*casualty.x-.422*casualty.y;
+      vec3 spill=distressLight(p,n,v,.34+gloss);
+      light+=spill*(base*1.12+.056+reflectance*.41);
+      light+=casualty.w*mix(vec3(.005,.026,.054),vec3(.16,.062,.021),casualty.x);
+    }
     outLight=light/(1.+light*.684);
   }
   float haze=smoothstep(3.1,39.,d);

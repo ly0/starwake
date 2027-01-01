@@ -450,6 +450,11 @@ export function damageDesk(s, { audio, battle, line, panel, toast }) {
     observe,
     key,
     disconnect,
+    general(layer) {
+      if (!layer) audio.cue('bridgeClear')
+      else if (!silent() && alarms[layer].enabled && !document.hidden)
+        audio.cue('bridgeAlarm', layer)
+    },
     updateSound,
     settings() {
       panel.close()

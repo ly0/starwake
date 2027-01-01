@@ -2650,6 +2650,7 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     if (seat) {
       if (!guest) ship.visible = false
       const offset = s.throttle?.shift(w, h, w * 0.5, h * 0.5) || 0
+      seat.receive(s, flagReport, actors, guest || ship, t, reduced.matches)
       seat.apply(cam, guest || ship, guest || reduced.matches ? 0 : bank, w, h, offset)
       forward.copy(seat.axis)
     }

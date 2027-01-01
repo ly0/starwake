@@ -97,6 +97,7 @@ export function startScene(s, select, move, tacticalSpace, sensors) {
   let gl, helm, consoleClick = false
   let boardingLift = ''
   function seatChange(seat) {
+    if (helm?.shock?.stage && !helm.guest) s.damageDesk?.general?.(0)
     helm = seat
     consoleClick = false
     touches.clear()

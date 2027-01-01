@@ -78,9 +78,9 @@ export function deckContact(plan, people, poses) {
 // Scattering is confined to a truncated cone under each working lamp.
 // Ray-march only the tiny projected volume. The depth test keeps nearby
 // cabin structure opaque. There is no translucent fullscreen overlay.
-export function watchBeams(plan, time, rough) {
+export function watchBeams(plan, time, rough, casualty) {
   const material = new T.ShaderMaterial({
-    uniforms: { time, rough: { value: rough } },
+    uniforms: { time, rough: { value: rough }, casualty },
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -97,6 +97,7 @@ export function watchBeams(plan, time, rough) {
     }`,
     fragmentShader: `
     uniform float time;
+    uniform vec4 casualty;
     uniform highp sampler3D rough;
     varying vec3 p,delta,energy,at;
     void main(){
@@ -112,7 +113,8 @@ export function watchBeams(plan, time, rough) {
         ray+=dir*clamp(radius*.37,.018,.179);
       }
       float dust=texture(rough,at*.235+vec3(.021*time,.007*time,0.)).r;
-      gl_FragColor=vec4(energy,beam*(.012+.021*dust));
+      vec3 light=mix(energy,vec3(1.,.038,.004)*(.43+1.8*casualty.z),casualty.x);
+      gl_FragColor=vec4(light,beam*(.012+.021*dust));
     }`,
   })
   const layer = new T.InstancedMesh(

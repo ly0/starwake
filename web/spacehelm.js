@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { deckShock } from './deckshock.js'
 import { hullAxes } from './hullaxes.js'
 
 const { clamp } = T.MathUtils
@@ -58,6 +59,10 @@ export function helmCamera(model, deck = 0, unitsPerHull = 10) {
   const attitude = new T.Euler(0, 0, 0, 'YZX')
   const angles = new T.Euler(0, 0, 0, 'YXZ')
   const head = new T.Quaternion()
+  const recoil = new T.Quaternion()
+  const kick = new T.Euler(0, 0, 0, 'YXZ')
+  const bearing = new T.Vector3()
+  const shock = deckShock()
   const axis = new T.Vector3()
   let panel
   // Half of the largest screen-corner slope, with a small bezel margin.
@@ -66,7 +71,18 @@ export function helmCamera(model, deck = 0, unitsPerHull = 10) {
   const lateral = deck ? 0.22 : 0.249
   const seat = {
     deck,
+    shock,
     axis,
+    receive(state, flag, actors, body, t, reduced) {
+      shock.sample(state, flag, t, reduced, (fx) => {
+        const from = actors.get(fx.source)?.obj
+        if (!from) return 0
+        // The bow is +X and starboard is +Z. The impact side follows
+        // the ship, even when the pilot is looking over a shoulder.
+        bearing.subVectors(from.position, body.position)
+        return bearing.applyQuaternion(recoil.copy(body.quaternion).invert()).normalize().z
+      })
+    },
     head,
     power: 1,
     screens: [],
@@ -102,6 +118,13 @@ export function helmCamera(model, deck = 0, unitsPerHull = 10) {
       ship.localToWorld(cam.position.copy(eye))
       attitude.set(bank, ship.rotation.y, ship.rotation.z)
       head.setFromEuler(angles)
+      if (shock.pitch || shock.roll || shock.yaw) {
+        // Keep both projections on the same axis. Reduce the excursion
+        // while reading, without modifying the requested head angles.
+        const gain = (panel ? 0.32 : 1) / Math.max(1, seat.power)
+        kick.set(shock.pitch * gain, shock.yaw * gain, shock.roll * (panel ? 0.35 : 1))
+        head.premultiply(recoil.setFromEuler(kick))
+      }
       cam.quaternion.setFromEuler(attitude).multiply(bow).multiply(head)
       cam.up.set(0, 1, 0).applyQuaternion(cam.quaternion)
       const room = seat.room

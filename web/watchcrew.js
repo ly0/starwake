@@ -245,7 +245,7 @@ function animator(pixels) {
     q.setFromUnitVectors(forward, dir.set(x, y, z).normalize())
   }
 
-  return function animate(person, t, orderAt, shotAt, hitAt) {
+  return function animate(person, t, orderAt, shotAt, hitAt, alarm, emergency) {
     const { row, phase, seed, officer } = person
     base = 8 * parts * row
     const rest = officer ? standing : seated
@@ -254,12 +254,14 @@ function animator(pixels) {
     const delay = person.delay
     const call = pulse(t - orderAt - delay, 0.56, 1.65 + seed * 0.48, 0.73)
     const fire = pulse(t - shotAt - delay * 0.52, 0.22, 0.67, 0.78)
-    const brace = max(fire * 0.38, pulse(t - hitAt - delay * 0.26, 0.142, 0.22, 0.78))
+    const guard = (0.12 * alarm + 0.43 * emergency) * (0.93 + 0.14 * breath)
+    const brace = max(guard, fire * 0.38, pulse(t - hitAt - delay * 0.26, 0.142, 0.22, 0.78))
     const inspect = pulse(clock % 8.1, 0.69, 2.62, 0.73)
     const aside = pulse((clock + 2.17) % 6.8, 0.45, 1.68, 0.8)
     const radio = max(
       pulse((clock + 4.4) % 17.9, 0.59, 1.76, 0.62),
       (officer ? seed < 0.41 : seed > 0.86) ? call : 0,
+      officer && seed < 0.52 ? alarm * pulse(clock % 6.91, 0.64, 2.34, 0.83) : 0,
     )
     const point = officer
       ? max(pulse((clock + 8.75) % 15.3, 0.69, 1.67, 0.69), seed >= 0.54 && seed < 0.79 ? call : 0) *
@@ -419,7 +421,7 @@ export function watchCrew(stations) {
     shotAt = -Infinity,
     hitAt = -Infinity
   let frame, ship, ordered, wave, order, shield, fired, frozen
-  function update(state, t, quiet = false) {
+  function update(state, t, quiet = false, shock) {
     const scene = state.scene
     const battle = scene?.siege
     const reset = ship !== state.id || last > t || (frame != null && scene?.frame < frame) || frozen !== quiet
@@ -437,7 +439,7 @@ export function watchCrew(stations) {
           (ordered !== battle.ordered || wave !== battle.wave || order !== battle.order)
         )
           orderAt = t
-        if (state.self?.shield < shield && t - hitAt > 1.61) hitAt = t
+        if (!shock && state.self?.shield < shield && t - hitAt > 1.61) hitAt = t
       }
       for (const signal of scene?.signals || []) {
         if (signal.ship !== state.id || !signal.unit || signal.start <= fired || signal.start > scene.frame)
@@ -452,13 +454,17 @@ export function watchCrew(stations) {
       frame = scene?.frame
       ship = state.id
     }
+    // Once shields are gone a drop in shield HP can no longer trigger
+    // a brace. Use the actual contact, even between two radio updates.
+    if (!quiet && shock && shock.at > hitAt + (shock.strike ? 0.79 : 1.61) && t - shock.at < 0.33)
+      hitAt = shock.at
     if (quiet && frozen) return 0
     frozen = quiet
     last = t
     let changed = false
     for (const person of people) {
       if (!reset && person.next > t) continue
-      animate(person, quiet ? 0 : t, orderAt, shotAt, hitAt)
+      animate(person, quiet ? 0 : t, orderAt, shotAt, hitAt, shock?.alarm || 0, shock?.breach || 0)
       person.next = t + (state.saver ? 1 / 12 : person.near ? 0 : 1 / 22)
       changed = true
     }

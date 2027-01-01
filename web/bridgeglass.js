@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cabinHeat } from './cabinheat.js'
 import { bridgeFinish } from './bridgefinish.js'
 import { watchFloor } from './watchfloor.js'
 import { bridgeFire } from './battlelight.js'
@@ -278,7 +279,8 @@ export function bridgeGlass(tier = 0, grain = null) {
     }),
   )
   const bulbs = assemble(lamps, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }))
-  const displayMesh = assemble(screens, dialGlass(atlas))
+  const faults = cabinHeat(scene, grain)
+  const displayMesh = assemble(screens, dialGlass(atlas, faults.uniforms))
   for (const mesh of [shell, bulbs, displayMesh]) mesh.position.copy(podium)
   const guard = panelGuard(displayMesh)
   const ambient = new T.HemisphereLight(0xbed4ec, 0x6999b0, 1.27)
@@ -307,8 +309,10 @@ export function bridgeGlass(tier = 0, grain = null) {
   }
   const fire = bridgeFire()
   const finish = bridgeFinish()
-  const surfaces = { ...fire.uniforms, finishAtlas: finish.grain }
+  const surfaces = { ...fire.uniforms, ...faults.uniforms, finishAtlas: finish.grain }
   const watch = tier && watchFloor(scene, tier, surfaces, grain)
+  faults.install(watch?.plan, podium)
+  let report
   let fixtures,
     loading,
     retired = false
@@ -350,12 +354,16 @@ export function bridgeGlass(tier = 0, grain = null) {
   }
   function draw(renderer, cam, seat, s, ship, actors, t, light) {
     if (!fixtures) prepare(renderer, s.saver)
+    const shock = seat.shock
+    const band = shock?.stage || 0
+    faults.update(shock, t, s.saver, renderer.domElement?.height || 1)
     fixtures?.(cam, seat, s, light, t)
     if (watch) watch.update(renderer, cam, seat, s, ship, actors, t, light)
     const reset = refocus(renderer.domElement?.height || 0, cam.fov, cam.zoom, s.saver, t)
-    if (reset || pilot !== seat || t < last || t - last >= 1 / 20) {
+    if (reset || pilot !== seat || report !== band || t < last || t - last >= 1 / 20) {
       pilot = seat
-      bridgeDials(ctx, s, ship, actors, marks)
+      report = band
+      bridgeDials(ctx, s, ship, actors, marks, band)
       atlas.needsUpdate = true
       last = t
     }

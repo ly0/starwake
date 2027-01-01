@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { casualtyGLSL } from './cabinheat.js'
 import { finishGLSL } from './bridgefinish.js'
 import { unpackCastings } from './castingstock.js'
 import { driveLoad } from './propulsion.js'
@@ -99,6 +100,7 @@ uniform vec3 solar, radiance, eyeOrigin;
 uniform int portCount;
 uniform vec3 portAxis[3], portPower[3];
 uniform sampler2D cabinAmbient;
+${casualtyGLSL}
 ${finishGLSL}
 
 // Test a ray against the forward, side and overhead apertures. Their
@@ -303,6 +305,12 @@ function panelling(uniforms, podium) {
           '#include <opaque_fragment>',
           `vec2 angle=vec2(atan(-V.x,V.z)/6.2831853,asin(clamp(-V.y,-1.,1.))/3.14159265)+.5;
       float shade=texture2D(cabinAmbient,angle).r;
+      if(casualty.x+casualty.w>.0001){
+        outgoingLight*=1.-.31*casualty.x-.413*casualty.y;
+        vec3 spill=distressLight(p-eyeOrigin,n,V,.28+.28*bare);
+        outgoingLight+=spill*(vec3(.179)+finish*(.71+.52*bare));
+        outgoingLight+=mix(vec3(.014,.066,.105),vec3(.154,.064,.022),casualty.x)*casualty.w;
+      }
       outgoingLight*=.13+.87*pow(shade,1.67);
       #include <opaque_fragment>`,
         )
@@ -310,17 +318,24 @@ function panelling(uniforms, podium) {
   return material
 }
 
-function indicators(engine, warning) {
+function indicators(engine, warning, casualty) {
   const material = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   material.onBeforeCompile = (program) => {
-    Object.assign(program.uniforms, { engine, warning })
+    Object.assign(program.uniforms, { engine, warning, casualty })
     program.vertexShader =
-      'attribute float circuit;uniform float engine,warning;\n' +
+      'attribute float circuit;uniform float engine,warning;uniform vec4 casualty;\n' +
       program.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>
         if (circuit>3.5) vColor.rgb=mix(vColor.rgb*.16,vec3(1.,.097,.018),warning);
-        else if(circuit>2.5) vColor.rgb*=engine;\n        else vColor.rgb*=1.3;`,
+        else if(circuit>2.5) vColor.rgb*=engine;
+        else vColor.rgb*=1.3;
+        if(casualty.x>.001){
+          bool rail=position.y>-.22||circuit>3.5||abs(position.x)>1.2;
+          float live=step(.12,abs(position.x));
+          vec3 alert=vec3(1.,.042,.004)*(.144+1.49*casualty.z);
+          vColor.rgb=rail ? mix(vColor.rgb,alert,casualty.x) : vColor.rgb*(1.-live*.993*casualty.y);
+        }`,
       )
   }
   return material
@@ -369,7 +384,7 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
         return
       }
       const metal = panelling(sun, podium),
-        lights = indicators(engine, warning)
+        lights = indicators(engine, warning, fire.casualty)
       // Keep the working low-detail instruments until both programs
       // are ready. Compile for this room's lights and output, separate
       // from the floating point orbital pass behind the windows.
@@ -426,10 +441,11 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
 
 // Recessed anti-glare glass. The original live texture, triangles and
 // UVs are left in place for the instrument and radar ray tests.
-export function dialGlass(atlas) {
+export function dialGlass(atlas, fault) {
   atlas.anisotropy = 4
   const material = new T.MeshBasicMaterial({ map: atlas, toneMapped: false })
   material.onBeforeCompile = (program) => {
+    Object.assign(program.uniforms, fault)
     program.vertexShader =
       'varying vec3 glassDirection; varying vec2 glassAt;\n' +
       program.vertexShader.replace(
@@ -440,7 +456,7 @@ export function dialGlass(atlas) {
           glassAt=vec2(k==2||k>=4?1.:0., k==1||k==2||k==4?1.:0.);`,
       )
     program.fragmentShader =
-      'varying vec3 glassDirection; varying vec2 glassAt;\n' +
+      'uniform vec4 casualty; uniform float incidentClock; varying vec3 glassDirection; varying vec2 glassAt;\n' +
       program.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -451,6 +467,14 @@ export function dialGlass(atlas) {
         // A shallow gasket shadow, no tint on white text.
         float mask=1.-smoothstep(.04,.47,dot(diffuseColor.rgb,vec3(.31,.51,.18)));
         diffuseColor.rgb*=.61+.39*smoothstep(0.,.029,g);
+        if(casualty.x>.001){
+          float scan=fract(glassAt.y+.32*incidentClock);
+          float drift=exp2(-280.*abs(scan-.5));
+          float backup=step(vMapUv.y,.324);
+          diffuseColor.rgb*=1.-.81*backup*casualty.y*(1.-step(.265,vMapUv.x)*step(vMapUv.x,.5));
+          diffuseColor.rgb+=vec3(.48,.126,.018)*casualty.y*drift*backup;
+          diffuseColor.rgb+=vec3(.54,.023,.002)*casualty.z*(.02+.16*exp2(-24.*g));
+        }
         diffuseColor.rgb+=vec3(.118,.30,.56)*mask*(.026*glint+.011*exp2(-5.*glassAt.y))
           +vec3(.10,.37,.54)*.069*exp2(-116.*abs(g-.013));`,
       )

@@ -152,11 +152,61 @@ await game(
           }
         }
         check(samples === 9, 'main instruments ' + samples)
+        // Exercise both previously hidden shaders, including gas depth,
+        // reserve power and the same camera transform used for picking.
+        const fault = room.getObjectByName('Damage control')
+        const arcs = room.getObjectByName('Arc showers')
+        const flames = room.getObjectByName('Burning conduits')
+        check(fault && !arcs.visible && !flames.visible, 'damage before contact')
+        pilot.room = undefined
+        renderer.setSize(1032, 586)
+        const normal = { ...state.self }
+        state.impacts = []
+        function receive(health, parts, quiet = false, dt = 0.21) {
+          t += dt
+          Object.assign(state.self, health)
+          if (parts)
+            state.impacts.push({
+              victim: 'self',
+              source: 'contact',
+              effect: 'pulse',
+              parts,
+              start: t,
+              seq: state.impacts.length + 1,
+            })
+          pilot.receive(state, null, actors, hull, t, quiet)
+          pilot.apply(cam, hull, 0, 1032, 586, 0)
+          cam.updateMatrixWorld()
+          renderer.clear()
+          bridge.draw(renderer, cam, pilot, state, hull, actors, t, sun)
+          check(gl.getError() === gl.NO_ERROR, 'damage shader')
+          check(lens.quaternion.angleTo(pilot.head) < 1e-6, 'cabin drift')
+          return pilot.shock.stage
+        }
+        check(receive(normal) === 0, 'unexpected warning')
+        check(receive({ shield: 0, hull: 164 }, [10, 23, 0]) === 1, 'armor missing')
+        check(arcs.visible && !flames.visible && pilot.shock.pitch !== 0, 'armor arc and recoil')
+        check(receive({ hull: 48, breach: 40 }, [0, 76, 40]) === 2, 'structure missing')
+        check(arcs.visible && flames.visible, 'burning bay')
+        if (tier) check(!room.getObjectByName('Watch contacts').visible, 'powered repeater')
+        // The live emergency instruments can still be picked through a
+        // shower, and the resting reduced-motion view has no impulse.
+        const screen = room.children.find((m) => m.material?.map?.isCanvasTexture)
+        const target = new T.Vector3().fromBufferAttribute(screen.geometry.attributes.position, 0)
+        target.lerp(new T.Vector3().fromBufferAttribute(screen.geometry.attributes.position, 2), 0.5)
+        target.applyMatrix4(screen.matrixWorld).project(lens)
+        check(bridge.hit(pilot, target.x, target.y, false)?.panel, 'blocked primary')
+        receive({}, null, true)
+        check(!arcs.visible && flames.visible && !pilot.shock.pitch, 'quiet damage')
+        check(receive({ ...normal, breach: 0 }) === 0, 'failed restart')
+        check(!arcs.visible && !flames.visible, 'fire after restoration')
+        if (tier) check(room.getObjectByName('Watch contacts').visible, 'repeater remained down')
+        state.impacts = []
         const meshes = room.children.filter((m) => m.isMesh)
         check(!tier ? meshes.length === 3 : meshes.length > 8, 'room count')
         const uniforms = room.getObjectByName('Watch operator')?.material.uniforms
         const glints = uniforms?.diffuseSky.value
-        const released = []
+        const released = [arcs.geometry, arcs.material, flames.geometry, flames.material]
         if (uniforms) {
           const { poses, finishAtlas, markings, workMap, shadowsOn } = uniforms
           check(

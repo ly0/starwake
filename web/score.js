@@ -221,6 +221,7 @@ export function synth(ctx, withScore = true) {
   // Alerts come from the console. Limit cabin reflections so even the
   // third frame pulse remains intelligible over the longer effects tails.
   const warnings = gain(0.9, mix)
+  const siren = gain(0, warnings)
   warnings.connect(gain(0.045, hall))
   const noise = ctx.createBuffer(1, Math.ceil(2.8 * ctx.sampleRate), ctx.sampleRate)
   const data = noise.getChannelData(0)
@@ -431,6 +432,11 @@ export function synth(ctx, withScore = true) {
 
   const last = new Map()
   function cue(name, sample) {
+    if (name === 'bridgeClear') {
+      siren.gain.cancelScheduledValues(now())
+      siren.gain.setTargetAtTime(0, now(), 0.027)
+      return
+    }
     if (name === 'barrage' && sample?.weapon === 'drive') name = 'flypast'
     const time = now()
     const cooldown = name === 'rupture' ? 0.33 : name === 'glance' ? 0.28 : ['incoming','plateHit','keelHit','restored'].includes(name) ? 0.32 : name === 'reward' ? 0.55 : 0.055
@@ -879,6 +885,31 @@ export function synth(ctx, withScore = true) {
         for (const i of [0, 1, 2])
           note(fx, 'felt', t + 0.085 * i, 680 * (1 + i * 0.5), 0.019, 0.008, 0.36, 679 * (1 + i * 0.5))
         break
+      case 'bridgeAlarm': {
+        // Twin sweeping horns on the bulkhead address system. The
+        // emergency circuit runs a shorter, more urgent sweep.
+        const core = sample === 2
+        const spacing = core ? 0.53 : 0.865
+        const length = core ? 0.41 : 0.65
+        siren.gain.cancelScheduledValues(t)
+        siren.gain.setTargetAtTime(1, t, 0.012)
+        for (const side of [-1, 1]) {
+          const when = t + (side + 1) * 0.5 * spacing
+          const low = core ? 316 : 224
+          const high = core ? 761 : 506
+          const start = side < 0 ? low : high
+          const end = side < 0 ? high : low
+          const voice = swell(pan(side * 0.4, siren), when, 0.066, 0.05, length, length * 0.5)
+          const horn = oscillator(voice, 'engine', start)
+          horn.frequency.setValueAtTime(start, when)
+          horn.frequency.exponentialRampToValueAtTime(end, when + length * 0.66)
+          horn.start(when)
+          horn.stop(when + length + 0.04)
+          note(siren, 'sine', when + 0.034, start * 1.98, 0.019, 0.046, length, end * 2.02, -side * 0.3)
+          wind(siren, when, 2660, 520, core ? 0.057 : 0.027, 0.017, length * 0.63, side * 0.58, 1.9)
+        }
+        break
+      }
       // A short descending third, two pulses, a three-beat distress
       // signal and an ascending pair. Never bypass the effects bus.
       case 'shieldWatch':

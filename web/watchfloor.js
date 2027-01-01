@@ -58,7 +58,7 @@ function frameMesh(parts, material, rolled = false) {
 
 // Diffraction around the narrow working lights. Each emitter has a
 // world-space position and vanishes behind beams and seated personnel.
-function scatter(plan) {
+function scatter(plan, casualty) {
   const data = new Float32Array(plan.glows.length * 4)
   const geo = new T.PlaneGeometry(1, 1)
   const material = new T.ShaderMaterial({
@@ -66,7 +66,9 @@ function scatter(plan) {
     blending: T.AdditiveBlending,
     depthTest: true,
     depthWrite: false,
+    uniforms: { casualty },
     vertexShader: `
+    uniform vec4 casualty;
     attribute vec4 dimensions;
     varying vec4 energy;
     varying vec2 wh,offset;
@@ -76,6 +78,7 @@ function scatter(plan) {
       offset=position.xy*dimensions.z;
       p.xy+=offset*vec2(1.85,1.);
       energy=vec4(instanceColor,dimensions.w);
+      energy.rgb=mix(energy.rgb,vec3(1.,.081,.015)*(.23+1.36*casualty.z),casualty.x);
       gl_Position=projectionMatrix*p;
     }`,
     fragmentShader: `
@@ -166,7 +169,7 @@ function posts(stations, material, stock, people) {
 
 // A low, three-dimensional repeater of the contacts already reported on
 // the pilot's own scope. Keep the helmet glass clear of floating symbols.
-function plot(scene, plan, { time: clock, action }) {
+function plot(scene, plan, { time: clock, action, casualty }) {
   const { table, radius, floor } = plan
   const base = new T.Mesh(
     new T.CircleGeometry(radius, 64),
@@ -180,6 +183,7 @@ function plot(scene, plan, { time: clock, action }) {
       fragmentShader: `
       varying vec2 xy;
       uniform float time,action;
+      uniform vec4 casualty;
       float band(float d,float w){
         float scale=fwidth(d);
         return 1.-smoothstep(max(0.,w-scale*.5),w+scale,abs(d));
@@ -204,10 +208,11 @@ function plot(scene, plan, { time: clock, action }) {
         colour+=vec3(.47,.92,1.)*(heavy*.454+band(r-.058,.006)*.58);
         colour+=mix(vec3(.99,.454,.066),vec3(1.,.113,.024),action)*index*.94;
         colour+=vec3(.07,.33,.51)*exp2(-3.9*r);
+        colour=mix(colour,vec3(.003,.006,.009)+vec3(.32,.027,.012)*outer*casualty.z,casualty.y);
         gl_FragColor=vec4(colour,1.);
         #include <colorspace_fragment>
       }`,
-      uniforms: { time: clock, action },
+      uniforms: { time: clock, action, casualty },
     }),
   )
   base.rotation.x = -Math.PI / 2
@@ -322,6 +327,14 @@ function plot(scene, plan, { time: clock, action }) {
   const relative = new T.Vector3(),
     inverse = new T.Quaternion()
   function update(renderer, camera, state, ship, actors) {
+    // A repeater has no independent contact list. Powering it down
+    // leaves the actual radar, its picks and all targets intact.
+    contacts.visible = casualty.value.y < 0.46
+    if (!contacts.visible) {
+      trace.visible = mist.visible = false
+      points.setDrawRange(0, 0)
+      return
+    }
     let count = 0
     inverse.copy(ship.quaternion).invert()
     for (const e of state.entities) {
@@ -373,11 +386,11 @@ export function watchFloor(scene, tier, fire, grain) {
   const lighting = bridgeLighting({ ...fire, ...shadow.uniforms }, plan, grain, crew.poses)
   const steel = lighting.material(false)
   const frame = frameMesh(plan.blocks, steel)
-  const beams = watchBeams(plan, steel.uniforms.time, grain)
+  const beams = watchBeams(plan, steel.uniforms.time, grain, fire.casualty)
   scene.add(
     frame,
     frameMesh(plan.tubes, steel, true),
-    scatter(plan),
+    scatter(plan, fire.casualty),
     beams,
     deckContact(plan, crew.people, crew.poses),
   )
@@ -459,6 +472,7 @@ export function watchFloor(scene, tier, fire, grain) {
     })
     .catch(() => [])
   return {
+    plan,
     tools,
     diffuse,
     dispose() {
@@ -477,8 +491,8 @@ export function watchFloor(scene, tier, fire, grain) {
         for (const { geometry } of fittings)
           geometry.setDrawRange(0, saving ? geometry.userData.basic : Infinity)
       }
-      beams.visible = !state.saver
-      const alert = crew.update(state, t, quiet.matches)
+      beams.visible = !state.saver && fire.casualty.value.y < 0.75
+      const alert = crew.update(state, t, quiet.matches, seat.shock)
       shadow.update(renderer, t, state.saver, quiet.matches)
       lighting.update(cam, seat, state.saver || quiet.matches ? 0 : t, sun, alert)
       table(renderer, cam, state, ship, actors)

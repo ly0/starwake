@@ -12,7 +12,7 @@ const deg = (a) => (360 + (round((a * 180) / PI) % 360)) % 360
 
 // A heading-up plot of contacts already present in the local overview.
 // The deck has its own frame of reference even when the pilot looks aft.
-export function bridgeDials(ctx, s, ship, actors, marks) {
+export function bridgeDials(ctx, s, ship, actors, marks, band = 0) {
   const m = s.self
   const heading = PI * 0.5 - ship.rotation.y
   const limit = s.observation ? 1 : max(1, topSpeed(s))
@@ -97,7 +97,13 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
         )
     }
     text(speed, 512, 139, abs(speed) > 9999 ? 52 : 74, white)
-    text('m/s', 512, 199, 22, blue)
+    if (band) {
+      // Keep the compass tape, the primary layer gauges and the live
+      // tracking scope on the emergency circuit.
+      box(274, 181, 476, 40, band === 2 ? '#a42d15' : '#7e2716')
+      text(band === 2 ? '结构告急　应急供电' : '全舰警报　装甲承伤', 512, 202, 31, '#fff1d2')
+      text('m/s', 635, 151, 21, gold)
+    } else text('m/s', 512, 199, 22, blue)
     const ratio = clamp(speed / limit)
     box(286, 225, 452, 6, '#1a3748')
     box(286, 225, 452 * ratio, 6, m.boost > 0 ? gold : blue)
@@ -171,6 +177,15 @@ export function bridgeDials(ctx, s, ship, actors, marks) {
   if (s.observation) return
   for (let i = 0; i < 8; i++) {
     const x = 64 + i * 128
+    if (band === 2 && i !== 2 && i !== 3) {
+      box(x - 64, 264, 128, 116, '#020407')
+      if (i === 0 || i === 4) {
+        box(x - 43, 272, 86, 3, '#963925')
+        text('BUS ' + (i === 0 ? 'A' : 'B'), x, 307, 21, '#ee814d')
+        text('OFF', x, 345, 27, '#ffbb69')
+      }
+      continue
+    }
     box(x - 49, 269, 98, 4, i === 4 || i === 7 ? gold : blue)
     const labels = ['SHD', 'ARM', 'HUL', 'CAP', 'DRIVE', 'HOLD', 'HDG', 'ELV']
     const read =

@@ -20,7 +20,6 @@ const paths={
   cross:'<path d="M5 5 19 19M5 19 19 5"/>',
   trail:'<path d="m8 5 7 7-7 7"/>',
   menu:'<path d="M2 6h20M2 12h20M2 18h20"/>',
-  link:'<path d="m9 15 6-6m-3-2 3-3a4 4 0 0 1 6 6l-3 3m-12-2-3 3a4 4 0 0 0 6 6l3-3"/>',
   guide:'<path d="M12 6v15C8 18 4 18 2 18V3q6 0 10 3 4-3 10-3v15c-2 0-6 0-10 3Z"/>',
   check:'<path d="m4 13 5 5L20 6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>'
@@ -74,7 +73,7 @@ function customBlock(tokens,i,options,env,self){
   let out=self.renderToken(tokens,i,options)
   if(t.type==='table_open')out='<div class="table-scroll" tabindex="0" role="region" aria-label="横向滚动表格">'+out
   if(t.type==='table_close')out+='</div>'
-  if(t.type==='heading_close'&&t.meta?.anchor)out=`<a class="anchor" href="#${h(t.meta.anchor)}" aria-label="本节链接">${icon('link')}</a>`+out
+  if(t.type==='heading_close'&&t.meta?.anchor)out=`<a class="anchor" href="#${h(t.meta.anchor)}" aria-label="本节链接"></a>`+out
   return out
 }
 for(const key of ['table_open','table_close','heading_close'])md.renderer.rules[key]=customBlock
@@ -172,7 +171,7 @@ export function chapter(origin,item,docs,films){
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('library/'),'航行手册')}${icon('trail')}<span>${part}</span></nav>
     <h1>${h(item.name)}</h1>
     <div class="read-meta">${pinned?`<a href="${latest}">版本 v${pinned.startsWith('0.')?pinned:'0.'+pinned}</a> · `:''}${icon('clock')} 约 ${Math.max(1,Math.ceil(words/520))} 分钟 ${images.length>0?`<span>·　${images.length} 张图</span>`:''}
-    <button data-copy-link>${icon('link')} 复制链接</button></div>
+    <button data-copy-link> 复制链接</button></div>
     ${prev?`<div class="original">${h(prev)}</div>`:''}
     ${related.length?`<div class="chapter-tools">${related.map(e=>anchor(href(e[0]),e[1]+' · '+e[2]+' '+icon('up'),'see')).join('')}</div>`:''}
     ${links?details:''}
@@ -221,7 +220,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>坐进泰坦舰桥</h2><p>按 0 进入驾驶席，转头看军官传令，抬头看上层廊桥。指挥舰队攻城时，留意舱内灯光和两翼值班席的变化。</p></div>${linkArrow(guide('armada-512')+'#坐进泰坦舰桥','查看驾驶操作')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>舰桥战损</h2><p>按 0 进入驾驶席。护盾耗尽后，炮击震动甲板，全舰警报响起。只剩结构时，留意起火的机柜和断电的副屏。</p></div>${linkArrow(guide('armada-512')+'#舰桥战损','辨认三层战损')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }
@@ -416,7 +415,7 @@ export function player(v,films,links){
   const rail=(related.length?related:films.slice(0,3)).map(f=>poster(f)).join('')
   const content=`<div class="wrap player">
     <nav class="crumbs">${anchor(href(''),'首页')}${icon('trail')}${anchor(href('films/'),'实飞影像')}${icon('trail')}<span>${h(v.family)}</span></nav>
-    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.master?'60 帧/秒 · MP4':v.file==='starwake-514-score.mp4'?'1920 × 960　·　60 帧/秒　·　MP4　·　'+size(v):v.w+' × '+v.h+'　·　MP4'+(watch||v.file===bridgeCut||v.file===pursuit?'　·　'+size(v):'')}</span>${alternate}<button data-copy-link>${icon('link')} 复制链接</button></div>
+    <h1>${h(v.title)}</h1><div class="read-meta"><span>${time(v.duration)}　·　${v.master?'60 帧/秒 · MP4':v.file==='starwake-514-score.mp4'?'1920 × 960　·　60 帧/秒　·　MP4　·　'+size(v):v.w+' × '+v.h+'　·　MP4'+(watch||v.file===bridgeCut||v.file===pursuit?'　·　'+size(v):'')}</span>${alternate}<button data-copy-link> 复制链接</button></div>
     ${quality}<div class="player-frame">
     <video controls playsinline preload="none"${v.file===volley||v.file==='starwake-514-score.mp4'?' style="aspect-ratio:2/1"':''} poster="${href(posterPath)}" src="${src}" aria-label="${h(v.title)}">${v.file==='first-order-141.mp4'?`<track src="${href('docs/first-order-141.vtt')}" kind="captions" srclang="zh" label="中文">`:''}</video>
     <button type="button" class="poster-play" aria-label="播放${h(v.title)}" hidden>${icon('play')}</button></div>
