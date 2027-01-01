@@ -102,6 +102,40 @@ uniform vec3 portAxis[3], portPower[3];
 uniform sampler2D cabinAmbient;
 ${casualtyGLSL}
 ${finishGLSL}
+uniform vec4 scars[4];
+uniform highp sampler3D burnNoise;
+float gritAt(vec3 p){
+  return textureLod(burnNoise,(p+.5)/64.,0.).r;
+}
+vec3 scorched(vec3 color,vec3 p,vec3 n){
+  // Keep the soot and pitting in housing space. The fracture has a hot
+  // broken edge but the front face of the instrument is a cold absorber.
+  for(int k=0;k<4;k++) {
+    vec4 point=scars[k];
+    vec3 d=p-point.xyz;
+    if(dot(d,d)>.055||point.w<=.001) continue;
+    vec3 seam=vec3(.842,0.,.54*sign(point.x));
+    float along=dot(d,seam);
+    vec3 off=d-seam*clamp(along,-.063,.063);
+    float fine=gritAt(p*393.);
+    float peel=gritAt(p*131.+fine*1.5);
+    float clump=gritAt(p*41.+peel*.43);
+    float ash=gritAt(p*16.+clump*.48);
+    float tooth=.057*(ash-.5)+.046*(clump-.5)+.027*(peel-.5)+.022*(fine-.5);
+    float r=length(off)+tooth;
+    float soot=1.-smoothstep(.022,.113,r);
+    float flake=1.-smoothstep(.038,.06,r);
+    float mask=r-.024+.008*peel;
+    float spark=exp2(-650.*abs(mask))*smoothstep(.42,.72,clump);
+    float fissure=smoothstep(.25,.99,peel*fine)*flake;
+    float edge=smoothstep(-.027,.014,d.y)*(.39+.61*max(0.,n.y));
+    float metal=smoothstep(.006,.036,.043-r)*edge;
+    vec3 coal=color*(.067+.29*peel*peel)+vec3(.012,.009,.007)*fine;
+    vec3 hot=vec3(1.62,.174,.013)*(spark*.67+fissure*.33+.23*metal*clump);
+    color=mix(color,coal+hot*point.w,soot*smoothstep(.0,.21,point.w));
+  }
+  return color;
+}
 
 // Test a ray against the forward, side and overhead apertures. Their
 // rubber seals and posts cast a soft edge. The aft bulkhead blocks light.
@@ -305,13 +339,14 @@ function panelling(uniforms, podium) {
           '#include <opaque_fragment>',
           `vec2 angle=vec2(atan(-V.x,V.z)/6.2831853,asin(clamp(-V.y,-1.,1.))/3.14159265)+.5;
       float shade=texture2D(cabinAmbient,angle).r;
+      outgoingLight*=.13+.87*pow(shade,1.67);
       if(casualty.x+casualty.w>.0001){
         outgoingLight*=1.-.31*casualty.x-.413*casualty.y;
         vec3 spill=distressLight(p-eyeOrigin,n,V,.28+.28*bare);
-        outgoingLight+=spill*(vec3(.179)+finish*(.71+.52*bare));
-        outgoingLight+=mix(vec3(.014,.066,.105),vec3(.154,.064,.022),casualty.x)*casualty.w;
+        outgoingLight+=spill*(vec3(.14)+finish*(1.26+.74*bare));
+        outgoingLight+=mix(vec3(.014,.066,.105),vec3(.154,.064,.022),casualty.x)*casualty.w*(1.-.74*casualty.y);
       }
-      outgoingLight*=.13+.87*pow(shade,1.67);
+      if(casualty.y>.001)outgoingLight=scorched(outgoingLight,p-eyeOrigin,n);
       #include <opaque_fragment>`,
         )
   }

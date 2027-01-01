@@ -28,7 +28,7 @@ await game(
       const { helmCamera } = await import('./spacehelm.js')
       const { gasField } = await import('./astralfog.js')
       const { flashBank } = await import('./battlelight.js')
-      const renderer = new T.WebGLRenderer({ antialias: true })
+      const renderer = new T.WebGLRenderer({ antialias: true, stencil: true })
       const gl = renderer.getContext()
       const check = (v, m) => {
         if (!v) throw Error(m)
@@ -188,6 +188,25 @@ await game(
         check(arcs.visible && !flames.visible && pilot.shock.pitch !== 0, 'armor arc and recoil')
         check(receive({ hull: 48, breach: 40 }, [0, 76, 40]) === 2, 'structure missing')
         check(arcs.visible && flames.visible, 'burning bay')
+        const ember = room.getObjectByName('Hot air scatter')
+        const cover = room.getObjectByName('Split switch housings')
+        const thermal = flames.material.uniforms
+        const field = thermal.burningGas.value
+        check(ember.visible && cover.visible, 'unlit switch')
+        if (gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) >= 288 && globalThis.DecompressionStream) {
+          check(field?.isData3DTexture && thermal.fieldReady.value, 'cold fire atlas')
+        }
+        const resolved = gl.getContextAttributes().stencil && gl.getParameter(gl.DEPTH_BITS) === 24
+        if (resolved) {
+          check(
+            thermal.frontDepth.value?.isDepthTexture && thermal.underFire.value?.isTexture,
+            'missing depth resolve',
+          )
+          check(thermal.stepUV.value.x === 1 / 1032 && thermal.stepUV.value.y === 1 / 586, 'bad fire extent')
+        }
+        receive({}, null, false, 0.14)
+        const running = flames.geometry.attributes.flow
+        check(running.getY(0) > 0 !== running.getY(1) > 0, 'simultaneous ignition')
         if (tier) check(!room.getObjectByName('Watch contacts').visible, 'powered repeater')
         // The live emergency instruments can still be picked through a
         // shower, and the resting reduced-motion view has no impulse.
@@ -198,15 +217,35 @@ await game(
         check(bridge.hit(pilot, target.x, target.y, false)?.panel, 'blocked primary')
         receive({}, null, true)
         check(!arcs.visible && flames.visible && !pilot.shock.pitch, 'quiet damage')
+        const cold = running.array.slice()
+        receive({}, null, true)
+        check(
+          cold.every((value, i) => value === running.array[i]),
+          'gas moving under reduced motion',
+        )
         check(receive({ ...normal, breach: 0 }) === 0, 'failed restart')
         check(!arcs.visible && !flames.visible, 'fire after restoration')
+        check(
+          !ember.visible && !cover.visible && !thermal.frontDepth.value && !thermal.underFire.value,
+          'fault leaked after repair',
+        )
         if (tier) check(room.getObjectByName('Watch contacts').visible, 'repeater remained down')
         state.impacts = []
         const meshes = room.children.filter((m) => m.isMesh)
         check(!tier ? meshes.length === 3 : meshes.length > 8, 'room count')
         const uniforms = room.getObjectByName('Watch operator')?.material.uniforms
         const glints = uniforms?.diffuseSky.value
-        const released = [arcs.geometry, arcs.material, flames.geometry, flames.material]
+        const released = [
+          arcs.geometry,
+          arcs.material,
+          flames.geometry,
+          flames.material,
+          cover.geometry,
+          cover.material,
+          ember.geometry,
+          ember.material,
+        ]
+        if (field) released.push(field)
         if (uniforms) {
           const { poses, finishAtlas, markings, workMap, shadowsOn } = uniforms
           check(

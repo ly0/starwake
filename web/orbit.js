@@ -285,7 +285,8 @@ export function orbitalView(canvas, phaseOf = foldClock(), onSightChange = () =>
     reel.set(false)
     if (!leaveWorld()) requestedWorld = { id, way, key }
   }
-  const options = { antialias: true, powerPreference: 'high-performance', alpha: false }
+  // A known depth format lets burning cable runs stop at the cockpit trim.
+  const options = { antialias: true, powerPreference: 'high-performance', alpha: false, stencil: true }
   const context = canvas.getContext('webgl2', options)
   if (!context) return null
   const renderer = new T.WebGLRenderer({ canvas, context, ...options })

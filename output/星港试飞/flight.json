@@ -1,11 +1,11 @@
 {
- "ver": "0.526.0",
- "source": "2edaa4a807e09ad01150d42ab7a90f762044f9970d90415cb5a095b2439e97cb",
+ "ver": "0.527.0",
+ "source": "c44f4a184b0b87a587a6b87b0b4d44804beaaf1f959244935349464664434da9",
  "stock": "bdf01ced2de3f76d68ad66a4010e0220b1225adedafad2d5604bbe676600e3cb",
  "stockFiles": {
   "tests/fixtures.mjs": "94e3cf2bf7e4988634b3b3113ab98afedbc60dbe457cdb18583a3da7ea5e5f8d",
   "web/scene.js": "5ad7a5299fe6e64f13600a583f7f205d7dfc5ef0b16dbf30c3bbe067177fe32a",
-  "web/orbit.js": "a6ab1638e9e23eee3754374704c38fbe357463e0058eeab5c6957bb37d21c3d1",
+  "web/orbit.js": "54ddb39a16b23c70b4fcf7c4c3cad03bea701671b47d9a9ef91c9dbf91e38111",
   "web/client.js": "29a15fb3449f1b863914d7fdbcff6520a4828f67ef0108e48bf4557d683e521a",
   "web/dimensions.js": "0f4f6cca5262c5bf0df9ada50ee41817278ae2689eecb2ca1b0c65196e713f02",
   "web/envelopes.js": "0e5aab11bd518e6d79a8eb24d01ea5676d0a9c6912718d1c0d3c1bf50f5add8b",

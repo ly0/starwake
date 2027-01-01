@@ -220,7 +220,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>舰桥战损</h2><p>按 0 进入驾驶席。护盾耗尽后，炮击震动甲板，全舰警报响起。只剩结构时，留意起火的机柜和断电的副屏。</p></div>${linkArrow(guide('armada-512')+'#舰桥战损','辨认三层战损')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>舱内起火</h2><p>按 0 进入驾驶席。装甲被击穿后，转头看冒烟的开关盒，拉近看烧黑的盖板、断线和金属上的火光。</p></div>${linkArrow(guide('armada-512')+'#舰桥战损','查看舰桥战损')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }

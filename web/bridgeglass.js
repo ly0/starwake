@@ -328,6 +328,7 @@ export function bridgeGlass(tier = 0, grain = null) {
       watch?.tools,
       watch && watch.diffuse(small, renderer),
       finish.prepare(),
+      faults.prepare(renderer),
     ])
       .then(async ([, , map]) => {
         if (retired) return
@@ -342,6 +343,7 @@ export function bridgeGlass(tier = 0, grain = null) {
     retired = true
     if (watch) watch.dispose()
     finish.dispose()
+    faults.dispose()
     const resources = new Set()
     scene.traverse((part) => {
       if (part.isInstancedMesh) resources.add(part)

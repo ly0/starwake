@@ -482,8 +482,8 @@ void main(){
     if(casualty.x+casualty.w>.0001){
       light*=1.-.29*casualty.x-.422*casualty.y;
       vec3 spill=distressLight(p,n,v,.34+gloss);
-      light+=spill*(base*1.12+.056+reflectance*.41);
-      light+=casualty.w*mix(vec3(.005,.026,.054),vec3(.16,.062,.021),casualty.x);
+      light+=spill*(base*1.12+.056+reflectance*.41+.042*casualty.y);
+      light+=casualty.w*mix(vec3(.005,.026,.054),vec3(.16,.062,.021),casualty.x)*(1.-.74*casualty.y);
     }
     outLight=light/(1.+light*.684);
   }
