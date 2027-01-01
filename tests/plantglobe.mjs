@@ -32,6 +32,9 @@ function geometry() {
   assert.equal(a,undefined)
 }
 
+// Both saved exercises include two charted ruins alongside built assets.
+// Keep the ordering and district address testable as well as the count.
+const ruins = ['A-01 / 01 深海蒸馏塔 · 遗迹', 'C-03 / 01 深海蒸馏塔 · 遗迹']
 geometry()
 const dir = await mkdtemp(join(tmpdir(), 'starwake-globe-'))
 try {
@@ -85,7 +88,10 @@ try {
       await hit('landNode', '初级加工厂')
       await plot()
       await labeled('初级加工厂 #3')
-      assert.equal(await choices.locator('option').count(), 4)
+      const personal = await choices.locator('option').allTextContents()
+      assert.deepEqual(personal.slice(0, 3), ['指挥中心 #1', '开采控制单元 #2', '初级加工厂 #3'])
+      assert.match(personal[3], /^A-01 厂区/)
+      assert.deepEqual(personal.slice(4), ruins)
       await stable('personal')
       const area = await canvas.boundingBox(), x = area.x + area.width / 2, y = area.y + area.height / 2
       await p.mouse.move(x, y)
@@ -150,8 +156,7 @@ try {
     await hit('landTab','军团产线')
     await globe()
     await choices.waitFor()
-    assert.equal(await choices.locator('option').count(),1)
-    assert.match(await choices.innerText(), /登陆站/)
+    assert.deepEqual(await choices.locator('option').allTextContents(), ['A-01 登陆站', ...ruins])
     await stable('station')
     await hit('set','地表')
     await wait(()=>document.querySelector('.ct-ore-profile'))
@@ -163,7 +168,7 @@ try {
     await globe()
     await choices.waitFor()
     const list = await choices.locator('option').allTextContents()
-    assert.equal(list.length, 2, String(list))
+    assert.deepEqual(list.slice(2), ruins)
     assert.match(list[0], /A-01 厂区/)
     assert.match(list[1], /矿点/)
     await stable('new')

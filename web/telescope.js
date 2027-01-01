@@ -9,6 +9,7 @@ import { cloudShader, setClouds } from './clouddeck.js'
 import { jetShader } from './jets.js'
 import { nightShader, setNightways } from './nightways.js'
 import { microterrain } from './relief.js'
+import { orbitalStrata } from './orbitalstrata.js'
 import { torus, installLens } from './eventhorizon.js'
 import { offset } from './parallax.js'
 import { surfaceTurn, axialTilt } from './surveyframe.js'
@@ -64,6 +65,7 @@ uniform vec3 center,toSun,ink;
 ${cloudShader}
 ${nightShader}
 ${jetShader}
+${orbitalStrata}
 vec3 skin(vec2 uv){
   float t=fract(uv.x);
   vec3 a=texture2D(relief,vec2(.06+.88*t,uv.y)).rgb;
@@ -80,7 +82,7 @@ vec4 planetAt(float r,vec3 n,vec3 d,float rimOffset){
   float footprint=0.;
   if(cloudDeck.z!=0.)footprint=rockRadius*max(length(dFdx(n)),length(dFdy(n)));
   float coverage=0.,stepKm=0.;
-  if(rockRadius>0.&&aa<.0019&&kind>=1.5&&kind<=5.5){
+  if(rockRadius>0.&&aa<.0084&&kind>=1.5&&kind<=5.5){
     stepKm=rockRadius*max(length(dFdx(n)),length(dFdy(n)));
     coverage=(1.-smoothstep(.00044,.0019,aa))*(1.-smoothstep(1.,8.,stepKm));
     if(r<1.&&aa<.00054&&stepKm<2.25){
@@ -99,6 +101,10 @@ vec4 planetAt(float r,vec3 n,vec3 d,float rimOffset){
     vec3 diff=skin(uv+slope)-skin(uv-slope);
     albedo*=clamp(1.+dot(diff,vec3(.53,1.24,.41)),.47,1.58);
   }
+  vec3 emission=vec3(0.);
+  float regional=rockRadius>0.&&r<1.&&kind>=1.5&&kind<=5.5?
+    (1.-smoothstep(.0017,.0084,aa))*(1.-smoothstep(18.,68.,stepKm)):0.;
+  if(regional>.002)albedo=provinces(albedo,n,d,stepKm,regional,emission);
   if(coverage>.001)albedo=landscape(n,toSun,albedo,kind,spin,coverage,stepKm);
   float sunSpot=pow(max(0.,dot(reflect(d,n),toSun)),44.);
   if(cloudDeck.z>0.&&rimOffset>0.)albedo=shore(albedo,n,d,footprint,sunSpot);
@@ -129,6 +135,8 @@ vec4 planetAt(float r,vec3 n,vec3 d,float rimOffset){
     color=mix(color,color/(.89+.53*color),coverage);
     haze*=1.-.56*coverage;
   }
+  color+=emission*regional;
+  if(cloudDeck.z>0.&&rimOffset>0.)color=cloudRelief(color,n,d,footprint,albedo,direct);
   float disk=smoothstep(-aa,aa,rimOffset);
   float opacity=disk+(1.-disk)*clamp(haze,0.,1.);
   return vec4((color*disk+ink*haze*primaryGain)/max(.0001,opacity),opacity);

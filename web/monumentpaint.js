@@ -276,7 +276,7 @@ const districtHaze = `
 
 const lighting = `
  float viewRange=length(vViewPosition);
- vec3 sight=normalize(vViewPosition);
+ vec3 sight=isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
  float fresnel=pow(clamp(1.-abs(dot(normal,sight)),0.,1.),3.3);
  vec3 reflection=inverseTransformDirection(reflect(-sight,normal),viewMatrix);
  float exposure=cavity(millPoint,wn);
@@ -346,7 +346,7 @@ export function monumentPaint(plan, terrain, sky, lights) {
     structureMask: { value: null },
   }
   mat.name = 'District / weathered lining'
-  mat.customProgramCacheKey = () => 'district-cladding-2'
+  mat.customProgramCacheKey = () => sky.survey ? 'district-map' : 'district-cladding-2'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
     s.vertexShader =
@@ -374,8 +374,8 @@ export function monumentPaint(plan, terrain, sky, lights) {
       `,
         )
         .replace('#include <opaque_fragment>', lighting)
-        .replace('#include <fog_fragment>', districtHaze)
-    fadeSunShadow(s)
+        .replace('#include <fog_fragment>', sky.survey ? '#include <fog_fragment>' : districtHaze)
+    if (!sky.survey) fadeSunShadow(s)
   }
   return {
     mat,

@@ -31,38 +31,50 @@ precision highp float;
 precision highp sampler3D;
 in vec2 uv;
 out vec4 light;
-uniform sampler3D flux, eddies;
+uniform sampler3D flux, eddies, irradiance;
 uniform vec3 low,extent,right,down,front,eye;
 uniform vec2 corner,span;
 uniform float exposure,limits,plane,mode;
-// Sector-scale structure anchored in chart units, with warm fronts and
-// blue scatter. Each ray stops at the far edge or the opacity limit.
+// Bend the long sheets with the curvature of the galactic disk. Continuity
+// through the origin matters for rays starting inside the home system.
 vec3 radiance(vec3 p,vec4 sample0,float depth,out float veil){
-  vec4 a=textureLod(eddies,p*.00078,0.)-.5;
-  vec4 b=textureLod(eddies,p*.00213+a.zyw*.052,0.)-.5;
-  vec4 c=textureLod(eddies,p*.0056+b.ywx*.044+a.zxy*.06,0.)-.5;
-  vec4 d=textureLod(eddies,p*.0184+c.zxy*.032,0.)-.5;
-  float f=a.w*.86+b.x*.52+c.y*.37+d.z*.21;
-  float ridges=abs(a.y+.72*b.z+.41*c.w+.26*d.x+.12);
-  float density=sample0.a*(.48+.91*smoothstep(-.31,.3,f));
-  float dark=1.-smoothstep(.002,.12,ridges);
-  float ridge=1.-smoothstep(.01,.12,abs(ridges-.15));
+  vec4 source=textureLod(irradiance,(p-low)/extent,0.);
+  float phase=1.33*log(1.+length(p.xy)*.012);
+  vec3 flow=vec3(mat2(cos(phase),sin(phase),-sin(phase),cos(phase))*p.xy,p.z);
+  vec3 drift=flow*vec3(.73,1.,1.18);
+  vec4 a=textureLod(eddies,drift*.00034,0.)-.5;
+  vec4 b=textureLod(eddies,drift*.00088+a.zyw*.016,0.)-.5;
+  vec4 c=textureLod(eddies,drift*.00237+a.wzx*.039+b.ywx*.021,0.)-.5;
+  vec4 d=textureLod(eddies,drift*.00574+c.zxy*.014+b.wyz*.027,0.)-.5;
+  vec4 e=textureLod(eddies,p*.0107+d.ywx*.017+c.wzx*.026,0.)-.5;
+  // Denser curtains extinguish the far side while their illuminated edges
+  // scatter the spectra of nearby stars. No tint or grain follows the eye.
+  float knots=a.w*.76+b.x*.61+c.y*.4+d.y*.2+e.y*.104;
+  float lane=abs(a.y+b.z*.47+c.w*.243+d.x*.112+e.z*.09+.041);
+  float cold=1.-smoothstep(.02,.135,lane);
+  float shock=1.-smoothstep(.0,.053,abs(lane-.15));
+  float clump=smoothstep(-.32,.45,knots);
+  float filaments=smoothstep(-.17,.37,b.w+c.x*.54+d.w*.39+e.w*.21);
+  float core=source.a;
+  float density=sample0.a*(.19+1.49*clump*clump+.44*filaments);
   vec3 tint=clamp(sample0.rgb/max(.01,sample0.a),0.,1.);
-  vec3 blue=vec3(.055,.22,.63);
-  vec3 glow=mix(blue,vec3(.36,.61,.91),smoothstep(-.16,.18,f));
-  vec3 pigment=mix(glow,pow(tint,vec3(2.18)),mode==1.?.89:.42);
+  vec3 spectral=source.rgb/(.029+max(source.r,max(source.g,source.b)));
+  vec3 scatter=mix(vec3(.086,.22,.66),vec3(.36,.76,.92),clump);
+  vec3 reflection=mix(scatter,spectral*spectral,.55);
+  float heat=smoothstep(.09,.67,source.b+.34*clump-.43*source.r);
+  vec3 front=mix(vec3(1.,.41,.15),vec3(.064,.62,1.),heat);
+  vec3 pigment=mix(reflection,front,.37+.34*shock);
+  if(mode==1.)pigment=mix(pigment,pow(tint,vec3(2.15)),.8);
   if(mode==2.){
     float z=clamp((depth-plane)/limits,-1.,1.);
     vec3 cool=vec3(.14,.37,.94);
     vec3 warm=vec3(1.,.402,.12);
     pigment=mix(vec3(.42,.59,.79),z>0.?warm:cool,smoothstep(.02,.68,abs(z)));
   }
-  float filament=smoothstep(.02,.39,b.w+.68*c.x+.32*d.y);
-  float energy=(.102+.38*ridge+.16*smoothstep(-.017,.26,f)+density*.47);
-  energy*=.78+.79*filament;
-  if(mode==0.||mode==3.)pigment+=vec3(.41,.18,.028)*smoothstep(.05,.26,f)*filament;
-  veil=density*(.33+.77*dark);
-  return pigment*energy*density*(1.-.91*dark);
+  float energy=.11+1.04*shock+.32*clump+.78*core;
+  energy*=.53+1.54*filaments;
+  veil=density*(.39+2.22*cold);
+  return pigment*(energy*density*(1.-.985*cold)+core*core*2.05);
 }
 void main(){
   vec2 pos=corner+span*uv;
@@ -84,15 +96,15 @@ void main(){
   float to=min(upper.x,min(upper.y,upper.z));
   if(inside)to=min(to,0.);
   if(to<=from){light=vec4(0.,0.,0.,1.);return;}
-  float ds=max((to-from)/80.,5.);
-  // A fixed sequence avoids moving bands every time the ray crosses
-  // the next box face. 160 widening samples span its full diagonal.
-  if(inside)ds=2.5;
+  // Project the longest chord once per orientation. Anchor sample planes
+  // in space so a different entry face cannot reset the integration phase.
+  vec3 chord=abs(inv)*extent;
+  float ds=inside?2.5:max(3.44,min(chord.x,min(chord.y,chord.z))/126.);
   vec3 sum=vec3(0.);
   float transmittance=1.;
-  float u=to-.5*ds;
+  float u=inside?-.5*ds:ds*(floor(to/ds-.5)+.5);
   for(int i=0;i<160;i++){
-    if((!inside&&i>=80)||u<from||transmittance<.045)break;
+    if(u<from||transmittance<.045)break;
     vec3 x=p+u*axis;
     vec4 field=textureLod(flux,(x-low)/extent,0.);
     // The immediate neighbourhood has a separate high-resolution
@@ -101,8 +113,13 @@ void main(){
     if(field.a>.004){
       float ext;
       vec3 local=radiance(x,field,u,ext);
-      sum+=transmittance*local*ds;
-      transmittance*=exp(-.11*ext*ds);
+      // Integrate in-scattering over this segment with the same extinction
+      // as its far face. Dense sheets should not brighten at grazing angles.
+      float tau=.11*ext*ds;
+      float pass=exp(-tau);
+      float weight=tau<.001?1.-.5*tau:(1.-pass)/tau;
+      sum+=transmittance*local*(weight*ds);
+      transmittance*=pass;
     }
     u-=ds;
     if(inside){u-=.033;ds+=.066;}
@@ -134,9 +151,10 @@ function graph(gl) {
   gl.deleteShader(fs)
   const slot = (name) => gl.getUniformLocation(program, name)
   const locations = Object.fromEntries(
-    ['corner', 'span', 'right', 'down', 'front', 'exposure', 'limits', 'plane', 'mode', 'eye'].map(
-      (k) => [k, slot(k)],
-    ),
+    ['corner', 'span', 'right', 'down', 'front', 'exposure', 'limits', 'plane', 'mode', 'eye'].map((k) => [
+      k,
+      slot(k),
+    ]),
   )
   gl.uniform3fv(slot('low'), lattice.origin)
   gl.uniform3fv(
@@ -148,8 +166,7 @@ function graph(gl) {
     const tex = gl.TEXTURE_3D
     gl.bindTexture(tex, gl.createTexture())
     gl.texImage3D(tex, 0, gl.RGBA8, ...xyz, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
-    for (const w of [gl.TEXTURE_WRAP_R, gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-      gl.texParameteri(tex, w, wrap)
+    for (const w of [gl.TEXTURE_WRAP_R, gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(tex, w, wrap)
     gl.texParameteri(tex, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(tex, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.uniform1i(slot(name), i)
@@ -163,6 +180,7 @@ function graph(gl) {
   return {
     upload(data) {
       fill('flux', 0, lattice.size, data.colour, gl.CLAMP_TO_EDGE)
+      fill('irradiance', 2, lattice.size, data.light, gl.CLAMP_TO_EDGE)
       fill('eddies', 1, [64, 64, 64], data.texture, gl.REPEAT)
     },
     inside({ x, y, z }, width) {
@@ -186,10 +204,7 @@ function graph(gl) {
       gl.uniform3fv(L.right, right)
       gl.uniform3fv(L.down, down)
       gl.uniform3fv(L.front, near)
-      gl.uniform1f(
-        L.plane,
-        depthFocus.x * near[0] + depthFocus.y * near[1] + depthFocus.z * near[2],
-      )
+      gl.uniform1f(L.plane, depthFocus.x * near[0] + depthFocus.y * near[1] + depthFocus.z * near[2])
       gl.uniform1f(L.limits, depthLimit / lyPerUnit)
       gl.uniform1f(L.mode, theme === 'geography' ? 1 : theme === 'depth' ? 2 : 0)
       gl.uniform1f(L.exposure, theme === 'geography' ? 0.084 : theme === 'depth' ? 0.071 : 0.062)
@@ -260,7 +275,7 @@ function prepare(redraw) {
       waiting.clear()
     }
     worker.postMessage({
-      stars: stars.map(({ x, y, z, region }) => ({ x, y, z, region })),
+      stars: stars.map(({ x, y, z, region, star }) => ({ x, y, z, region, star })),
       palette: scenery,
     })
   } catch (error) {

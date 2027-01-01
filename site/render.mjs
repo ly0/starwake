@@ -220,7 +220,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>舱内起火</h2><p>按 0 进入驾驶席。装甲被击穿后，转头看冒烟的开关盒，拉近看烧黑的盖板、断线和金属上的火光。</p></div>${linkArrow(guide('armada-512')+'#舰桥战损','查看舰桥战损')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>从星图到厂区</h2><p>飞行中按 L，选「立体」。转到铸造桥侧面找入口，或从珊瑚岬的厂区望向海上的太空电梯。</p></div>${linkArrow(guide('maps-528'),'打开立体地图图解')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }

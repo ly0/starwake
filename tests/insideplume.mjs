@@ -2,10 +2,11 @@
 // No game shader, web texture coordinates or frame matrices on this side.
 import assert from 'node:assert/strict'
 import { game } from './harness.mjs'
-import { lattice, emissivity, grains } from '../web/dustbake.js'
+import { lattice, emissivity, irradiation, grains } from '../web/dustbake.js'
 import { stars } from '../web/galaxy.js'
 import { scenery } from '../web/regions.js'
 const fog = emissivity(stars, scenery),
+  starlight = irradiation(stars),
   noise = grains()
 const clamp = (v, hi = 1) => Math.min(hi, Math.max(0, v))
 const smooth = (lo, hi, v) => {
@@ -27,41 +28,52 @@ function sample(field, xyz, dims, tile) {
   }
   return out
 }
-function emission(p, flux) {
-  const wind = (k, off) =>
-    sample(
-      noise,
-      p.map((x, i) => 64 * (k * x + (off?.[i] || 0))),
-      [64, 64, 64],
-      true,
-    ).map((x) => x - 0.5)
-  const a = wind(0.00078),
-    b = wind(0.00213, [a[2] * 0.052, a[1] * 0.052, a[3] * 0.052])
-  const c = wind(0.0056, [
-    b[1] * 0.044 + a[2] * 0.06,
-    b[3] * 0.044 + a[0] * 0.06,
-    b[0] * 0.044 + a[1] * 0.06,
+function emission(p, flux, xyz) {
+  const source = sample(starlight, xyz, lattice.size, false)
+  const twist = 1.33 * Math.log1p(0.012 * Math.hypot(p[0], p[1]))
+  const s = Math.sin(twist),
+    r = Math.cos(twist)
+  const u = [0.73 * (r * p[0] - s * p[1]), r * p[1] + s * p[0], p[2] * 1.18]
+  function roll(k, offsets = [], field = u) {
+    const g = field.map((x, i) => 64 * (k * x + (offsets[i] || 0)))
+    return sample(noise, g, [64, 64, 64], true).map((q) => q - 0.5)
+  }
+  const a = roll(0.00034)
+  const b = roll(0.00088, [a[2] * 0.016, a[1] * 0.016, a[3] * 0.016])
+  const c = roll(0.00237, [
+    0.039 * a[3] + 0.021 * b[1],
+    0.039 * a[2] + 0.021 * b[3],
+    0.039 * a[0] + 0.021 * b[0],
   ])
-  const d = wind(0.0184, [c[2] * 0.032, c[0] * 0.032, c[1] * 0.032])
-  const f = a[3] * 0.86 + b[0] * 0.52 + c[1] * 0.37 + d[2] * 0.21
-  const gap = Math.abs(a[1] + 0.72 * b[2] + 0.41 * c[3] + 0.26 * d[0] + 0.12)
-  const density = flux[3] * (0.48 + 0.91 * smooth(-0.31, 0.3, f))
-  const dark = 1 - smooth(0.002, 0.12, gap),
-    ridge = 1 - smooth(0.01, 0.12, Math.abs(gap - 0.15))
-  const flame = smooth(0.02, 0.39, b[3] + 0.68 * c[0] + 0.32 * d[1])
-  const heat =
-    (0.102 + 0.38 * ridge + 0.16 * smooth(-0.017, 0.26, f) + density * 0.47) * (0.78 + 0.79 * flame)
-  const col = [0.055, 0.22, 0.63].map((k, i) => {
-    const x = k + ([0.36, 0.61, 0.91][i] - k) * smooth(-0.16, 0.18, f)
-    const q = 0.58 * x + 0.42 * clamp(flux[i] / Math.max(0.01, flux[3])) ** 2.18
+  const d = roll(0.00574, [
+    0.014 * c[2] + 0.027 * b[3],
+    0.014 * c[0] + 0.027 * b[1],
+    0.014 * c[1] + 0.027 * b[2],
+  ])
+  const e = roll(
+    0.0107,
+    [0.017 * d[1] + 0.026 * c[3], 0.017 * d[3] + 0.026 * c[2], 0.017 * d[0] + 0.026 * c[0]],
+    p,
+  )
+  const m = smooth(-0.32, 0.45, 0.76 * a[3] + 0.61 * b[0] + 0.4 * c[1] + 0.2 * d[1] + 0.104 * e[1])
+  const edge = Math.abs(a[1] + 0.47 * b[2] + 0.243 * c[3] + 0.112 * d[0] + 0.09 * e[2] + 0.041)
+  const dust = 1 - smooth(0.02, 0.135, edge)
+  const front = 1 - smooth(0, 0.053, Math.abs(edge - 0.15))
+  const band = smooth(-0.17, 0.37, b[3] + 0.54 * c[0] + 0.39 * d[3] + 0.21 * e[3])
+  const amount = flux[3] * (0.19 + 1.49 * m * m + 0.44 * band)
+  const glow = (0.11 + 1.04 * front + 0.32 * m + 0.78 * source[3]) * (0.53 + 1.54 * band)
+  const blue = smooth(0.09, 0.67, source[2] + 0.34 * m - 0.43 * source[0])
+  const light = Math.max(...source.slice(0, 3)) + 0.029
+  const col = [0, 1, 2].map((i) => {
+    const scatter = (1 - m) * [0.086, 0.22, 0.66][i] + m * [0.36, 0.76, 0.92][i]
+    const stars = 0.45 * scatter + 0.55 * (source[i] / light) ** 2
+    const rim = (1 - blue) * [1, 0.41, 0.15][i] + blue * [0.064, 0.62, 1][i]
     return (
-      (q + [0.41, 0.18, 0.028][i] * smooth(0.05, 0.26, f) * flame) *
-      heat *
-      density *
-      (1 - 0.91 * dark)
+      (stars + (rim - stars) * (0.37 + 0.34 * front)) *
+      (glow * amount * (1 - 0.985 * dust) + 2.05 * source[3] ** 2)
     )
   })
-  return { col, depth: density * (0.33 + 0.77 * dark) }
+  return { col, depth: amount * (0.39 + 2.22 * dust) }
 }
 function reference(star, x, y, w, h) {
   const azimuth = 2 * Math.PI * ((x + 0.5) / w - 0.5),
@@ -79,9 +91,11 @@ function reference(star, x, y, w, h) {
     if (xyz.some((v, k) => v < 0 || v >= lattice.size[k])) break
     const val = sample(fog, xyz, lattice.size, false).map((t) => t * smooth(3, 31, d))
     if (val[3] <= 0.004) continue
-    const { col, depth } = emission(p, val)
-    for (let j = 0; j < 3; j++) sum[j] += trans * ds * col[j]
-    trans *= Math.exp(-0.11 * depth * ds)
+    const { col, depth } = emission(p, val, xyz)
+    const k = 0.11 * depth
+    const length = k > 0 ? -Math.expm1(-k * ds) / k : ds
+    for (let j = 0; j < 3; j++) sum[j] += trans * length * col[j]
+    trans *= Math.exp(-k * ds)
   }
   return sum.map((v) => 255 * (1 - Math.exp(-0.086 * v)))
 }

@@ -15,8 +15,7 @@ export function emissivity(list, scenery) {
   for (let i = 0; i < curve.length; i++) {
     const d = i / 256
     curve[i] =
-      (Math.exp(-d / (2 * 2.63 ** 2)) + 0.69 * Math.exp(-d / 2.4)) *
-      Math.max(0, Math.min(1, (49 - d) / 11))
+      (Math.exp(-d / (2 * 2.63 ** 2)) + 0.69 * Math.exp(-d / 2.4)) * Math.max(0, Math.min(1, (49 - d) / 11))
   }
   const dyes = scenery.map((s) => {
     const n = Number.parseInt(s.color.slice(1), 16)
@@ -72,10 +71,71 @@ export function grains() {
   return noise
 }
 
+// Finite sources instead of a light at the centre of each region. These
+// are relative visual weights by spectral class (not navigation distances or
+// the irradiance used by the flight computer). A dark primary supplies no
+// light. The radius floor keeps a star crossing a voxel face continuous.
+const spectra = [
+  [1, 0.71, 0.36],
+  [0.44, 0.94, 2.4],
+  [2.15, 0.42, 0.12],
+  [0.37, 0.45, 0.61],
+  [1.16, 0.86, 1.61],
+  [0, 0, 0],
+  [0.13, 0.77, 1.18],
+]
+
+export function irradiation(list) {
+  const {
+    origin,
+    size: [nx, ny, nz],
+    cell,
+  } = lattice
+  const count = nx * ny * nz
+  const field = new Float32Array(4 * count)
+  const kernel = new Float32Array(36 * 256)
+  for (let j = 0; j < kernel.length; j++) {
+    const r2 = j / 256
+    const t = 1 - r2 / 36
+    kernel[j] = (t * t) / (1 + 0.74 * r2)
+  }
+  for (const p of list) {
+    const [r, g, b] = spectra[p.star]
+    if (r + g + b === 0) continue
+    const u = (p.x - origin[0]) / cell - 0.5
+    const v = (p.y - origin[1]) / cell - 0.5
+    const w = (p.z - origin[2]) / cell - 0.5
+    for (let z = Math.max(0, Math.ceil(w - 6)); z <= Math.min(nz - 1, w + 6); z++) {
+      for (let y = Math.max(0, Math.ceil(v - 6)); y <= Math.min(ny - 1, v + 6); y++) {
+        const yz = (y - v) ** 2 + (z - w) ** 2
+        if (yz >= 36) continue
+        for (let x = Math.max(0, Math.ceil(u - 6)); x <= Math.min(nx - 1, u + 6); x++) {
+          const d = (x - u) ** 2 + yz
+          if (d >= 36) continue
+          const j = 4 * ((z * ny + y) * nx + x)
+          const f = kernel[(d * 256) | 0]
+          field[j] += f * r
+          field[j + 1] += f * g
+          field[j + 2] += f * b
+          field[j + 3] += f * f
+        }
+      }
+    }
+  }
+  const packed = new Uint8Array(4 * count)
+  for (let i = 0; i < field.length; i += 4) {
+    const gain = 255 / (2.3 + Math.max(field[i], field[i + 1], field[i + 2]))
+    for (let j = 0; j < 3; j++) packed[i + j] = Math.round(field[i + j] * gain)
+    packed[i + 3] = Math.round((255 * field[i + 3]) / (1.14 + field[i + 3]))
+  }
+  return packed
+}
+
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   self.onmessage = ({ data }) => {
     const colour = emissivity(data.stars, data.palette)
     const texture = grains()
-    self.postMessage({ colour, texture }, [colour.buffer, texture.buffer])
+    const light = irradiation(data.stars)
+    self.postMessage({ colour, texture, light }, [colour.buffer, texture.buffer, light.buffer])
   }
 }

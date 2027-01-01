@@ -57,10 +57,10 @@ export function pageMap(plan, state, ground) {
  <div class="da-sheet-head"><h2>${icon('planet', 22)}　${esc(plan.chart.name)}</h2>${action('hide', '收起', 'close', 'L')}</div>
  <div class="da-split">
   <section class="da-plates">
-   <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
+   <div class="da-tape"><div>${btn('globe', '星球')}${btn('flat', '全域')}${local ? btn('local', '近地') + btn('relief', '立体') : hasCloudSea(plan.chart) ? btn('storm', '气旋') : ''}</div>
    <section>${local ? action('portview', plan.chart.ports ? '勘察区' : '港区', 'station') : ''}${action('locate', '本舰', 'locate')}${action('aim', '目标', 'focus')}${action('less', '缩小', 'minus')}${action('plus', '放大', 'plus')}</section></div>
    <div class="da-map"><canvas aria-label="可旋转的星球地图"></canvas><span></span>
-   ${local ? '<div class="da-works-map" hidden><button type="button" data-air="plantview">定位厂区</button><select aria-label="设施航点" title="选取地面设施并设为航点" hidden></select><button type="button" data-air="factory" hidden>近看厂区</button></div>' : ''}
+   ${local ? '<div class="da-works-map" hidden><button type="button" hidden data-air="liftview" title="查看 A-01 太空电梯基座">电梯基座</button><button type="button" data-air="plantview">定位厂区</button><select aria-label="设施航点" title="选取地面设施并设为航点" hidden></select><button type="button" data-air="factory" hidden>近看厂区</button></div>' : ''}
    ${shore ? '<div class="da-sights"><button type="button" data-air="shore" title="在本舰附近寻找水岸，设为自定航点">' + icon('location', 15) + '近岸水域</button>' + streams + views + '<output aria-live="polite"></output></div>' : ''}</div>
    <div class="da-caption">${local ? '拖动旋转或平移　·　滚轮缩放　·　点选地表设航点' : '点选信号切换导航目标'}</div>
   </section>
@@ -300,40 +300,42 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     cursorPos
   const hits = [], factories = [], structures=[]
   let manifest
-  const visits = monumentAtlas(q('.da-visit'), plan.chart, (at) => {
-    inspected = undefined
-    setMode('local')
-    center = at.slice()
-    scale = .63
-    cursorPos = null
-    rerender()
-  }, pointAt)
+  const visits = monumentAtlas(
+    q('.da-visit'),
+    plan.chart,
+    (at) => {
+      inspected = undefined
+      focusHere(at, 0.63)
+      cursorPos = null
+      rerender()
+    },
+    pointAt,
+  )
   const panel = q('.da-works-map')
-  const picker=panel?.querySelector('select')
+  const picker = panel?.querySelector('select')
+  const mast = panel?.querySelector('[data-air=liftview]')
+  const terminal = () => mode === 'relief' && plan.chart.ports?.built & 1 && plan.chart.terminal
   function focusSite(site) {
-    if(!site)return
-    inspected=undefined
-    setMode('local')
-    center=site.at.slice()
-    scale=35
-    cursorPos=null
-    if(!state.legs)pointAt(site.at)
+    if (!site) return
+    inspected = undefined
+    focusHere(site.at, 35, 169)
+    cursorPos = null
+    if (!state.legs) pointAt(site.at)
     rerender()
   }
-  if(picker)picker.onchange=()=>{
-    const at=picker.value
-    picker.value=''
-    if(at!=='')focusSite(manifest?.[Number(at)])
-  }
+  if (picker)
+    picker.onchange = () => {
+      const at = picker.value
+      picker.value = ''
+      if (at !== '') focusSite(manifest?.[Number(at)])
+    }
   let inspected
-  const plants = () => (plan.chart.sites || []).map((_,k)=>k).filter(k=>plantAt(plan.chart,k))
-  const worksPoint = pad => offsetPoint(plan.chart.sites[pad].at,worksBay.east,worksBay.north,crust.R)
+  const plants = () => (plan.chart.sites || []).map((_, k) => k).filter((k) => plantAt(plan.chart, k))
+  const worksPoint = (pad) => offsetPoint(plan.chart.sites[pad].at, worksBay.east, worksBay.north, crust.R)
   function locatePlant(pad) {
-    if (!plantAt(plan.chart,pad)) return
+    if (!plantAt(plan.chart, pad)) return
     inspected = pad
-    setMode('local')
-    center = worksPoint(pad)
-    scale = 35
+    focusHere(worksPoint(pad), 35, 185)
     cursorPos = null
     rerender()
   }
@@ -346,20 +348,158 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   const detach = maps.open(rerender)
   function projectionNow() {
-    return projection(mode, canvas.clientWidth, canvas.clientHeight, center, crust.R, scale)
+    return projection(
+      mode === 'relief' ? 'local' : mode,
+      canvas.clientWidth,
+      canvas.clientHeight,
+      center,
+      crust.R,
+      scale,
+    )
+  }
+  // Shift in the visible tangent plane. Keeping the focal altitude makes
+  // the terrain under the two fingers (or wheel) stay under the gesture.
+  function slide(view, from, to, ratio) {
+    const x = (to[0] - view.width / 2) * ratio + view.width / 2 - from[0]
+    const y = (to[1] - view.height / 2) * ratio + view.height / 2 - from[1]
+    center = view.shift(x, y)
+    const ground = crust.surface(center)
+    lift = view.target[1] - (ground.wet ? ground.water : ground.h)
   }
   function zoom(k, cursor) {
-    const anchor = cursor && projectionNow().pick(...cursor)
+    const anchor = mode !== 'relief' && cursor && projectionNow().pick(...cursor)
     scale = bound(
       scale * k,
       mode === 'globe' ? 0.7 : mode === 'flat' ? 1 : 0.18,
-      mode === 'globe' ? (winds ? crust.R / 132000 : 3.7) : mode === 'flat' ? 2.25 : 48,
+      mode === 'globe'
+        ? winds
+          ? crust.R / 132000
+          : 3.7
+        : mode === 'flat'
+          ? 2.25
+          : mode === 'relief'
+            ? 320
+            : 48,
     )
     if (anchor) center = anchored(projectionNow(), anchor, ...cursor)
+    if (mode === 'relief' && proj?.shift && cursor)
+      slide(proj, cursor, cursor, projectionNow().metres / proj.metres)
+    rerender()
+  }
+  const normalHint = caption.textContent
+  const raised = q('[data-air=proj-relief]')
+  let surface,
+    starting = false,
+    yaw = 0.59,
+    elevation = 0.715,
+    lift = 0
+  function flatten() {
+    if (abandoned) return
+    surface?.dispose()
+    surface = undefined
+    if (raised) raised.disabled = true
+    if (mode !== 'relief') return
+    setMode('local')
+    caption.textContent = '立体显示不可用，已回到近地地图'
+    update(state)
+  }
+  function prepareSurface() {
+    if (!surface && !starting) {
+      starting = true
+      import('./reliefstage.js')
+        .then(({ reliefStage }) => {
+          starting = false
+          if (abandoned || mode !== 'relief') return
+          surface = reliefStage(crust, rerender, flatten)
+          rerender()
+        })
+        .catch(flatten)
+    }
+  }
+  function frameSite(at, zoom) {
+    yaw = 0.59
+    elevation = 0.715
+    lift = 0
+    scale = zoom
+    const close = (p) => p && rangeBearing(at, p, crust.R).range < 1
+    const m = plan.chart.monuments?.find((p) => close(p.at))
+    if (m) {
+      const top = Math.max(0, ...m.parts.map((part) => part.center[1] + part.size[1] * 0.5))
+      const { az, range: distance } = rangeBearing(m.at, m.entry.at, crust.R)
+      const floor = crust.surface(m.at),
+        gate = crust.surface(m.entry.at)
+      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+      // Fit the approach and roof together. A distant gate can be down a
+      // slope or at sea level, not necessarily on the district's datum.
+      const slant = bound(0.62 + 0.14 * (aspect - 1.3), 0.39, 0.93)
+      yaw = PI - az + slant
+      elevation = 0.543
+      const focal = m.datum + top * 0.342
+      lift = focal - (floor.wet ? floor.water : floor.h)
+      const below =
+        cos(slant) * distance * sin(elevation) + (focal - (gate.wet ? gate.water : gate.h)) * cos(elevation)
+      const lower = panel && !panel.hidden ? 0.367 : 0.415
+      const span = Math.max(
+        5420,
+        top * 1.73,
+        below / lower,
+        (sin(slant) * distance) / 0.455 / Math.max(0.01, aspect),
+      )
+      scale = 9400 / Math.max(5250, span * Math.min(1, aspect))
+    } else if (plants().some((i) => close(worksPoint(i)))) {
+      yaw = worksBay.angle - 0.21
+      elevation = 0.64
+      lift = 6
+      scale = canvas.clientWidth < 420 ? 146 : 185
+    } else if (plan.chart.sites.some((p) => close(p.at))) {
+      yaw = -0.2
+      elevation = 0.79
+      lift = 8
+      scale = 41
+    } else if (atBuilding(plan.chart, at)) {
+      lift = 5
+      scale = 169
+    }
+  }
+  function focusHere(at, zoom, detail) {
+    if (mode === 'relief') frameSite(at, detail || zoom)
+    else {
+      setMode('local')
+      scale = zoom
+    }
+    center = at.slice()
     rerender()
   }
   function setMode(kind) {
+    if (kind === 'relief' && (!raised || raised.disabled)) return
+    if (kind === 'relief' && mode === kind) return
+    grab = null
+    proj = undefined
+    cursorPos = null
+    rerender()
+    const last = mode
     mode = kind
+    if (kind === 'relief') {
+      if (last !== 'local' && last !== 'relief') center = state.at.slice()
+      frameSite(center, last === 'local' ? scale : 1)
+      prepareSurface()
+      caption.textContent = matchMedia('(pointer:coarse)').matches
+        ? '单指旋转　·　双指缩放或平移　·　轻触地面设航点'
+        : '拖动旋转俯仰　·　右键拖动平移　·　滚轮缩放　·　点地面设航点'
+      prior = ''
+      return
+    }
+    caption.textContent = normalHint
+    if (last === 'relief') {
+      surface?.dispose()
+      surface = undefined
+      delete canvas.dataset.relief
+      if (kind === 'local') {
+        scale = bound(scale, 0.18, 48)
+        prior = ''
+        return
+      }
+    }
     center = (kind === 'local' && state.focus && state.target !== 3 ? entryFix(state) : state.at).slice()
     scale = 1
     prior = ''
@@ -367,14 +507,42 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   }
   function command(key) {
     if (key === 'locateGate' || key === 'markGate') return visits.command(key)
+    if (key === 'liftview' && terminal()) {
+      const tower = terminal()
+      const crown = tower.parts.find((p) => p.kind === 'crown')
+      if (!crown) return
+      const [east, up, south] = crown.center
+      const a = tower.bearing
+      center = offsetPoint(
+        plan.chart.sites[0].at,
+        cos(a) * east - sin(a) * south,
+        -sin(a) * east - cos(a) * south,
+        crust.R,
+      )
+      const q = crust.surface(center)
+      lift = tower.datum + up * 0.68 - (q.wet ? q.water : q.h)
+      yaw = 0.67 - a
+      elevation = 0.555
+      scale = 0.954
+      cursorPos = null
+      return rerender()
+    }
     if (key === 'plantview') {
       const sites = plants()
       if (!sites.length) return
       const i = sites.indexOf(inspected)
-      return locatePlant(i >= 0 ? sites[(i+1)%sites.length] :
-        sites.includes(state.target) ? state.target : sites.reduce((a,b)=>
-          rangeBearing(state.at,worksPoint(a),crust.R).range <=
-          rangeBearing(state.at,worksPoint(b),crust.R).range ? a : b))
+      return locatePlant(
+        i >= 0
+          ? sites[(i + 1) % sites.length]
+          : sites.includes(state.target)
+            ? state.target
+            : sites.reduce((a, b) =>
+                rangeBearing(state.at, worksPoint(a), crust.R).range <=
+                rangeBearing(state.at, worksPoint(b), crust.R).range
+                  ? a
+                  : b,
+              ),
+      )
     }
     // Fit the six roofs, the asphalt loop and the two rows of controls.
     // Looking at a port never retargets the ship or cancels a flight.
@@ -389,9 +557,11 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       const top = q('.da-sights')?.offsetHeight || 0
       const margin = Math.max(44, top + 21)
       const usable = Math.max(0.39 * h, h - 2 * margin)
-      setMode('local')
-      center = port.at.slice()
-      scale = bound((9400 / Math.max(1, Math.min(w, h))) * Math.min(w / 271, usable / 243), 1, 34)
+      focusHere(
+        port.at,
+        bound((9400 / Math.max(1, Math.min(w, h))) * Math.min(w / 271, usable / 243), 1, 34),
+        41,
+      )
       cursorPos = null
       return
     }
@@ -408,9 +578,10 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       if (pointAt(fix.at) === false) return
       failed = false
       rememberCoast(plan.chart, fix)
-      setMode('local')
-      center = fix.at.slice()
-      scale = fix.subject ? (fix.scale || 5.8) : fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5)
+      focusHere(
+        fix.at,
+        fix.subject ? fix.scale || 5.8 : fix.key ? 4.3 : bound(3500 / Math.max(200, fix.range), 0.28, 5),
+      )
       rerender()
       status.textContent = '正在设定航点'
       return
@@ -433,6 +604,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     if (key.startsWith('proj-')) setMode(key.slice(5))
     if (key === 'aim' || key === 'locate') {
       center = (key === 'aim' ? state.focus.at : state.at).slice()
+      lift = 0
       rerender()
     }
     if (key === 'plus' || key === 'less') zoom(key === 'plus' ? 1.34 : 0.75)
@@ -473,7 +645,9 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
             manifest.map((a,i)=>'<option value="'+i+'">'+esc(siteLabel(a))+'</option>').join('')
           : ''
       }
-      const any=!!(sites.length||manifest?.length)
+      const liftOn=!!terminal()
+      if(mast.hidden===liftOn)mast.hidden=!liftOn
+      const any=!!(sites.length||manifest?.length||liftOn)
       if(panel.hidden===any) panel.hidden=!any
       const zoom=panel.querySelector('[data-air=plantview]')
       if(zoom.hidden===!!sites.length)zoom.hidden=!sites.length
@@ -516,6 +690,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         if (prior !== '') {
           if (winds) selected = sequence = undefined
           center = s.focus.at.slice()
+          if(mode==='relief')frameSite(center,scale)
         }
       }
       for (const x of root.querySelectorAll('[data-air^=proj-]'))
@@ -558,11 +733,29 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     }
     proj = projectionNow()
     center = proj.point
-    const place = proj.place
+    const model = mode === 'relief'
     ctx.setTransform(d, 0, 0, d, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-    maps.draw(ctx, proj, d, !!grab)
-    paintGrid(ctx, place, proj, w, h, mode, plan.chart, maps.sampling?.())
+    if (model) {
+      try {
+        proj = surface?.draw(ctx, proj, d, yaw, elevation, lift)
+      } catch (error) {
+        console.warn('立体地图', error)
+        flatten()
+        return
+      }
+      const status = proj ? 'ready' : 'loading'
+      if (status !== canvas.dataset.relief) canvas.dataset.relief = status
+      if (!proj) {
+        cursor.textContent = '正在测绘地形…'
+        return
+      }
+    } else {
+      delete canvas.dataset.relief
+      ctx.clearRect(0, 0, w, h)
+      maps.draw(ctx, proj, d, !!grab)
+      paintGrid(ctx, proj.place, proj, w, h, mode, plan.chart, maps.sampling?.())
+    }
+    const place = proj.place
     if (winds) {
       const name = selected ? 'storm' : mode
       for (const el of root.querySelectorAll('[data-air^=proj-]')) {
@@ -607,7 +800,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     // Show which way the camera will be facing. The thin sight line is
     // never a continuation of the amber path the pilot will fly.
     let lens
-    if (viewpoint && mode === 'local') {
+    if (viewpoint && (mode === 'local' || model)) {
       const p = place(viewpoint.at),
         q = place(viewpoint.focus.at)
       if (p && q && Math.hypot(q[0] - p[0], q[1] - p[1]) > 18) {
@@ -739,8 +932,8 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     for (let k = 0; k < 20; k++) {
       // Samples closest to the pad share a single pixel at globe
       // scale. Prefer the pad and its local chart to a stack of labels.
-      if (mode !== 'local' && k >= 8 && k < 19) continue
-      if (mode === 'local' && k >= 3 && k < 8 && k !== s.target) continue
+      if (mode !== 'local' && !model && k >= 8 && k < 19) continue
+      if ((mode === 'local' || model) && k >= 3 && k < 8 && k !== s.target) continue
       if (k !== s.target && ((k === 19 && s.log?.fieldSet) || available(plan, k))) pin(k)
     }
     const contact = place(s.at)
@@ -753,7 +946,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       mark(contact, -1, '本舰', '#66f0ff', false, ang)
     }
     for (const t of s.traffic || []) mark(place(t.at), -1, t.name, '#95c8ff', false, t.yaw)
-    if (mode === 'local')
+    if (mode === 'local' || model)
       for (const t of s.life || []) {
         const p = place(t.at)
         if (!p || pins.some(([x, y]) => hypot(x - p[0], y - p[1]) < 9)) continue
@@ -767,8 +960,24 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       const reserved = [...busy]
       for (const [x,y] of pins) reserved.push([x-10,y-10,20,20])
       for (const k of plants()) {
-        const spot = placard(ctx,w,h,place(worksPoint(k)),k,visibleProcess(plantAt(plan.chart,k)),
-          reserved,avoid,Math.min(76,h*.3))
+        const point = place(worksPoint(k))
+        if (model && point && proj.metres < 0.55) {
+          // Keep the clickable plate clear of the machinery below it.
+          const rise = Math.min(h * 0.38, 12 / proj.metres)
+          const half = Math.min(w * 0.36, 23 / proj.metres)
+          reserved.push([point[0] - half, point[1] - rise, 2 * half, rise + Math.min(28, h * 0.15)])
+        }
+        const spot = placard(
+          ctx,
+          w,
+          h,
+          point,
+          k,
+          visibleProcess(plantAt(plan.chart, k)),
+          reserved,
+          avoid,
+          Math.min(76, h * 0.3),
+        )
         if (spot) factories.push(spot)
       }
       if(manifest?.length) {
@@ -792,7 +1001,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
         }
       }
     }
-    visits.draw(ctx, w, h, place, mode, [...busy, ...pins.map(([x, y]) => [x-10, y-10, 20, 20]),
+    visits.draw(ctx, w, h, place, model?'local':mode, [...busy, ...pins.map(([x, y]) => [x-10, y-10, 20, 20]),
       ...structures.map(b => b.box).filter(Boolean).map(b => [b.l,b.t,b.width,b.height])],
       q('.da-sights')?.offsetHeight || 0, Math.min(76,h*.3))
     const read = cursorPos && proj.pick(...cursorPos)
@@ -804,15 +1013,15 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       const d = water - h
       const deep = d < 10 ? d.toFixed(1) + ' m' : range(d)
       const sound =
-        mode === 'local'
+        mode === 'local' || model
           ? (w < 520 ? (crust.terrain === 2 ? '熔岩深 ' : '水深 ') : name + ' · 深 ') + deep
           : name
-      const roof = mode === 'local' && proj.metres < 3 ? roofAt(crust, point) : 0
+      const roof = (mode === 'local' || model) && proj.metres < 3 ? roofAt(crust, point) : 0
       note =
         '　·　' +
         (wet ? sound : roof >= 1 ? (w >= 540 ? range(h) + ' · ' : '') + '建筑高约 ' + roof + ' m' : range(h))
     }
-    cursor.textContent = (read ? '' : '中心　') + position(point, mode === 'local' ? 5 : 3) + note
+    cursor.textContent = (read ? '' : '中心　') + position(point, mode === 'local' || model ? 5 : 3) + note
   }
   const xy = (e) => {
     const r = canvas.getBoundingClientRect()
@@ -827,14 +1036,55 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     },
     { passive: false },
   )
+  canvas.addEventListener('contextmenu', (e) => {
+    if (mode === 'relief') e.preventDefault()
+  })
+  canvas.addEventListener('pointercancel', () => {
+    grab = null
+  })
   canvas.addEventListener('pointerdown', (e) => {
-    if (grab || !proj || e.button) return
+    const pan = mode === 'relief' && (e.button === 2 || e.shiftKey)
     const [x, y] = xy(e)
-    grab = { x, y, id: e.pointerId, initial: proj.point, anchor: proj.pick(x, y), view: proj, dist: 0 }
+    if (mode === 'relief' && grab?.touch && !grab.pair && e.pointerType === 'touch' && proj?.shift) {
+      const a = grab.touch
+      grab.pair = {
+        id: e.pointerId,
+        at: [x, y],
+        start: [(a[0] + x) / 2, (a[1] + y) / 2],
+        span: Math.max(1, hypot(x - a[0], y - a[1])),
+        scale,
+        view: proj,
+      }
+      canvas.setPointerCapture(e.pointerId)
+      return
+    }
+    if (grab || !proj || (e.button && !pan)) return
+    grab = {
+      x,
+      y,
+      pan,
+      touch: e.pointerType === 'touch' ? [x, y] : null,
+      id: e.pointerId,
+      initial: proj.point,
+      anchor: proj.pick(x, y),
+      view: proj,
+      dist: 0,
+    }
     canvas.setPointerCapture(e.pointerId)
   })
   canvas.addEventListener('pointermove', (e) => {
     const [x, y] = (cursorPos = xy(e))
+    if (grab?.touch && grab.id === e.pointerId) grab.touch = [x, y]
+    if (grab?.pair) {
+      const { pair, touch } = grab
+      if (pair.id === e.pointerId) pair.at = [x, y]
+      const [a, b] = touch,
+        [u, v] = pair.at
+      scale = bound((pair.scale * hypot(u - a, v - b)) / pair.span, 0.18, 320)
+      slide(pair.view, pair.start, [(u + a) / 2, (v + b) / 2], pair.scale / scale)
+      rerender()
+      return
+    }
     if (grab?.id !== e.pointerId) {
       rerender()
       return
@@ -843,6 +1093,16 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
       dy = y - grab.y
     grab.dist = max(hypot(dx, dy), grab.dist)
     if (grab.dist < 4) return
+    if (mode === 'relief') {
+      if (grab.pan) {
+        slide(grab.view, [0, 0], [dx, dy], 1)
+      } else {
+        yaw = grab.view.yaw - (dx * 5.5) / width
+        elevation = bound(grab.view.elevation + (dy * 1.94) / height, 0.46, 1.48)
+      }
+      rerender()
+      return
+    }
     const a = grab.initial
     if (grab.anchor && (mode !== 'globe' || proj.pick(x, y))) {
       center = anchored(grab.view, grab.anchor, x, y)
@@ -863,7 +1123,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
   canvas.addEventListener('pointerup', (e) => {
     if (grab?.id !== e.pointerId) return
     const [x, y] = xy(e)
-    const tap = grab.dist < 4 && hypot(x - grab.x, y - grab.y) < 5
+    const tap = proj && !grab.pan && !grab.pair && grab.dist < 4 && hypot(x - grab.x, y - grab.y) < 5
     grab = null
     rerender()
     if (!tap) return
@@ -894,6 +1154,7 @@ export function planetMap(root, plan, crust, initial, select, pointAt, shared) {
     source: maps.source,
     dispose() {
       abandoned = true
+      surface?.dispose()
       observer.disconnect()
       detach()
       if (!shared) maps.dispose()

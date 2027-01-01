@@ -890,6 +890,26 @@
   height: 100%;
   cursor: crosshair;
 }
+#sw-landing .da-map canvas[data-relief] {
+  touch-action: none;
+  cursor: grab;
+}
+#sw-landing .da-map canvas[data-relief='loading'] {
+  opacity: .55;
+  cursor: progress;
+}
+#sw-landing .da-map canvas[data-relief] + span {
+  max-width: calc(100% - 70px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 1200px) and (min-height: 780px) {
+  #sw-landing .da-sheet.da-atlas:has(canvas[data-relief]) {
+    width: min(1660px, 94vw);
+    height: min(1040px, 92dvh);
+  }
+}
 #sw-landing .da-map canvas:active {
   cursor: grabbing;
 }

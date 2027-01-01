@@ -158,6 +158,13 @@ export function blockPlan(c, f) {
                 ? 14
                 : -1
   if (base < 0) return
+  const { variety, yaw } = stonePlan(c, f)
+  const depth = Number.isFinite(f.stage) ? saturate((f.stage - f.h) / f.rise) : 0
+  return { index: base + variety, yaw, depth }
+}
+
+export function stonePlan(c, f) {
+  const kind = f.kind
   const tag = Math.fround(
     Number.isFinite(f.stage)
       ? (f.ledge ? -1 : 1) * riverCode(f)
@@ -165,10 +172,9 @@ export function blockPlan(c, f) {
         ? remnantSeed(f)
         : f.salt / 4294967296,
   )
-  const index = base + rockVariety(kind, tag, c.terrain === 0)
+  const variety = rockVariety(kind, tag, c.terrain === 0)
   const yaw = rockTurn(kind, tag, c.terrain === 0) * Math.PI * 2
-  const depth = Number.isFinite(f.stage) ? saturate((f.stage - f.h) / f.rise) : 0
-  return { index, yaw, depth }
+  return { variety, yaw }
 }
 function blocks(b, pixels, w, h, x, y, r, rise, rgb, alpha, shadow) {
   const { index, yaw, depth } = b

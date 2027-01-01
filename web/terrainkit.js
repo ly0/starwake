@@ -39,16 +39,47 @@ export function landAtlas(c, width) {
   }
   return { width, height, out }
 }
+// A texel covers kilometres on an overview map. Low-pass the surveyed
+// heights before thresholding the shore, or single samples of small islands
+// turn into black and white speckle. Keep the original flight field intact.
+function chartHeights({ width: w, height: h, out }) {
+  const surface = new Float32Array(w * h),
+    rows = new Float32Array(w * h)
+  for (let k = 0; k < surface.length; k++) surface[k] = out[k * 4]
+  for (let step = 1; step <= Math.max(1, w / 930); step *= 2) {
+    for (let y = 0; y < h; y++) {
+      const k = y * w
+      const d = Math.min(w - 1, Math.round(step / Math.max(0.22, Math.sin((PI * (y + 0.5)) / h))))
+      for (let x = 0; x < w; x++) {
+        const a = x - d < 0 ? x - d + w : x - d,
+          b = x + d >= w ? x + d - w : x + d
+        rows[k + x] = (surface[k + a] + 2 * surface[k + x] + surface[k + b]) * 0.25
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      const a = max(0, y - step) * w,
+        b = min(h - 1, y + step) * w,
+        k = y * w
+      for (let x = 0; x < w; x++) surface[k + x] = (rows[a + x] + 2 * rows[k + x] + rows[b + x]) * 0.25
+    }
+  }
+  return surface
+}
+
 export function makeSurveyMap(c, atlas) {
   const { width: w, height: h, out } = atlas
   const pixels = new Uint8ClampedArray(out.length)
+  const field = chartHeights(atlas)
+  const type = c.terrain
+  // Deep, shelf, coastal plain, upland and high plateau. The melt and
+  // water ramps are disjoint at the same zero datum used by the pilot.
   const ramp = [
     [
-      [5, 27, 46],
-      [38, 128, 151],
-      [142, 125, 88],
-      [58, 110, 71],
-      [217, 197, 151],
+      [6, 24, 47],
+      [19, 125, 147],
+      [181, 164, 111],
+      [56, 107, 76],
+      [208, 190, 152],
     ],
     [
       [54, 44, 32],
@@ -58,32 +89,32 @@ export function makeSurveyMap(c, atlas) {
       [220, 201, 166],
     ],
     [
-      [118, 25, 6],
-      [255, 127, 42],
-      [91, 65, 53],
-      [104, 80, 77],
-      [215, 172, 144],
+      [182, 43, 5],
+      [255, 139, 46],
+      [67, 55, 59],
+      [113, 88, 81],
+      [216, 185, 149],
     ],
     [
       [12, 55, 79],
-      [40, 134, 173],
-      [125, 181, 207],
-      [180, 222, 236],
-      [241, 248, 251],
+      [47, 108, 149],
+      [105, 156, 183],
+      [182, 215, 228],
+      [229, 240, 247],
     ],
     [
-      [19, 23, 29],
-      [55, 61, 69],
-      [91, 88, 91],
-      [135, 135, 134],
+      [22, 24, 29],
+      [55, 60, 68],
+      [96, 93, 94],
+      [146, 139, 135],
       [226, 222, 208],
     ],
     [
-      [50, 37, 31],
-      [93, 47, 34],
-      [164, 95, 57],
-      [174, 123, 79],
-      [239, 210, 147],
+      [58, 32, 27],
+      [102, 45, 32],
+      [143, 72, 47],
+      [180, 123, 79],
+      [244, 212, 149],
     ],
     [
       [20, 30, 42],
@@ -93,34 +124,53 @@ export function makeSurveyMap(c, atlas) {
       [235, 232, 202],
     ],
     [
-      [4, 19, 37],
-      [19, 76, 99],
-      [133, 137, 83],
-      [74, 116, 73],
-      [213, 211, 181],
+      [5, 21, 39],
+      [22, 95, 110],
+      [160, 157, 101],
+      [64, 105, 76],
+      [219, 219, 210],
     ],
-  ][c.terrain]
+  ][type]
+  const edge = type === 2 ? [255, 167, 53] : [122, 235, 218]
+  const d = Math.max(1, Math.round(w / 780))
   for (let row = 0; row < h; row++) {
-    for (let col = 0; col < w; col++) {
-      const i = (row * w + col) * 4
-      const height = (out[i] / 255 - 0.5) * 3760
-      const rel =
-        (2 * out[i] - out[(row * w + ((col + w - 1) % w)) * 4] - out[(max(0, row - 1) * w + col) * 4]) *
-        0.0065
+    const k = row * w,
+      north = max(0, row - d) * w,
+      south = min(h - 1, row + d) * w
+    const extent = Math.sin((PI * (row + 0.5)) / h)
+    const span = Math.min(w - 1, Math.round(d / Math.max(0.25, extent)))
+    for (let x = 0; x < w; x++) {
+      const j = k + x,
+        i = 4 * j
+      const a = field[k + (x - span < 0 ? x - span + w : x - span)],
+        b = field[k + (x + span >= w ? x + span - w : x + span)]
+      const u = field[north + x],
+        v = field[south + x]
+      const grade = (b - a) * 0.017 + (v - u) * 0.021
+      const ridge = field[j] - (a + b + u + v) * 0.25
+      const detail = out[i] - field[j]
       const tone = out[i + 1] / 255,
         reef = out[i + 2] / 255
-      let s = 2 + height * 0.0015 + tone * 0.42
+      const height = (field[j] + detail * 0.145 - 127.5) * (3760 / 255)
+      let s = 2 + height * 0.00165 + tone * 0.44
+      if (type === 4) s = 1.45 + height * 0.0022 + tone * 0.63
       if (c.liquid)
         s =
-          height < -6
-            ? min(1.33, 1 + height * 0.0018 + reef * 0.26)
-            : 2 + min(2, height * 0.0019 + tone * 0.29)
-      if (!c.solid)
-        s = 1.68 + Math.sin(row * 0.18 + reef * 0.64) * 0.6 + 0.66 * Math.cos(row * 0.077) + tone * 0.88
+          height < 0
+            ? max(0, 1 + height * 0.00174 + reef * 0.11)
+            : 2 + min(2, height * (type === 2 ? 0.00208 : 0.00239) + tone * 0.34)
+      if (!c.solid) s = 1.68 + sin(row * 0.18 + reef * 0.64) * 0.6 + 0.66 * cos(row * 0.077) + tone * 0.88
       s = max(0, min(s, 3.9999))
-      const v = Math.floor(s),
-        light = 0.93 + min(0.27, max(-0.21, rel)) + tone * 0.17
-      for (let k = 0; k < 3; k++) pixels[i + k] = mix(ramp[v][k], ramp[v + 1][k], s - v) * light
+      const index = Math.floor(s)
+      const sun = (0.34 * grade) / Math.sqrt(1 + grade * grade)
+      const ao = min(0.12, max(-0.15, ridge * 0.012 + detail * 0.004))
+      const wet = c.liquid && height < 0
+      const light = 0.898 + tone * 0.15 + reef * 0.065 + (sun + ao) * (wet ? 0.48 : 1)
+      const shore = wet ? 0.52 * saturate(1 + height / 104) ** 2 : 0
+      for (let z = 0; z < 3; z++) {
+        const albedo = mix(ramp[index][z], ramp[index + 1][z], s - index)
+        pixels[i + z] = mix(albedo * light, edge[z], shore)
+      }
       pixels[i + 3] = 255
     }
   }

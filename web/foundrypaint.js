@@ -10,7 +10,7 @@ import { yardLight } from './docklight.js'
 export const portHaze = `
 
       #ifdef USE_FOG
-        vec3 look=inverseTransformDirection(-normalize(vViewPosition),viewMatrix);
+        vec3 look=inverseTransformDirection(-(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),viewMatrix);
         float len=length(vViewPosition);
         float density=clamp(fogDensity*5420.,0.,1.);
         float slope=abs(look.y);
@@ -81,7 +81,7 @@ function stencil() {
 // Normal shadow receivers still use the planet's cloud cover, PCF and
 // horizon. A broad sky reflection and the amber bounce off the hot throat
 // remain visible when the sun is hidden behind a loading floor.
-export function foundryPaint(showers) {
+export function foundryPaint(showers, survey = false) {
   const mark = stencil()
   const shared = {
     keyDir: { value: new T.Vector3(0, 1, 0) },
@@ -102,7 +102,7 @@ export function foundryPaint(showers) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.23 })
   Object.assign(shared, surfaceStock(mat, true))
   mat.name = 'Tidal / cladding and plant floors'
-  mat.customProgramCacheKey = () => 'kiln-jacket-v8'
+  mat.customProgramCacheKey = () => survey ? 'kiln-map' : 'kiln-jacket-v8'
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared)
     s.vertexShader =
@@ -277,7 +277,7 @@ export function foundryPaint(showers) {
       vec2 du=dFdx(piece),dv=dFdy(piece);
       // Project the eye into each tangent before following the relief.
       vec3 viewX=dFdx(-vViewPosition),viewY=dFdy(-vViewPosition);
-      vec3 outN=normalize(vNormal),eye=normalize(vViewPosition);
+      vec3 outN=normalize(vNormal),eye=(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition));
       vec3 bX=cross(viewY,outN),bY=cross(outN,viewX);
       float area=dot(viewX,bX);
       float orient=sign(area)/max(abs(area),1.e-8);
@@ -628,8 +628,8 @@ export function foundryPaint(showers) {
           '#include <opaque_fragment>',
           `
       vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-      vec3 skyRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-      float fresnel=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),4.);
+      vec3 skyRay=inverseTransformDirection(reflect(-(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),normal),viewMatrix);
+      float fresnel=pow(max(0.,1.-abs(dot((isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),normal))),4.);
       float sheen=mix(.024,.293,fresnel)*smoothstep(-.32,.5,skyRay.y);
       // The covered yard has relatively little view of the sky. On the
       // outside of the truss the ocean remains a large blue reflector.
@@ -792,8 +792,8 @@ export function foundryPaint(showers) {
       #include <opaque_fragment>
     `,
         )
-        .replace('#include <fog_fragment>', portHaze)
-    fadeSunShadow(s)
+        .replace('#include <fog_fragment>', survey ? '#include <fog_fragment>' : portHaze)
+    if (!survey) fadeSunShadow(s)
   }
   return {
     mat,

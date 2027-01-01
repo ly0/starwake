@@ -46,6 +46,11 @@ await game(
         const chart = landAtlas(c, 1024)
         const pixels = makeSurveyMap(c, chart)
         const Native = window.Worker
+        const context = HTMLCanvasElement.prototype.getContext
+        let posts = 0,
+          terrain = 0,
+          pending,
+          hold = false
         let ctrl,
           screen,
           stale,
@@ -58,6 +63,14 @@ await game(
         window.Worker = class extends Native {
           constructor(url, options) {
             super(url, options)
+            if (String(url).endsWith('/reliefworker.js')) {
+              this.addEventListener('message', (event) => {
+                terrain++
+                if (!hold) return
+                pending = () => this.onmessage(event)
+                event.stopImmediatePropagation()
+              })
+            }
             if (!String(url).endsWith('/chartworker.js')) return
             this.addEventListener('message', (event) => {
               done++
@@ -68,6 +81,7 @@ await game(
           }
           postMessage(m, ...rest) {
             if (m.dim) issued++
+            if (m.serial && m.cells) posts++
             super.postMessage(m, ...rest)
           }
         }
@@ -143,6 +157,42 @@ await game(
             held = false
             stale()
           },
+          startSurface() {
+            if (fallback)
+              HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+                return type === 'webgl2' ? null : context.call(this, type, ...args)
+              }
+            point = undefined
+            ctrl.command('locate')
+            ctrl.command('proj-relief')
+            ctrl.update(state)
+          },
+          relief: () => ({
+            mode: screen.dataset.relief,
+            disabled: root.querySelector('[data-air=proj-relief]').disabled,
+            posts,
+            terrain,
+            held: !!pending,
+            note: root.querySelector('.da-caption').textContent,
+          }),
+          freeze() {
+            hold = true
+          },
+          release() {
+            hold = false
+            pending()
+            pending = null
+          },
+          build(built) {
+            plan.chart.ports = {
+              built,
+              open: built,
+              operators: ['', '', ''],
+              surfaceVersion: built + 1,
+              mills: [built ? 15701 : 0, 0, 0],
+            }
+            ctrl.update(state)
+          },
           verify(mode) {
             const dim = { point: state.at, mode, width: 820, height: 560, zoom: 1 }
             const expected = mapGlobe(c.chart, { xs: 1024, ys: 512, pixels }, dim)
@@ -165,6 +215,7 @@ await game(
             ctrl.dispose()
             maps.dispose()
             window.Worker = Native
+            HTMLCanvasElement.prototype.getContext = context
             host.remove()
           },
         }
@@ -231,8 +282,82 @@ await game(
     await p.mouse.click(140, 139)
     const after = await p.evaluate(() => compareMap.point())
     assert.ok(rangeBearing(before, after, plan.chart.radius).range < 0.03)
+    // The same canvas accepts gestures on the raised terrain. Exercise
+    // rollback, a late worker reply and a landing permit changed in flight.
+    await p.evaluate(() => compareMap.startSurface())
+    if (fallback) {
+      await wait(() => compareMap.relief().disabled)
+      await frame()
+      const value = await p.evaluate(() => compareMap.relief())
+      assert.match(value.note, /近地地图/)
+      assert.equal(value.mode, undefined)
+      await p.mouse.click(140, 139)
+      assert(await p.evaluate(() => compareMap.point()))
+    } else {
+      const ready = async () => {
+        await frame()
+        await wait(() => {
+          const r = compareMap.relief()
+          return r.mode === 'ready' && r.posts === r.terrain
+        })
+        await frame()
+      }
+      await ready()
+      await p.evaluate(() => compareMap.save())
+      await p.mouse.move(330, 235)
+      await p.mouse.down()
+      await p.mouse.move(488, 323, { steps: 9 })
+      await p.mouse.up()
+      await frame()
+      const turned = await compare()
+      assert(turned.solid === 1 && turned.changed > 0.06)
+      assert.equal(await p.evaluate(() => compareMap.point()), undefined)
+      await p.mouse.move(273, 286)
+      await p.mouse.down({ button: 'right' })
+      await p.mouse.move(320, 300, { steps: 4 })
+      await p.mouse.up({ button: 'right' })
+      await ready()
+      assert.equal(await p.evaluate(() => compareMap.point()), undefined)
+      await p.mouse.click(310, 255)
+      const anchor = await p.evaluate(() => compareMap.point())
+      assert(anchor)
+      await p.mouse.wheel(0, -67)
+      await ready()
+      await p.mouse.click(310, 255)
+      assert(rangeBearing(anchor, await p.evaluate(() => compareMap.point()), plan.chart.radius).range < 0.03)
+      await p.evaluate(() => {
+        compareMap.freeze()
+        compareMap.select(1)
+      })
+      await wait(() => compareMap.relief().held)
+      await p.evaluate(() => compareMap.select(0))
+      await frame()
+      await p.evaluate(() => compareMap.release())
+      await ready()
+      await p.evaluate(() => compareMap.build(0))
+      await ready()
+      await p.evaluate(() => {
+        compareMap.save()
+        compareMap.build(1)
+      })
+      await ready()
+      const port = await compare()
+      assert(port.solid === 1 && port.changed > 0.04)
+      await p.evaluate(() => {
+        compareMap.command('proj-flat')
+        compareMap.command('proj-relief')
+        compareMap.command('proj-local')
+      })
+      await frame()
+      assert.equal(await p.evaluate(() => compareMap.relief().mode), undefined)
+      console.log('PASS terrain gestures, worker replacement and construction', { turned, port })
+    }
     await p.evaluate(() => compareMap.end())
     console.log('PASS map prefetch, immediate drag, delayed return, projections and wheel')
   },
-  { school: true, states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }], serverBinary: process.env.SW_SYSTEM_SERVER },
+  {
+    school: true,
+    states: [{ Sector: 1, Orbit: way, X: 1, Y: 0, Z: 0 }],
+    serverBinary: process.env.SW_SYSTEM_SERVER,
+  },
 )

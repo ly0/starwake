@@ -1,6 +1,6 @@
 {
   "name": "starwake",
-  "version": "0.527.0",
+  "version": "0.528.0",
   "description": "星潮 / Starwake — an original multiplayer space sandbox",
   "private": true,
   "type": "module",
@@ -33,7 +33,7 @@
     "test:midcourse": "node tests/deepmath.mjs && node tests/deepcockpit.mjs && node tests/midcourse.mjs && node tests/midcourse.mjs --small && node tests/midcourse.mjs --remote && node tests/midcourse.mjs --long && node tests/midcourse.mjs --flat && node tests/deepflight.mjs && node tests/nearbyfix.mjs",
     "test:sundial": "node tests/penumbraprofile.mjs && node tests/occlusioncompare.mjs && node tests/sundial.mjs && node tests/decklight.mjs && node tests/limbview.mjs && node tests/limbview.mjs --phone && node tests/limbview.mjs --flat && node tests/sundialrun.mjs",
     "test:firstflight": "go test ./internal/sim -run '^TestRehearsalAdmission/landfall' -count=1 && node tests/orbitaccess.mjs && node tests/landingstation.mjs && node tests/yardacademy.mjs --preload && node tests/yardacademy.mjs landfall",
-    "test:flightmap": "node tests/planisphere.mjs && node tests/landmap.mjs && node tests/landmap.mjs --software",
+    "test:flightmap": "node tests/planisphere.mjs && node tests/reliefgrid.mjs && node tests/landmap.mjs && node tests/landmap.mjs --software",
     "test:director": "node tests/downlook.mjs && node tests/flightdirector.mjs",
     "test:rainfield": "node tests/rainfield.mjs",
     "test:rangeport": "node tests/rangeport.mjs",

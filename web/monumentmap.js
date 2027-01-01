@@ -5,7 +5,7 @@ import { padCode } from './landingnames.js'
 
 export const traverseMenu = `<div class="da-visit" hidden>
 <select aria-label="巨构航点"></select>
-<button data-air="locateGate" title="在近地地图上查看巨构和入口">定位</button>
+<button data-air="locateGate" title="在地图上查看巨构和入口">定位</button>
 <button data-air="markGate" title="将入口设为导航目标，按 R 引导飞行">标记入口</button>
 <button data-air="visit" class="da-accent">穿越</button></div>`
 
@@ -75,12 +75,12 @@ export function monumentAtlas(menu, chart, locate, pointAt) {
       for (const m of plans) {
         const p = place(m.at),
           entry = place(m.entry.at)
-        if (!p || !entry) continue
+        if (!p) continue
         const [x, y] = p,
-          [a, b] = entry,
+          [a, b] = entry || [],
           active = m === selection
         const color = m.stage === 3 ? '#7df1ce' : '#ffd189'
-        if (active && ((x >= 0 && x < w && y >= 0 && y < h) || (a >= 0 && a < w && b >= 0 && b < h))) {
+        if (active && entry && ((x >= 0 && x < w && y >= 0 && y < h) || (a >= 0 && a < w && b >= 0 && b < h))) {
           g.save()
           g.strokeStyle = color
           g.lineWidth = 1.6

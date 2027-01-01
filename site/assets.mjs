@@ -266,11 +266,13 @@ async function picture(key,name,small,slide){
   const bytes=slide||readFileSync(source(key))
   const options=small?{width:620,height:370,fit:'inside'}:{width:2160,height:1920,fit:'inside'}
   const dest=slide?name:figurePath(name), avif=!!slide||dest!==name
-  // Use the same effort for new and archived photographs. Keep
-  // all three quality levels and full-resolution chroma.
+  // Keep the three quality levels and full-resolution chroma. Spend
+  // extra encoder time on dense maps and aerial views of the works.
+  // This keeps their fine lettering and graticules at native resolution.
   const archive=avif&&!slide&&Number(/^docs\/[\w-]+-(\d{3,})\//.exec(key)?.[1])<495
   const quality=slide?65:archive?55:58
-  const effort=3
+  const chart=/(?:^|[-/])(?:atlas|map|globe|chart|orbit|terrain|monuments)(?:[-./0-9_]|$)/.test(key)
+  const effort=avif&&!slide&&chart?6:3
   const group=archive?'album':slide?'slide':'avif'
   const preset=avif?`${group}-v1-${quality}-e${effort}-444`:'v3-'+(small?'cover':'figure')
   const sig=createHash('sha256').update(preset).update(bytes).digest('hex')

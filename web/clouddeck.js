@@ -171,4 +171,58 @@ vec3 cloudLight(vec3 source,vec3 n,vec3 sight,float km,float below){
   if(cloudDeck.w<.5)return source;
   return scatterDeck(source,n,sight,km,cloudDeck.y,true,strength);
 }
+
+// Sunward slopes and shadowed shelves on the upper cloud deck. Positions
+// in the wind field are read at two columns along a tangent. An observer
+// at the edge of the disc sees the elevated column against a lower one.
+float convectiveTop(vec3 p,float px){
+  vec4 a=vapour(p*.0031,px*.004);
+  vec4 b=vapour(p*.0098+a.wxy*.79,px*.017);
+  vec4 c=vapour(p*.034+b.ywx*.43,px*.063);
+  vec4 d=vapour(p*.108+c.zxy*.54,px*.17);
+  return a.w*.73+b.z*.56+c.x*.36+d.y*.2;
+}
+
+vec3 cloudRelief(vec3 rgb,vec3 n,vec3 ray,float km,vec3 pigment,float clear){
+  if(cloudDeck.w<.5)return rgb;
+  float pixel=km;
+  float mask=(1.-smoothstep(14.,93.,pixel))*(1.-smoothstep(.003,.012,aa));
+  if(mask<=.001)return rgb;
+  vec3 p=normalize(deckHit(n,-ray,8.2))*rockRadius;
+  vec3 seed=spin*vec3(42.37,-65.73,16.9);
+  vec3 sun=toSun-dot(n,toSun)*n;
+  p+=wind(p*.00465+seed.xyz)*63.+wind(p*.0193+seed.xzy)*8.;
+  p+=seed*127.;
+  float head=convectiveTop(p,pixel);
+  float barrier=convectiveTop(p+sun*54.,pixel);
+  float edge=smoothstep(-.47,.34,head);
+  float cloud=smoothstep(.24,.68,min(pigment.r,min(pigment.g,pigment.b))+.16*edge);
+  float top=clamp((head-barrier)*1.73,-1.,1.);
+  float sunward=smoothstep(-.064,.21,dot(n,toSun));
+  float lighting=mask*sunward*clear;
+  float slope=clamp(.46*top+.33*head-.055,-.44,.32);
+  vec3 result=rgb*(1.+cloud*slope);
+  vec3 blue=vec3(.025,.046,.076);
+  result+=cloud*blue*max(0.,-top);
+  // The same sun directions light shoals, cloud banks and open water.
+  float water=smoothstep(.066,.21,pigment.b-pigment.r)*(1.-cloud);
+  result*=1.-water*vec3(.23,.177,.13)*smoothstep(.16,.48,barrier);
+  vec3 shallow=vec3(.014,.103,.078)*smoothstep(.07,.29,pigment.g);
+  result+=water*shallow*smoothstep(.16,.56,head);
+  float land=(1.-water)*(1.-cloud);
+  if(land>.005){
+    vec3 q=n*rockRadius/121.+seed;
+    vec4 broad=stratum(q);
+    vec4 folds=stratum(q*3.17+seed.zxy);
+    float range=1.-smoothstep(4.,26.,pixel);
+    float ridge=.48*broad.w+.21*folds.w;
+    vec3 slope=broad.xyz+folds.xyz*.77*range;
+    vec3 rock=normalize(n+slope*clamp(3.2*ridge,-.27,.27));
+    float incidence=max(.0,dot(rock,toSun))-max(.0,dot(n,toSun));
+    float cover=smoothstep(.11,.51,pigment.g);
+    result*=1.+land*(.76*incidence+.17*ridge-.08*cover);
+    result+=land*cover*vec3(.095,.12,.14)*(1.-smoothstep(.0,.06,abs(ridge)));
+  }
+  return mix(rgb,result,lighting);
+}
 `

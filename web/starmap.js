@@ -751,6 +751,8 @@ export function mountStars(host, home, options) {
     const edges = (path) => new Set(path.map((id, j) => key(id, j ? path[j - 1] : home)))
     const measured = !pin && reference != null && endpoint != null && reference !== endpoint
     const basis = depthFrame(spin, pitch)
+    const nearPlane = regional ? region.x * basis.x + region.y * basis.y + region.z * basis.z : 0
+    const depthSpan = regional ? 38 + 61 * Math.abs(basis.t) : 68 + 172 * Math.abs(basis.t)
     if (measured) reportSpan(host, reference, endpoint, basis)
     const depthFocus = stars[reference ?? home]
     const depth = theme === 'depth'
@@ -765,7 +767,7 @@ export function mountStars(host, home, options) {
     const ranging = theme === 'mileage'
     const eclipseView = ranging || theme === 'daylight' || theme === 'shadows' || theme === 'footprints'
     const scene = terrain && !universe ? plate(scenery[region.id].sky, lens.redraw) : bg
-    sky(c, w, h, scene, universe ? (terrain ? 0.18 : 0.24) : terrain ? 0.36 : regional ? 0.155 : 0.21)
+    sky(c, w, h, scene, universe ? (terrain ? 0.18 : 0.24) : terrain ? (regional ? 0.14 : 0.22) : regional ? 0.09 : 0.16)
     // Reference plane and scale. These do not move to put the selected
     // system back at screen centre.
     const scale =
@@ -1092,6 +1094,18 @@ export function mountStars(host, home, options) {
       else if (universe && !large && !hub && !trunk)
         c.globalAlpha = hover || way.length ? (inField(src) && hover ? 0.83 : 0.49) : 0.7
       else c.globalAlpha = 1
+      // Cue depth on the survey without changing a gate's hit area or
+      // tinting routes, warnings and numeric overlays.
+      const normalRadius = r, opacity = c.globalAlpha
+      if (
+        (universe || regional) && (terrain || theme === 'security') &&
+        !large && !unusual && !flown && !backup && !trunk && !hub
+      ) {
+        const face = src.x * basis.x + src.y * basis.y + src.z * basis.z - nearPlane
+        const z = Math.max(-1, Math.min(1, face / depthSpan))
+        r *= 1 + 0.26 * z
+        c.globalAlpha = Math.min(1, c.globalAlpha * (0.91 + 0.17 * z))
+      }
       if (
         (!universe && (close || boost > 1 || hub)) ||
         large ||
@@ -1116,6 +1130,8 @@ export function mountStars(host, home, options) {
         if ((universe && trunk) || hub || (!universe && r > 2.9))
           disc(c, x - 0.2, y - 0.28, r * 0.49, '#f5fbff')
       }
+      r = normalRadius
+      c.globalAlpha = opacity
       if (blocked.has(id)) {
         line(c, x - 5, y - 5, x + 5, y + 5, '#ff6767', 2)
         line(c, x - 5, y + 5, x + 5, y - 5, '#ff6767', 2)

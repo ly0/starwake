@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readPlume } from './plumeprobe.mjs'
 import { game } from './harness.mjs'
 import { stars, lyPerUnit } from '../web/galaxy.js'
-import { emissivity, lattice, grains } from '../web/dustbake.js'
+import { emissivity, lattice, grains, irradiation } from '../web/dustbake.js'
 import { scenery } from '../web/regions.js'
 import { sigma, volumeView } from '../web/stardust.js'
 const [nx, ny, nz] = lattice.size
@@ -29,6 +29,25 @@ for (let i = 3; i < shape.length; i += 4) {
 assert(mass > 0 && plateau > 10)
 assert(Math.hypot(...sums.map((s, j) => s / mass - test[['x', 'y', 'z'][j]])) < 0.13)
 assert.deepEqual(grains(), grains())
+
+// Keep heating independent of political colours. Put each source at a
+// cell centre, so ice-blue, red and dark primaries can be measured exactly.
+const hot = { x: left + 79.5 * cell, y: bottom + 77.5 * cell, z: back + 24.5 * cell, star: 1 }
+const cool = { ...hot, x: hot.x + 24 * cell, star: 2 }
+const dark = { ...hot, x: hot.x + 48 * cell, star: 5 }
+const spectral = irradiation([hot, cool, dark])
+assert.equal(spectral.length, 4 * nx * ny * nz)
+const channel = (x, band = 3) => spectral[4 * ((24 * ny + 77) * nx + x) + band]
+assert(channel(79, 2) > channel(79, 1) && channel(79, 1) > channel(79, 0))
+assert(channel(103, 0) > channel(103, 1) && channel(103, 1) > channel(103, 2))
+assert.equal(channel(79), channel(103))
+assert(channel(79) > channel(80) && channel(80) > channel(81) && channel(81) > 0)
+for (let band = 0; band < 4; band++) {
+  assert.equal(channel(78, band), channel(80, band))
+  assert.equal(channel(85, band), 0)
+  assert.equal(channel(127, band), 0)
+}
+
 const values = emissivity(stars, scenery)
 let error = 0,
   minimum = 255

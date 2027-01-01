@@ -82,6 +82,23 @@ vec3 jets(vec3 m,vec3 albedo,float km,float evening){
   vec3 weatherColour=albedo*(.61+.52*strata)+ice*(.17*strata+.132*towers);
   weatherColour+=upper*(.15*cells+.059*sheet+.05*lit)*strength;
   vec3 cloud=max(vec3(.015),mix(albedo,weatherColour,power));
+  // Reconstruct slopes directly from the sheared cloud tops. Project
+  // the sun into the same tilted frame. A second pattern fixed to the
+  // camera would slide across a cyclone when the observer turns.
+  if(cloudDeck.w>.5&&strength>0.){
+    vec3 beam=vec3(toSun.x*cos(tilt)-toSun.y*sin(tilt),
+                   toSun.x*sin(tilt)+toSun.y*cos(tilt),toSun.z);
+    float top=lit*.39+sheet*.71+cells*.56+towers*.81;
+    vec3 u=dFdx(m)*R,v=dFdy(m)*R;
+    vec3 a=cross(v,m),b=cross(m,u);
+    float det=dot(u,a);
+    float height=mix(13.,91.,smoothstep(3.,150.,km));
+    vec3 g=(dFdx(top)*a+dFdy(top)*b)*(height*det/max(.001,det*det));
+    float delta=dot(normalize(m-g*.64),beam)-dot(m,beam);
+    float edge=.15*clamp(top,-.74,1.)+.34*clamp(delta,-.57,.57);
+    cloud*=1.+strength*evening*edge;
+    cloud+=upper*strength*evening*.115*max(0.,edge+sheet*.56);
+  }
   // Muted blue scattered light in the dark belts. Faint isolated anvils,
   // never a surface beacon or a second set of city lights.
   float twilight=1.-evening;
