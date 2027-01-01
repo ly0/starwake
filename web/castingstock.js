@@ -47,6 +47,7 @@ export function unpackCastings(data, limits, illuminated) {
         col[3 * j + d] = Math.round(linear[view.getUint8(p + 9 + d)] * (mode >= 2 ? 1 : occlusion))
       }
       code[2 * j] = mode
+      code[2 * j + 1] = ushort(p + 14) // Optional per-vertex assembly data.
     }
     const index = new Uint16Array(data, p, size)
     require(index.every((i) => i < count))
@@ -85,7 +86,8 @@ export function castingGeometry({ pos, nrm, col, code, index }) {
 // numbers change between instances of a model. Leave the cached
 // source untouched so two planets can load the same kit concurrently.
 export function castingBatch(kit, parts, capacity, material, name, attach) {
-  let vertices = 0, indices = 0
+  let vertices = 0,
+    indices = 0
   for (const part of kit.values()) {
     vertices += part.pos.length / 3
     indices += part.index.length

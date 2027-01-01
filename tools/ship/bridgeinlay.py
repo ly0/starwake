@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import castings as c
 from castings import plate, rail, pipe, rim, signs, Vector, Matrix, bpy, web
@@ -154,6 +155,55 @@ def legend(x,y,z,label,height,color=ivory):
         bpy.data.objects.remove(item,do_unlink=True)
         bpy.data.curves.remove(curve)
 
+def umbilicals():
+    # Instrument backplane. Leave the glass and all selector travel clear.
+    # Two mounts carry the load, while flexible looms follow the panel lip.
+    plate(0,-244,-59,974,123,105,soot,18,4)
+    start = len(c.bm.verts)
+    plate(0,-208,-7,942,41,26,slate,7,2)
+    plate(0,-204,8,352,27,22,graphite,5,1)
+    plate(0,-206,19,303,19,5,rubber,4,1)
+    for i in range(11):
+        x=(i-5)*26
+        plate(x,-206,23,19,7,3,steel if i%3 else brass,1,mode=1)
+        if i%4==0:
+            plate(x,-206,25,13,3,1,milk,mode=2)
+    for s in signs:
+        # Split yokes, bearing caps and lock nuts.
+        x=s*283
+        rail((x,-156,-33),(x,-371,-21),61,enamel,74)
+        rail((x,-267,-47),(s*398,-198,-54),29,steel,32,1)
+        plate(x,-236,12,94,102,28,blue,13,3)
+        rail((x,-232,17),(x,-232,34),64,rubber,n=18)
+        rail((x,-232,29),(x,-232,38),47,zinc,n=16,mode=1)
+        rail((x,-232,36),(x,-232,41),34,graphite,n=12)
+        rail((x,-232,36),(x,-232,45),22,steel,n=6,mode=1)
+        for k in signs:
+            bolt(x+k*34,-207,26,4)
+        for i in range(4):
+            u=s*(52+44*i)
+            v=s*(79+41*i)
+            rail((u,-248,-18),(u,-248,13),32,enamel,n=10)
+            rail((u,-248,9),(u,-248,24),26,brass if i<2 else steel,n=8,mode=1)
+            pipe([(u,-248,22),(u,-248,49),(u,-259,71),(u,-292,105),
+                  (v,-318,138),(v,-356,158),(v,-402,162)],
+                 15,(rubber,safety,blue,rubber)[i],10)
+            rail((u,-248,29),(u,-248,44),21,graphite,n=10)
+        plate(s*137,-322,144,182,19,27,steel,4,1.5,1)
+        plate(s*137,-323,156,158,13,6,soot,3)
+        plate(s*373,-233,4,84,62,29,slate,7,2)
+        plate(s*373,-232,21,72,39,7,rubber,4)
+        for i in range(3):
+            a=s*(351+i*21)
+            plate(a,-232,26,15,22,6,steel,2,mode=1)
+            plate(a,-229,31,10,6,4,ice if s<0 else amber,mode=2)
+        legend(s*393,-203,7,'L   /   BUS' if s<0 else 'R   /   BUS',12)
+    # Clear the lower corners of all eight angled instrument glasses.
+    c.bm.verts.ensure_lookup_table()
+    for i in range(start, len(c.bm.verts)):
+        c.bm.verts[i].co.y -= 27
+
+
 def navigation():
     plate(0, -48, -72, 483, 301, 83, rubber, 21, 4)
     plate(0, -47, -33, 465, 277, 31, graphite, 14, 4)
@@ -180,6 +230,7 @@ def navigation():
     legend(0,-96,6.35,'M O T I O N    /    0 2',11.2)
     for j,mark in enumerate(('1','2','3','4','5','6')):
         legend((j-2.5)*26,-128,19.1,mark,10,ivory)
+    umbilicals()
     finish('compass', 0,-302,-1052,pitch)
 
 
@@ -458,6 +509,16 @@ def consoles(s):
             else:
                 key(x,y+25,28,36,62,ice if i+j==2 else None,cap=coat)
             key(x,y-43,28,41,32,amber if j==i else None,cap=slate)
+    for j in range(2):
+        y=161-264*j
+        plate(0,y,19,273,28,18,rubber,5,2)
+        plate(0,y,31,197,13,6,slate,2)
+        for i in range(7):
+            x=(i-3)*25
+            plate(x,y,35,17,6,4,(amber if s>0 else ice) if i<3 or (i+j)%3 else graphite,
+                  1,mode=2 if i<3 or (i+j)%3 else 0)
+        for k in signs:
+            bolt(k*123,y,28,4)
     for j in signs:
         x = 171*j
         rail((x,-495,15),(x,431,15),14,steel,n=10,mode=1)
@@ -469,6 +530,48 @@ def consoles(s):
     legend(0,413,20.2,'D C      /      I S O L A T O R S',14)
     legend(0,-102,20.2,'B U S      /      R E S E T',15)
     finish('portbus' if s<0 else 'starbus',s*826,-460,-226,-1.354,-s*.26)
+
+
+def repeaters():
+    # Redundant power and comms strips on the wide command podium.
+    # Aim each bank at the pilot, leaving the centre quadrant unobstructed.
+    for s in signs:
+        x = s*451
+        lamp = ice if s<0 else amber
+        plate(x,0,-68,428,382,142,soot,25,6)
+        plate(x,0,-3,405,353,34,slate,19,4)
+        plate(x,0,17,381,333,18,graphite,13,3)
+        plate(x,21,27,364,192,12,coat,10,2)
+        plate(x,64,32,268,64,8,rubber,7,1.3)
+        plate(x,64,36,256,48,7,silica,5)
+        for i in range(18):
+            u=x+s*(i-8.5)*13
+            lit = i<9 or (s>0 and i<13)
+            plate(u,64,40,8,24,3,lamp if lit else slate,1,mode=2 if lit else 0)
+            plate(u,88,37,7,3,2,zinc,mode=1)
+        for k in signs:
+            u=x+k*158
+            bolt(u,88,33)
+            bolt(u,-43,33)
+            rail((u,-136,22),(u,-73,23),16,zinc,n=10,mode=1)
+            bolt(x+k*175,143,26,6)
+            bolt(x+k*175,-143,26,6)
+        for i in range(6):
+            u=x+(i-2.5)*43
+            key(u,-29,35,31,39,lamp if i in (0,3) else None,
+                3 if i==3 else 2,graphite if i%2 else slate)
+        plate(x,-115,27,268,71,16,soot,8,1.9)
+        for i in range(3):
+            plate(x,-136+i*18,38,244,10,7,steel,4,1,1)
+            plate(x,-134+i*18,42,217,4,4,graphite)
+        legend(x,142,26.4,'C O M M   /   R X' if s<0 else 'A U X   /   P W R',17)
+        for j in signs:
+            u=x+j*204
+            pipe([(u,-126,-11),(u,-131,34),(u,-118,53),(u,-71,53),
+                  (u,-59,42),(u,-59,-11)],12,steel,n=10,mode=1)
+            rail((u,-111,53),(u,-76,53),16,rubber,n=10)
+        rail((x,169,-11),(x,266,-116),126,graphite,89)
+    finish('repeaters',0,-653,-831,-1.169)
 
 
 def propulsion():
@@ -512,6 +615,25 @@ def travel():
             plate(x+j*56,63,190,9,49,13,zinc,4,1.4,1)
         for i in range(4):
             plate(x,45+i*11,193,90,4,3,safety if i==3 else enamel,1)
+        # The moving grip is sleeved, with fixed metal end caps and
+        # a recessed index matching the flight marks on the guide.
+        rail((x-59,63,191),(x+59,63,191),35,rubber,n=16)
+        for i in range(15):
+            u=x-46+6.57*i
+            rail((u-1.83,63,191),(u+1.83,63,191),38,graphite,n=12)
+        for j in signs:
+            for a,b,r,paint in [(52,58,41,zinc),(58,63,35,rubber),(63,68,28,enamel),(68,70,15,brass)]:
+                rail((x+j*a,63,191),(x+j*b,63,191),r,paint,n=14,mode=1)
+        plate(x,79,203,87,5,7,safety,2)
+        plate(x,75,211,19,5,4,zinc,1,mode=1)
+        for j in signs:
+            bolt(x+j*39,45,193,4)
+        rail((x,18,46),(x,26,75),32,rubber,n=12)
+        rail((x,32,65),(x,47,124),23,enamel,n=12,mode=1)
+        for i in range(4):
+            y=34+i*3.6
+            z=73+i*12
+            rail((x,y,z),(x,y+1.8,z+5),28,zinc if i==3 else graphite,n=12,mode=1)
     finish('selectors',0,-635,-542,-1.027)
 
 
@@ -613,6 +735,7 @@ for side in signs:
     window(side)
     consoles(side)
 deck()
+repeaters()
 propulsion()
 bulkhead()
 runners()
@@ -620,7 +743,7 @@ floor()
 travel()
 c.pack(c.root / 'web/media/bridgeinlay.bin')
 
-def ambient(path, size=4096, samples=24):
+def ambient(path, podium=False, size=4096, samples=24):
     # All rotations and zooms keep one eye point. Trace short-range
     # diffuse visibility into an angular map from that point. It stores
     # no colour, exterior, lighting direction or screen content.
@@ -632,6 +755,10 @@ def ambient(path, size=4096, samples=24):
     # Omit the moving handles so they leave no fixed shadow behind.
     levers = bpy.data.objects['selectors']
     levers.hide_render = True
+    bpy.data.objects["repeaters"].hide_render = not podium
+    frame = ["navlights", "portseal", "starseal", "footwell", "airlock"]
+    for name in frame:
+        bpy.data.objects[name].hide_render = podium
     scene = c.scene
     data = bpy.data
     scene.render.engine = 'CYCLES'
@@ -658,6 +785,9 @@ def ambient(path, size=4096, samples=24):
     camera.clip_start = .02
     eye = data.objects.new('Seat',camera)
     eye.rotation_euler.x = math.pi/2
+    if podium:
+        # Raised, offset eye used by bridgeGlass on multi-crew hulls.
+        eye.location = (0, -.141, .201)
     scene.collection.objects.link(eye)
     scene.camera = eye
     mat = data.materials.new('Cabin visibility')
@@ -694,10 +824,14 @@ def ambient(path, size=4096, samples=24):
     data.objects.remove(eye,do_unlink=True)
     data.cameras.remove(camera)
     levers.hide_render = False
+    bpy.data.objects["repeaters"].hide_render = True
+    for name in frame:
+        bpy.data.objects[name].hide_render = False
     scene.render.filepath = '//'
 
 
 ambient(c.root / 'web/media/bridgeambient.bin')
+ambient(c.root / 'web/media/bridgepodium.bin', podium=True)
 
 def workshop(out, artwork=None):
     """Editable assembly with optional snapshot of the live instrument atlas."""

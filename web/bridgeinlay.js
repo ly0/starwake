@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishGLSL } from './bridgefinish.js'
 import { unpackCastings } from './castingstock.js'
 import { driveLoad } from './propulsion.js'
 import { modelRequest } from './modelrequest.js'
@@ -20,6 +21,7 @@ const bridgeParts = {
   starbus: 1,
   footwell: 1,
   quadrant: 1,
+  repeaters: 1,
 }
 
 // Keep the bridge at three draws, including the existing readout atlas.
@@ -29,7 +31,7 @@ export function bridgePartsFrom(data, podium = false) {
   const stock = unpackCastings(data, bridgeParts)
   if (podium) {
     for (const section of ['navlights', 'portseal', 'starseal', 'footwell', 'airlock']) stock.delete(section)
-  }
+  } else stock.delete('repeaters')
   const batches = [0, 1].map(() => ({ vertices: 0, faces: 0 }))
   for (const part of stock.values()) {
     const { code, index } = part
@@ -89,44 +91,15 @@ export function bridgePartsFrom(data, podium = false) {
   })
 }
 
-// Manufacture a repeatable sanded metal grain, including long fine
-// scratches. The triplanar projection is fixed in the frame of the hull.
-function scuffs() {
-  const n = 256
-  const values = new Uint8Array(n * n)
-  let seed = 71653
-  const draw = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  for (let y = 0; y < n; y++) {
-    const line = 15 * draw() - 7
-    for (let x = 0; x < n; x++) values[y * n + x] = Math.round(105 + line + 43 * draw())
-  }
-  for (let k = 0; k < 430; k++) {
-    const x = draw() * n,
-      y = draw() * n
-    const phi = (draw() < 0.8 ? 0.15 : Math.PI) * (draw() - 0.5)
-    const length = 8 + draw() ** 3 * 64
-    const shine = draw() < 0.5 ? 91 : -88
-    for (let i = 0; i < length; i++) {
-      const at =
-        ((Math.floor(y + i * Math.sin(phi)) & 255) << 8) + (Math.floor(x + i * Math.cos(phi)) & 255)
-      values[at] = T.MathUtils.clamp(values[at] + shine * Math.sin((Math.PI * i) / length), 0, 255)
-    }
-  }
-  const grain = new T.DataTexture(values, n, n, T.RedFormat)
-  grain.wrapS = grain.wrapT = T.RepeatWrapping
-  grain.minFilter = T.LinearMipmapLinearFilter
-  grain.magFilter = T.LinearFilter
-  grain.generateMipmaps = grain.needsUpdate = true
-  return grain
-}
-
+// Object-space finishes remain fixed on the frame as the pilot looks around.
 const optics = `
 varying float bare;
 varying vec3 panelAt, panelNormal;
-uniform vec3 solar, radiance;
+uniform vec3 solar, radiance, eyeOrigin;
 uniform int portCount;
 uniform vec3 portAxis[3], portPower[3];
-uniform sampler2D wear,cabinAmbient;
+uniform sampler2D cabinAmbient;
+${finishGLSL}
 
 // Test a ray against the forward, side and overhead apertures. Their
 // rubber seals and posts cast a soft edge. The aft bulkhead blocks light.
@@ -152,11 +125,7 @@ float aperture(vec3 p, vec3 l) {
   return (1.-smoothstep(3.,4.,d))*smoothstep(-s,s,opening);
 }
 
-float film(vec3 p,vec3 n){
-  vec3 w=pow(abs(n),vec3(5.));
-  w/=max(.0001,dot(w,vec3(1.)));
-  return dot(w,vec3(texture2D(wear,p.zy).r,texture2D(wear,p.xz).r,texture2D(wear,p.xy).r));
-}
+
 `
 
 // This 1-channel angular texture comes from an occlusion pass over the
@@ -168,9 +137,7 @@ export async function bridgeOcclusion(data) {
     height = header.getUint16(6, true)
   if (header.getUint32(0) !== 0x5357414f || width !== 4096 || height !== 2048)
     throw Error('Invalid bridge occlusion')
-  const stream = new Blob([new Uint8Array(data, 8)])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate'))
+  const stream = new Blob([new Uint8Array(data, 8)]).stream().pipeThrough(new DecompressionStream('deflate'))
   const pixels = new Uint8Array(width * height)
   let offset = 0
   for await (const block of stream) {
@@ -187,22 +154,22 @@ export async function bridgeOcclusion(data) {
   return map
 }
 
-function panelling(uniforms) {
+function panelling(uniforms, podium) {
+  uniforms.eyeOrigin = { value: podium ? new T.Vector3(0, 0.201, 0.141) : new T.Vector3() }
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.36 })
-  const wear = scuffs()
   const blank = new T.DataTexture(new Uint8Array([255]), 1, 1, T.RedFormat)
   blank.needsUpdate = true
   const cabinAmbient = (uniforms.cabinAmbient = { value: blank })
   let active = true
   material.addEventListener('dispose', () => {
     active = false
-    wear.dispose()
     cabinAmbient.value.dispose()
   })
   if (globalThis.DecompressionStream) {
-    modelRequest(new URL('./media/bridgeambient.bin', import.meta.url), async (response) =>
-      bridgeOcclusion(await response.arrayBuffer()),
-    )
+    const path = podium
+      ? new URL('./media/bridgepodium.bin', import.meta.url)
+      : new URL('./media/bridgeambient.bin', import.meta.url)
+    modelRequest(path, async (response) => bridgeOcclusion(await response.arrayBuffer()))
       .then((map) => {
         if (!active) return map.dispose()
         cabinAmbient.value = map
@@ -211,7 +178,7 @@ function panelling(uniforms) {
       .catch(() => {}) // Per-vertex occlusion is also baked into the castings.
   }
   material.onBeforeCompile = (program) => {
-    Object.assign(program.uniforms, uniforms, { wear: { value: wear } })
+    Object.assign(program.uniforms, uniforms)
     program.vertexShader =
       'attribute float circuit; varying float bare; varying vec3 panelAt, panelNormal;\n' +
       program.vertexShader.replace(
@@ -229,23 +196,33 @@ function panelling(uniforms) {
           `#include <color_fragment>
         vec3 n=normalize(panelNormal);
         vec3 p=panelAt;
-        float grit=film(p*3.3,n)-.49;
-        float score=film(p*1.13+vec3(.11,.241,.181),n)-.49;
-        vec3 V=normalize(-p);
+        vec2 sheet=millUV(p,n);
+        vec2 uvGrain=sheet*mix(2.74,4.75,bare);
+        vec4 grains=tooling(uvGrain,mix(3.,1.,bare));
+        vec4 scores=tooling(sheet*1.26+vec2(.41,.55),1.);
+        n=relief(n,p,uvGrain,grains.rg+scores.rg*.48,.69);
+        float grit=grains.a-1.;
+        float score=scores.a-1.;
+        vec3 V=normalize(eyeOrigin-p);
         float fresnel=pow(1.-clamp(dot(n,V),0.,1.),3.);
-        float rub=smoothstep(.106,.331,score+grit);
-        diffuseColor.rgb*=1.+grit*.88+score*.45;
+        float rub=smoothstep(.126,.339,score+grit);
+        diffuseColor.rgb*=1.+grit*.96+score*.71;
         diffuseColor.rgb+=vec3(.013,.012,.010)*rub;`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor-.141*bare-.25*grit-.09*rub,.20,.71);`,
+        roughnessFactor=clamp(.19*roughnessFactor+.81*grains.b-.158*grit-.118*rub,.19,.76);`,
         )
         .replace(
           '#include <metalnessmap_fragment>',
           `#include <metalnessmap_fragment>
         metalnessFactor+=.31*bare+.14*rub;`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+        normal=normalize(mat3(viewMatrix)*n);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -263,6 +240,19 @@ function panelling(uniforms) {
                         length(max(vec3(0.),wing-vec3(.095,.08,.033))));
         float led=exp2(-32.*panel);
         vec3 fill=vec3(.15,.62,1.)*led;
+        // Recessed light bars under the glareshield and the amber
+        // armrest lamps give the pilot's instruments their own spill.
+        vec3 sill=vec3(max(0.,side.x-.573),p.y+.187,p.z+1.039);
+        vec3 desk=vec3(side.x-.726,side.y+.406,max(0.,abs(p.z+.599)-.27));
+        float cold=exp2(-15.*length(sill));
+        float warm=exp2(-10.*length(desk));
+        vec3 line=vec3(.27,.67,1.)*cold+vec3(1.,.424,.124)*warm;
+        vec3 litEdge=vec3(.61,.89,1.)*exp2(-33.*abs(r.y-.73))*smoothstep(.12,.79,-r.z);
+        vec3 bank=max(vec3(0.),abs(side-vec3(.451,-.59,-.874))-vec3(.112,.015,.009));
+        vec3 bankHue=p.x<0.?vec3(.22,.72,1.):vec3(1.,.47,.13);
+        line+=bankHue*exp2(-23.*length(bank))*step(.1,eyeOrigin.y);
+        totalEmissiveRadiance+=line*(finish*1.81+.037+.068*bare);
+        totalEmissiveRadiance+=litEdge*(.007+.074*bare+.067*fresnel);
         vec3 sky=vec3(.56,.74,1.)*smoothstep(-.25,.9,r.y);
         float shine=pow(max(0.,dot(n,normalize(V+solar))),mix(42.,158.,bare));
         float key=max(0.,dot(n,solar));
@@ -297,7 +287,7 @@ function panelling(uniforms) {
         float bulb=pow(max(0.,dot(n,normalize(V+b))),42.);
         float strip=pow(max(0.,dot(n,normalize(V+up))),31.);
         float sheared=pow(max(0.,dot(n,normalize(V+vec3(-.73,.38,-.31)))),54.);
-        float gloss=.049+.069*bare+.16*rub;
+        float gloss=(.047+.081*bare+.13*rub)*(1.39-grains.b);
         totalEmissiveRadiance+=gloss*((.23+1.8*bulb)*lamp
           +vec3(.77,.90,1.)*strip+vec3(1.,.69,.45)*sheared);
         vec3 apertureGlow=max(abs(cap)-vec3(.055,.016,.012),vec3(0.));
@@ -378,7 +368,7 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
         bulbs.dispose()
         return
       }
-      const metal = panelling(sun),
+      const metal = panelling(sun, podium),
         lights = indicators(engine, warning)
       // Keep the working low-detail instruments until both programs
       // are ready. Compile for this room's lights and output, separate
@@ -428,9 +418,9 @@ export function refitBridge(casing, lamps, fire, renderer, camera, podium = fals
       throttle(casing.geometry, lever)
     }
     engine.value = self.boost > 0 ? 1 : 0.17
-    warning.value = (state.observation ? self.hp < self.maxHp * .22 : self.energy < 22) ? 1 : 0
+    warning.value = (state.observation ? self.hp < self.maxHp * 0.22 : self.energy < 22) ? 1 : 0
   }
-  update.ready=ready
+  update.ready = ready
   return update
 }
 

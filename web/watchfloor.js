@@ -4,8 +4,27 @@ import { castingGeometry, unpackCastings } from './castingstock.js'
 import { modelRequest } from './modelrequest.js'
 import { watchPlan } from './galleryframe.js'
 import { bridgeLighting } from './watchlight.js'
+import { deskShadows } from './watchshadow.js'
+import { watchCrew } from './watchcrew.js'
+import { deckContact, watchBeams } from './watchair.js'
 
-const assets = { seat: 1, console: 1, operator: 1, officer: 1, headset: 1, avionics: 1 }
+const assets = {
+  seat: 1,
+  console: 1,
+  operator: 1,
+  officer: 1,
+  headset: 1,
+  comms: 1,
+  commsTie: 1,
+  avionics: 1,
+  seatFar: 1,
+  consoleFar: 1,
+  avionicsFar: 1,
+  operatorFar: 1,
+  officerFar: 1,
+  headsetFar: 1,
+  commsFar: 1,
+}
 export function watchEquipment(data) {
   return unpackCastings(data, assets)
 }
@@ -21,16 +40,17 @@ function equipment() {
   return kit
 }
 
-function frameMesh(plan, material) {
-  const geo = new T.BoxGeometry(1, 1, 1)
-  const flags = new Float32Array(plan.blocks.length * 2)
-  const layer = new T.InstancedMesh(geo, material, plan.blocks.length)
-  layer.name = 'Command galleries'
+function frameMesh(parts, material, rolled = false) {
+  const geo = rolled ? new T.CylinderGeometry(0.5, 0.5, 1, 16) : new T.BoxGeometry(1, 1, 1)
+  const flags = new Float32Array(parts.length * 2)
+  const layer = new T.InstancedMesh(geo, material, parts.length)
+  layer.name = rolled ? 'Deck fittings' : 'Command galleries'
   const colour = new T.Color()
-  plan.blocks.forEach(({ placement, paint, mode }, i) => {
+  parts.forEach(({ placement, paint, mode }, i) => {
     layer.setMatrixAt(i, placement)
     layer.setColorAt(i, colour.setHex(paint))
     flags[2 * i] = mode
+    flags[2 * i + 1] = rolled ? 3 : 0
   })
   geo.setAttribute('plate', new T.InstancedBufferAttribute(flags, 2))
   return layer
@@ -84,34 +104,61 @@ function scatter(plan) {
   return layer
 }
 
-function posts(stations, material, stock) {
-  const matrices = {}
-  const posesByJob = { operator: [], officer: [], headset: [] }
-  for (const key of Object.keys(assets)) matrices[key] = []
+// Detailed suit and control surfaces near the pilot. Distant galleries
+// retain the same joints, stance and duty without drawing every stitch.
+function posts(stations, material, stock, people) {
+  const groups = new Map()
+  let who = 0
+  function add(key, near, matrix, duty) {
+    const name = near ? key : key + 'Far'
+    if (!groups.has(name)) groups.set(name, { name, near, poses: [], duties: [] })
+    const group = groups.get(name)
+    group.poses.push(matrix)
+    group.duties.push(...duty)
+  }
   for (const post of stations) {
-    const { kind, x, y, z, yaw, variation } = post
-    const m = new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z)
-    matrices[kind].push(m)
+    const { kind, x, y, z, yaw } = post
+    const matrix = new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z)
     if (kind === 'operator' || kind === 'officer') {
-      const neck = kind === 'operator' ? 1.093 : 1.562
-      const phase = variation + x * 3.109 + z * 1.325
-      posesByJob[kind].push(phase, neck, 0)
-      posesByJob.headset.push(phase, neck, 1)
-      const head = new T.Matrix4().makeRotationY(Math.sin(variation) * 0.32)
-      head.setPosition(0, neck, -0.055)
-      matrices.headset.push(head.premultiply(m))
+      const person = people[who++]
+      const duty = [person.row + 1, person.officer ? 2 : 1, person.seed]
+      add(kind, person.near, matrix, duty)
+      const head = person.officer ? (person.near && person.seed < 0.46 ? 'commsTie' : 'comms') : 'headset'
+      add(head, person.near, matrix, duty)
+    } else {
+      const seed = Math.abs((x * 0.557 + z * 0.631) % 1)
+      add(kind, Math.hypot(x, y, z) < 14, matrix, [0, kind === 'seat' ? 3 : kind === 'console' ? 4 : 5, seed])
     }
   }
   const result = []
-  for (const [key, poses] of Object.entries(matrices)) {
-    if (!poses.length) continue
-    const geometry = castingGeometry(stock.get(key))
-    const job = posesByJob[key]
-    const duty = job ? new Float32Array(job) : new Float32Array(3 * poses.length)
-    geometry.setAttribute('duty', new T.InstancedBufferAttribute(duty, 3))
+  for (const { name, near, poses, duties } of groups.values()) {
+    const part = stock.get(name)
+    const geometry = castingGeometry(part)
+    if (near) {
+      // Stable partition on whole faces. The same GPU index buffer can
+      // omit the smallest details without rebuilding the cabin.
+      const { index, code } = part
+      const ordered = new Uint16Array(index.length)
+      let at = 0
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < index.length; i += 3) {
+          if (Number(code[index[i] * 2 + 1] >= 512) !== pass) continue
+          ordered[at++] = index[i]
+          ordered[at++] = index[i + 1]
+          ordered[at++] = index[i + 2]
+        }
+        if (!pass) geometry.userData.basic = at
+      }
+      geometry.setIndex(new T.BufferAttribute(ordered, 1))
+    }
+    geometry.setAttribute('duty', new T.InstancedBufferAttribute(new Float32Array(duties), 3))
     const mesh = new T.InstancedMesh(geometry, material, poses.length)
-    mesh.name = 'Watch ' + key
+    mesh.name = 'Watch ' + name
     poses.forEach((m, i) => mesh.setMatrixAt(i, m))
+    // The head is modelled at the neck origin. Include its raised
+    // position and the full width of the officer's stride.
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere.radius += 2
     result.push(mesh)
   }
   return result
@@ -119,7 +166,7 @@ function posts(stations, material, stock) {
 
 // A low, three-dimensional repeater of the contacts already reported on
 // the pilot's own scope. Keep the helmet glass clear of floating symbols.
-function plot(scene, plan, clock) {
+function plot(scene, plan, { time: clock, action }) {
   const { table, radius, floor } = plan
   const base = new T.Mesh(
     new T.CircleGeometry(radius, 64),
@@ -132,18 +179,35 @@ function plot(scene, plan, clock) {
       }`,
       fragmentShader: `
       varying vec2 xy;
-      uniform float time;
+      uniform float time,action;
+      float band(float d,float w){
+        float scale=fwidth(d);
+        return 1.-smoothstep(max(0.,w-scale*.5),w+scale,abs(d));
+      }
       void main(){
-        float d=length(xy);
+        float r=length(xy);
         float bearing=atan(xy.y,xy.x);
-        float arc=pow(max(0.,cos(bearing-time*.4)),14.);
-        float scale=step(.51,d)*max(0.,sin(96.*bearing))*.18;
-        float rings=pow(max(0.,cos(26.*d)),18.)*.177;
-        float light=rings+scale+.20+arc*.26;
-        gl_FragColor=vec4(vec3(.14,.84,1.)*light,1.);
+        float sweep=mod(bearing-time*.44,6.2831853);
+        float arc=exp2(-3.85*sweep)*smoothstep(.06,.25,r);
+        float dash=step(.19,fract(bearing*14.0056));
+        float outer=band(r-.808,.0013)+band(r-.781,.001)*dash;
+        float reticle=band(r-.177,.0018)+band(r-.386,.001)+band(r-.591,.0015);
+        float crosshair=band(min(abs(xy.x),abs(xy.y)),.0008);
+        vec2 xyGrid=abs(fract(xy*7.+.5)-.5);
+        float grid=band(min(xyGrid.x,xyGrid.y),.011);
+        float graduations=step(.88,r)*step(r,.932)*smoothstep(.78,1.,cos(bearing*144.));
+        float heavy=step(.818,r)*step(r,.948)*smoothstep(.985,1.,cos(bearing*24.));
+        float line=reticle*.204+crosshair*.23+grid*.056+outer*.433+graduations*.51;
+        float index=band(r-.866,.006)*step(.6,cos(4.*bearing))*step(.24,fract(bearing*5.73));
+        float plate=band(r-.936,.02)*step(.09,fract(bearing*3.81972));
+        vec3 colour=vec3(.003,.026,.051)+vec3(.037,.53,.87)*(line+arc*.23+plate*.16);
+        colour+=vec3(.47,.92,1.)*(heavy*.454+band(r-.058,.006)*.58);
+        colour+=mix(vec3(.99,.454,.066),vec3(1.,.113,.024),action)*index*.94;
+        colour+=vec3(.07,.33,.51)*exp2(-3.9*r);
+        gl_FragColor=vec4(colour,1.);
         #include <colorspace_fragment>
       }`,
-      uniforms: { time: clock },
+      uniforms: { time: clock, action },
     }),
   )
   base.rotation.x = -Math.PI / 2
@@ -169,14 +233,19 @@ function plot(scene, plan, clock) {
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         mark=accent;
-        gl_PointSize=clamp(pixels*(1.+1.07*max(0.,mark))/max(.1,-p.z),2.4,58.);
+        gl_PointSize=clamp(pixels*(1.+1.74*step(.5,mark))/max(.1,-p.z),2.4,58.);
         gl_Position=projectionMatrix*p;
       }`,
       fragmentShader: `
       varying float mark;
       void main(){
         vec2 p=gl_PointCoord-.5;
-        float a=exp(-22.*dot(p,p))*.42+exp(-165.*dot(p,p));
+        float d=length(p);
+        float a=exp(-22.*d*d)*.49+exp(-165.*d*d);
+        if(mark>.5&&mark<1.5){
+          float m=max(abs(p.x),abs(p.y));
+          a+=.93*step(.22,min(abs(p.x),abs(p.y)))*(1.-smoothstep(.018,.061,abs(m-.343)));
+        }
         vec3 tint=mark<-.5?vec3(1.,.24,.09):mix(vec3(.17,.8,1.),vec3(1.,.71,.15),mark);
         if(mark>1.5)tint=vec3(.05,1.,.395);
         gl_FragColor=vec4(tint,a);
@@ -221,7 +290,7 @@ function plot(scene, plan, clock) {
             power+=glow*(.54+smoothstep(.975,1.,cos(32.*r))*.09+beam);
             p+=aim*radius*.24;
           }
-          gl_FragColor=vec4(vec3(.058,.79,1.),power*.038);
+          gl_FragColor=vec4(vec3(.058,.69,1.),power*.029);
         }`,
     }),
   )
@@ -299,11 +368,20 @@ function plot(scene, plan, clock) {
 export function watchFloor(scene, tier, fire, grain) {
   const quiet = matchMedia('(prefers-reduced-motion: reduce)')
   const plan = watchPlan(tier)
-  const lighting = bridgeLighting(fire, plan, grain)
+  const crew = watchCrew(plan.stations)
+  const shadow = deskShadows(crew.poses)
+  const lighting = bridgeLighting({ ...fire, ...shadow.uniforms }, plan, grain, crew.poses)
   const steel = lighting.material(false)
-  const frame = frameMesh(plan, steel)
-  scene.add(frame, scatter(plan))
-  const table = plot(scene, plan, steel.uniforms.time)
+  const frame = frameMesh(plan.blocks, steel)
+  const beams = watchBeams(plan, steel.uniforms.time, grain)
+  scene.add(
+    frame,
+    frameMesh(plan.tubes, steel, true),
+    scatter(plan),
+    beams,
+    deckContact(plan, crew.people, crew.poses),
+  )
+  const table = plot(scene, plan, steel.uniforms)
   // Decode the WebP off the rendering thread. Keep only one map per
   // installed deck and close the bitmap even if the ship changed mid-load.
   let lightmap,
@@ -367,12 +445,17 @@ export function watchFloor(scene, tier, fire, grain) {
     })
   }
 
+  let fittings = [],
+    saving
   const tools = equipment()
     .then((data) => {
       if (retired) return []
-      const crew = posts(plan.stations, lighting.material(true), data)
-      scene.add(...crew)
-      return crew
+      const models = posts(plan.stations, lighting.material(true), data, crew.people)
+      fittings = models.filter((m) => m.geometry.userData.basic)
+      saving = undefined
+      shadow.install(models)
+      scene.add(...models)
+      return models
     })
     .catch(() => [])
   return {
@@ -380,13 +463,24 @@ export function watchFloor(scene, tier, fire, grain) {
     diffuse,
     dispose() {
       retired = true
+      lighting.dispose()
+      shadow.dispose()
+      crew.dispose()
       cancelAnimationFrame(transfer)
       resident?.dispose()
       lightmap?.dispose()
       finish?.()
     },
     update(renderer, cam, seat, state, ship, actors, t, sun) {
-      lighting.update(cam, seat, state.saver || quiet.matches ? 0 : t, sun)
+      if (saving !== !!state.saver) {
+        saving = !!state.saver
+        for (const { geometry } of fittings)
+          geometry.setDrawRange(0, saving ? geometry.userData.basic : Infinity)
+      }
+      beams.visible = !state.saver
+      const alert = crew.update(state, t, quiet.matches)
+      shadow.update(renderer, t, state.saver, quiet.matches)
+      lighting.update(cam, seat, state.saver || quiet.matches ? 0 : t, sun, alert)
       table(renderer, cam, state, ship, actors)
     },
   }

@@ -639,11 +639,12 @@ def export(out, ob, ray_scale=1.):
         if p.area < 1e-6 or p.normal.length < .9:
             continue
         rgb, mode = slots[p.material_index]
-        normal = tuple(clip(t, 127) for t in p.normal)
         rot = Z.rotation_difference(p.normal)
         tri = []
         for i in p.vertices:
             pos = mesh.vertices[i].co
+            nrm = mesh.vertices[i].normal if p.use_smooth else p.normal
+            normal = tuple(clip(t, 127) for t in nrm)
             point = tuple(clip(u/r, 32760) for u, r in zip(pos, radii))
             key = point, normal, rgb, mode
             if key not in index:
@@ -655,8 +656,10 @@ def export(out, ob, ray_scale=1.):
                         visible -= (1-distance/reach)**2/n
                 ao = round((.24+.76*max(0, visible))*255)
                 index[key] = len(vertices)
-                vertices.append(struct.pack('<3h3b5Bxx', *point, *normal,
-                    rgb >> 16, (rgb >> 8) & 255, rgb & 255, ao, mode))
+                # The final two reserved bytes optionally identify a rigid
+                # joint and a finish. Ordinary castings still write zeros.
+                vertices.append(struct.pack('<3h3b5BH', *point, *normal,
+                    rgb >> 16, (rgb >> 8) & 255, rgb & 255, ao, mode & 7, mode >> 3))
             tri.append(index[key])
         if len(set(tri)) == 3:
             indices.extend(tri)

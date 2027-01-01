@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bridgeFinish } from './bridgefinish.js'
 import { watchFloor } from './watchfloor.js'
 import { bridgeFire } from './battlelight.js'
 import { instrumentSheet } from './instrumentsheet.js'
@@ -305,18 +306,25 @@ export function bridgeGlass(tier = 0, grain = null) {
     }
   }
   const fire = bridgeFire()
-  const watch = tier && watchFloor(scene, tier, fire.uniforms, grain)
+  const finish = bridgeFinish()
+  const surfaces = { ...fire.uniforms, finishAtlas: finish.grain }
+  const watch = tier && watchFloor(scene, tier, surfaces, grain)
   let fixtures,
     loading,
     retired = false
   function prepare(renderer, saver = false) {
     if (retired || !renderer.isWebGLRenderer) return
     if (loading) return loading
-    fixtures = refitBridge(shell, bulbs, fire.uniforms, renderer, camera, !!tier)
+    fixtures = refitBridge(shell, bulbs, surfaces, renderer, camera, !!tier)
     const small =
       watch &&
       (saver || renderer.capabilities.maxTextureSize < 6144 || matchMedia('(pointer: coarse)').matches)
-    loading = Promise.all([fixtures.ready, watch?.tools, watch && watch.diffuse(small, renderer)])
+    loading = Promise.all([
+      fixtures.ready,
+      watch?.tools,
+      watch && watch.diffuse(small, renderer),
+      finish.prepare(),
+    ])
       .then(async ([, , map]) => {
         if (retired) return
         if (map) renderer.initTexture(map)
@@ -329,6 +337,7 @@ export function bridgeGlass(tier = 0, grain = null) {
     if (retired) return
     retired = true
     if (watch) watch.dispose()
+    finish.dispose()
     const resources = new Set()
     scene.traverse((part) => {
       if (part.isInstancedMesh) resources.add(part)

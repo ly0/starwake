@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { galleryTools } from './gallerytools.js'
 
 // Distances on deck are metres. A small ship keeps its pressure cabin.
 // Galleries grow with the hull. Desks, treads and people stay life size.
@@ -39,7 +40,9 @@ const scale = new T.Vector3()
 export function watchPlan(tier) {
   const blocks = [],
     stations = [],
-    glows = []
+    glows = [],
+    tubes = [],
+    wells = []
   const depth = deckDepths[tier]
   const command = tier > 1,
     battery = tier === 2,
@@ -65,42 +68,26 @@ export function watchPlan(tier) {
     shape(a.x, a.y, a.z, length, h, d, paint, q.setFromUnitVectors(xAxis, axis.normalize()), mode)
   }
   function lamp(x, y, z, w, h, paint, amount = 0.34) {
-    shape(x, y, z, w, h, 0.044, paint)
+    shape(x, y, z, w, h, 0.044, paint, identity, 2)
     glows.push({ x, y, z: z + 0.042, w: Math.max(w, h * 4), h, paint, amount })
   }
-  function post(kind, x, y, z, yaw, variation = 0) {
-    stations.push({ kind, x, y, z, yaw, variation })
+  function post(kind, x, y, z, yaw, variation = 0, route) {
+    stations.push({ kind, x, y, z, yaw, variation, route })
   }
   function desk(x, y, d, yaw, staffed = true) {
     post('seat', x, y, -d, yaw)
     post('console', x, y, -d, yaw)
     if (staffed) post('operator', x, y, -d, yaw, (x * 8 + d) * 0.43)
   }
-  function rail(x1, y1, z1, x2, y2, z2, height = 1) {
-    const length = Math.hypot(x2 - x1, z2 - z1)
-    const count = Math.max(1, Math.ceil(length / 1.48))
-    for (let i = 0; i <= count; i++) {
-      const k = i / count
-      shape(
-        x1 + (x2 - x1) * k,
-        y1 + (y2 - y1) * k + 0.5 * height,
-        z1 + (z2 - z1) * k,
-        0.054,
-        height,
-        0.054,
-        slate,
-      )
-    }
-    for (const h of [0.16, 0.52, 1]) {
-      line(
-        [x1, y1 + h * height, z1],
-        [x2, y2 + h * height, z2],
-        h === 0.16 ? 0.13 : 0.041,
-        0.059,
-        h === 1 ? zinc : slate,
-      )
-    }
-  }
+  const bays = [0, 4, 5, 7, 9, 10][tier]
+  const ledgeAt = (d) => 1.46 + 0.073 * d
+  const {
+    rail,
+    steps: treads,
+    workLights,
+    trunk,
+    pedestal,
+  } = galleryTools(shape, line, lamp, tubes, wells, ledgeAt, depth / bays, command, roof)
 
   // Forward viewport. The inner and outer flanges follow the pressure
   // window, leaving a service passage between them.
@@ -176,9 +163,7 @@ export function watchPlan(tier) {
       const p = i / steps,
         d = aft + p * (platform - aft)
       const y = deckY - p * (well + deckY)
-      shape(s * 2.544, y - 0.13, -d, 1.85, 0.26, (platform - aft) / steps + 0.055, slate)
-      shape(s * 2.544, y, -d, 1.74, 0.012, 0.027, zinc)
-      if (i % 3 === 0) shape(s * 3.333, y + 0.021, -d, 0.112, 0.016, 0.05, honey)
+      treads(s, y, d, (platform - aft) / steps, i)
     }
     shape(s * 0.94, deckY - 0.38, -3.22, 1.79, 0.75, 2.13, slate)
     rail(s * 1.304, deckY, -1.72, s * 1.304, -well, -platform)
@@ -199,7 +184,7 @@ export function watchPlan(tier) {
       for (const d of [5.8, 8.59]) {
         desk(s * (d * 0.56 + 0.77), height, d, s * 0.768, true)
       }
-      post('officer', s * 2.792, height, s < 0 ? -5.88 : -7.22, s * (s < 0 ? 0.403 : 0.768), 4 * s)
+      post('officer', s * 2.792, height, s < 0 ? -5.88 : -7.22, s * (s < 0 ? 0.403 : 0.768), 4 * s, 'aisle')
       const ranks = titan || carrier ? 3 : 2
       for (let i = 0; i < ranks; i++) {
         const d = 6.75 + 3.31 * i
@@ -219,8 +204,9 @@ export function watchPlan(tier) {
       post('officer', s * 1.51, -well, -6.78, s * 0.48, s)
     }
     // Window ribs, pipes in the soffits, side access trunks.
-    const bays = [0, 4, 5, 7, 9, 10][tier]
     const step = depth / bays
+    workLights(s)
+    trunk(s, 1.933, 4.126, 1.561)
     for (let j = 0; j <= bays; j++) {
       const d = step * j,
         z = -d
@@ -281,7 +267,7 @@ export function watchPlan(tier) {
         }
       }
       if (command && j > 1 && j < bays) {
-        const ledge = 1.46 + 0.073 * d
+        const ledge = ledgeAt(d)
         const floorX = mid - s * 0.313
         // A straight sight line down each maintenance gallery.
         shape(floorX, ledge - 0.16, -m, 4.27, 0.312, step + 0.09, slate, identity, 1)
@@ -693,7 +679,7 @@ export function watchPlan(tier) {
       }
       desk(s * 3.304, height, distance - 0.414, s * 0.361, s > 0)
     }
-    post('officer', 0.396, height, -distance + 0.21, -0.68, 1.066)
+    post('officer', 0.396, height, -distance + 0.21, -0.68, 1.066, 'gallery')
 
     for (const s of sides) {
       for (const z of [-24.6, -32, -39.4]) {
@@ -765,14 +751,6 @@ export function watchPlan(tier) {
 
   // A bridge well ahead of the remountable pilot's station.
   for (const s of sides) {
-    const arm = s * 0.47
-    shape(arm, -0.919, -1.008, 0.474, 0.107, 0.453, basalt)
-    for (let j = 0; j < 8; j++) {
-      shape(s * (0.287 + j * 0.058), -0.856, -1.038, 0.039, 0.054, 0.295, j === 3 ? slate : seal)
-      shape(s * (0.287 + j * 0.058), -0.823, -1.084, 0.017, 0.013, 0.106, j === 3 ? trim : slate)
-    }
-    shape(s * 0.482, -0.798, -0.968, 0.512, 0.022, 0.034, shell)
-    shape(s * 0.483, -0.777, -0.973, 0.284, 0.014, 0.027, s === 1 ? honey : ice)
     if (command) {
       for (let i = 0; i < 3; i++) {
         const x = s * (4.381 + i * 2.126)
@@ -842,5 +820,6 @@ export function watchPlan(tier) {
     if (i % 3 === 0) shape(x, floor - 0.117, z, 0.137 * radius, 0.013, 0.27, honey, q)
   }
   shape(0, floor - 0.61, -table, radius * 1.43, 1.11, radius * 1.46, basalt)
-  return { blocks, stations, glows, table, radius, floor, depth, top, width }
+  pedestal(radius, table, floor)
+  return { blocks, tubes, wells, stations, glows, table, radius, floor, depth, top, width }
 }

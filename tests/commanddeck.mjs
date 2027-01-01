@@ -72,6 +72,7 @@ await game(
       for (const variant of [0, 1, 2, 3, 4, 5, -1, -2, -3, -4, -5]) {
         const tier = Math.abs(variant)
         const saver = variant < 0
+        state.saver = saver
         const bridge = bridgeGlass(tier, gasField())
         const pilot = helmCamera(0, tier)
         const loading = bridge.prepare(renderer, saver)
@@ -153,7 +154,34 @@ await game(
         check(samples === 9, 'main instruments ' + samples)
         const meshes = room.children.filter((m) => m.isMesh)
         check(!tier ? meshes.length === 3 : meshes.length > 8, 'room count')
-        const glints = room.getObjectByName('Watch operator')?.material.uniforms.diffuseSky.value
+        const uniforms = room.getObjectByName('Watch operator')?.material.uniforms
+        const glints = uniforms?.diffuseSky.value
+        const released = []
+        if (uniforms) {
+          const { poses, finishAtlas, markings, workMap, shadowsOn } = uniforms
+          check(
+            finishAtlas.value.image.depth === 6 && finishAtlas.value.image.width === 256,
+            'missing finishes',
+          )
+          check(markings.value.image.width === 512, 'missing equipment paint')
+          check(poses.value.image.width === 38, 'joint stride')
+          const heads = meshes
+            .filter((m) => /^Watch (comms|headset)/.test(m.name))
+            .reduce((n, m) => n + m.count, 0)
+          check(heads === poses.value.image.height, 'shared crew palette')
+          if (tier === 5) check(heads === 94, 'flagship complement')
+          check(
+            shadowsOn.value === (!saver && renderer.capabilities.maxTextureSize >= 1536),
+            'crew shadow quality',
+          )
+          check(room.getObjectByName('Watch dust').visible !== saver, 'saver beam visibility')
+          const index = room.getObjectByName('Watch operator').geometry
+          check(index.drawRange.count < index.index.count === saver, 'saver triangle count')
+          check(renderer.getRenderTarget() === null && renderer.autoClear, 'shadow state leaked')
+          released.push(poses.value, finishAtlas.value, markings.value)
+          // The colour texture and depth attachment are owned by the target.
+          if (workMap.value) released.push(workMap.value.renderTarget)
+        }
         if (tier) {
           const small =
             saver || renderer.capabilities.maxTextureSize < 6144 || matchMedia('(pointer: coarse)').matches
@@ -164,10 +192,14 @@ await game(
         }
         let clean = 0
         glints?.addEventListener('dispose', () => clean++)
+        const cleared = new Set()
+        for (const resource of released) resource.addEventListener('dispose', () => cleared.add(resource))
         const calls = renderer.info.render.calls
         bridge.dispose()
         bridge.dispose()
         check(clean === Number(tier > 0) && !room.children.length, 'leaked bridge')
+        check(cleared.size === released.length, 'leaked crew resource')
+        if (uniforms) check(!renderer.properties.has(uniforms.poses.value), 'pose texture remained resident')
         layouts.push({
           saver,
           tier,

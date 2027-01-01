@@ -54,6 +54,25 @@ def assemble(plan):
         for quad in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
             faces.append([base + v for v in quad])
             ids.append(b["paint"] if b["mode"] >= 2 else 0)
+    # Rolled handrails and cable runs must occlude the same rays in
+    # the light field as they do on the deck.
+    sides = 16
+    for part in plan["tubes"]:
+        t = part["placement"]["elements"]
+        matrix = Matrix([t[k : k + 4] for k in range(0, 16, 4)]).transposed()
+        base = len(block)
+        light = part["paint"] if part["mode"] >= 2 else 0
+        for y in (-0.5, 0.5):
+            for i in range(sides):
+                a = math.tau * i / sides
+                block.append(matrix @ Vector((0.5 * math.sin(a), y, 0.5 * math.cos(a))))
+        faces.append([base + i for i in reversed(range(sides))])
+        faces.append([base + sides + i for i in range(sides)])
+        ids.extend([light, light])
+        for i in range(sides):
+            a, b = base + i, base + (i + 1) % sides
+            faces.append([a, b, b + sides, a + sides])
+            ids.append(light)
     mesh = bpy.data.meshes.new("Galleries")
     mesh.from_pydata(block, [], faces)
     materials = {key: diffuse("Irradiance", key) for key in sorted(set(ids))}
@@ -68,9 +87,6 @@ def assemble(plan):
 
     parts.seat()
     parts.console()
-    parts.crew(False)
-    parts.crew(True)
-    parts.headset()
     parts.compartment()
     kit = {ob.name: ob for ob in racks}
     panel = diffuse("Display", 0x479AC7)
@@ -79,7 +95,7 @@ def assemble(plan):
         for i, (_, mode) in enumerate(palette):
             if i >= len(ob.data.materials):
                 break
-            ob.data.materials[i] = panel if mode >= 2 else materials[0]
+            ob.data.materials[i] = panel if (mode & 7) >= 2 else materials[0]
     turn = Matrix.Rotation(math.pi / 2, 4, "X")
 
     def install(name, placement):
@@ -89,14 +105,11 @@ def assemble(plan):
         scene.collection.objects.link(copy)
 
     for post in plan["stations"]:
-        root = Matrix.Translation((post["x"], post["y"], post["z"])) @ Matrix.Rotation(
-            post["yaw"], 4, "Y"
-        )
-        key = post["kind"]
-        install(key, root)
-        if key in ("officer", "operator"):
-            neck = (0, 1.093 if key == "operator" else 1.562, -0.055)
-            install("headset", root @ Matrix.Translation(neck))
+        root = Matrix.Translation((post["x"], post["y"], post["z"])) @ Matrix.Rotation(post["yaw"], 4, "Y")
+        # The crew move. Only the fixed structures can be present
+        # in a projection indexed by the pilot's view ray.
+        if post["kind"] in kit:
+            install(post["kind"], root)
 
 
 def fixtures(plan):
@@ -116,6 +129,9 @@ def fixtures(plan):
     d = plan["depth"]
     ceiling = plan["top"]
     source = plan["table"]
+    for light in plan["wells"]:
+        x, y, z = light["x"], light["y"], light["z"]
+        fill((x, y - 0.045, z), (x, y - 1, z), 0.63, 41, light["tint"])
     # Spill from a cold forward window, the map and distance lights.
     fill((0, ceiling * 0.42, -d - 0.32), (0, -2, 1), d * 0.81, d * d * 4.7, 0xA7CCFF)
     fill((0, plan["floor"] + 0.85, -source), (0, -4, -source), 1.83, 77, 0x4FCEFF)
@@ -183,7 +199,14 @@ def fixtures(plan):
         for post in plan["stations"]:
             if post["kind"] == "console" and s * post["x"] > 0:
                 x, y, z = post["x"], post["y"], post["z"]
-                fill((x, y + 1.18, z - 0.492), (x, y + 1.1, z + 0.357), 0.584, 6, 0x61CEFF)
+                dx, dz = math.sin(post["yaw"]), math.cos(post["yaw"])
+                fill(
+                    (x - dx * 0.492, y + 1.18, z - dz * 0.492),
+                    (x + dx * 0.357, y + 1.1, z + dz * 0.357),
+                    0.584,
+                    6,
+                    0x61CEFF,
+                )
 
 
 def expose(path, width, samples):

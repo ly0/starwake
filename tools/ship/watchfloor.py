@@ -9,9 +9,11 @@ import math
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import castings as c
 from castings import Matrix, Vector, pipe, plate, rail, signs, web
+from watchsuit import crew, headset, detail, distant
 
 blue, silk, seal, black = 0x405369, 0x697A86, 0x152131, 0x101821
 titanium, bronze, copper = 0xA6AAAE, 0xAE9363, 0xC66933
@@ -31,210 +33,194 @@ def adjust(first, matrix):
         v.co = matrix @ v.co
 
 
-def loft(rows, paint, sides=12):
-    # Elliptical cross sections of fabric, padding and suit seals.
-    pts = []
-    for x, y, z, w, d in rows:
-        for i in range(sides):
-            a = i * math.tau / sides
-            pts.append((x + w * math.cos(a), y, z - d * math.sin(a)))
-    first = (len(rows) - 1) * sides
-    faces = [list(reversed(range(sides))), list(range(first, first + sides))]
-    for i in range(len(rows) - 1):
-        for j in range(sides):
-            a, b = i * sides + j, i * sides + (j + 1) % sides
-            faces.append([a, b, b + sides, a + sides])
-    c.skin(pts, faces, paint)
-
-
-def headset():
-    loft(
-        [(0, -0.056, 0.003, 0.081, 0.074), (0, 0.016, 0, 0.068, 0.069), (0, 0.098, -0.008, 0.079, 0.081)],
-        joint,
-    )
-    loft(
-        [
-            (0, 0.045, -0.031, 0.064, 0.074),
-            (0, 0.082, -0.024, 0.093, 0.108),
-            (0, 0.178, 0, 0.114, 0.119),
-            (0, 0.24, 0.006, 0.094, 0.098),
-            (0, 0.27, 0.008, 0.054, 0.057),
-            (0, 0.274, 0.008, 0.036, 0.04),
-        ],
-        navy,
-        16,
-    )
-    loft(
-        [
-            (0, 0.15, -0.005, 0.118, 0.129),
-            (0, 0.19, -0.002, 0.117, 0.125),
-            (0, 0.197, 0.001, 0.113, 0.122),
-        ],
-        black,
-        16,
-    )
-    plate(0, 0.184, -0.094, 0.183, 0.054, 0.076, seal, 0.014, 0.004)
-    plate(0, 0.181, -0.134, 0.146, 0.006, 0.006, ice, mode=2)
-    plate(0, 0.11, 0.11, 0.114, 0.041, 0.024, joint, 0.01)
-    plate(0, 0.114, 0.124, 0.068, 0.006, 0.005, zinc)
+def seat_lock():
+    # Riveted seat track, shock absorber and lumbar adjustment.
     for s in signs:
-        rail((s * 0.084, 0.137, 0.001), (s * 0.129, 0.137, 0.001), 0.113, black, n=12)
-        rail((s * 0.123, 0.137, 0.001), (s * 0.136, 0.137, 0.001), 0.086, silk, n=12)
-        rail((s * 0.136, 0.137, 0.001), (s * 0.14, 0.137, 0.001), 0.065, alloy, n=10)
+        x = s * 0.168
+        plate(x, 0.022, -0.024, 0.041, 0.033, 0.568, seal, 0.007, mode=detail(0, 3, fine=True))
+        plate(x, 0.037, -0.024, 0.018, 0.015, 0.54, zinc, mode=detail(0, 3, fine=True))
         pipe(
             [
-                (s * 0.13, 0.139, 0),
-                (s * 0.122, 0.22, 0),
-                (s * 0.089, 0.269, 0.003),
-                (s * 0.048, 0.28, 0),
-                (0, 0.28, 0),
+                (s * 0.128, 0.45, 0.19),
+                (s * 0.136, 0.371, 0.215),
+                (s * 0.144, 0.281, 0.17),
+                (s * 0.139, 0.237, 0.096),
+                (s * 0.09, 0.222, 0.071),
             ],
-            0.018,
+            0.026,
+            black,
+            mode=detail(fine=True),
+        )
+        rail(
+            (s * 0.166, 0.714, 0.178),
+            (s * 0.233, 0.714, 0.188),
+            0.112,
+            black,
+            n=12,
+            mode=detail(0, 2, fine=True),
+        )
+        rail(
+            (s * 0.223, 0.714, 0.189),
+            (s * 0.24, 0.714, 0.193),
+            0.088,
+            bronze,
+            n=12,
+            mode=detail(0, 3, fine=True),
+        )
+        rail((s * 0.233, 0.714, 0.19), (s * 0.252, 0.714, 0.192), 0.058, seal, n=8, mode=detail(fine=True))
+    for i in range(4):
+        y = 0.121 + i * 0.024
+        rail((0, y, 0), (0, y + 0.013, 0), 0.211, black, n=16, mode=detail(0, 2, fine=True))
+
+
+def fittings():
+    # Hooded key backlights. Keep the key tops and both wrists at
+    # actual keyboard height rather than placing a flat decal here.
+    for i in range(14):
+        x = -0.325 + i * 0.05
+        for j in range(3):
+            z = -0.493 + j * 0.023
+            plate(
+                x,
+                0.821,
+                z,
+                0.019 if i % 3 else 0.01,
+                0.0019,
+                0.0045,
+                milk if i < 11 else lamp,
+                mode=detail(0, 3, 2, True),
+            )
+    for s in signs:
+        for j in range(3):
+            x = s * (0.421 + j * 0.112)
+            z = -0.484
+            m = detail(0, 3, fine=True)
+            rail((x, 0.802, z), (x, 0.815, z), 0.091, alloy, n=16, mode=m)
+            rail((x, 0.814, z), (x, 0.846, z), 0.068, seal, n=12, mode=m)
+            rail((x, 0.844, z), (x, 0.855, z), 0.065, zinc, n=12, mode=m)
+            plate(x, 0.856, z - 0.019, 0.006, 0.004, 0.024, lamp, mode=detail(0, 3, 2, True))
+            for k in range(5):
+                u = (k - 2) * 0.58 + j * 1.631
+                plate(
+                    x + 0.041 * math.sin(u),
+                    0.816,
+                    z + 0.041 * math.cos(u),
+                    0.007,
+                    0.004,
+                    0.007,
+                    ice if j else milk,
+                    mode=detail(0, 3, 2, True),
+                )
+        x = s * 0.697
+        pipe(
+            [
+                (x, 0.771, -0.47),
+                (x, 0.835, -0.473),
+                (x, 0.861, -0.526),
+                (x, 0.861, -0.694),
+                (x, 0.81, -0.746),
+            ],
+            0.024,
             zinc,
+            n=10,
+            mode=detail(0, 3),
         )
-    pipe([(0.13, 0.142, -0.02), (0.124, 0.082, -0.12), (0.04, 0.081, -0.158)], 0.012, black)
-    # Armoured comms cups and the rear optical alignment bar.
-    for s in signs:
-        rail((s * 0.139, 0.137, 0.001), (s * 0.148, 0.137, 0.001), 0.046, black, n=10)
-        rail((s * 0.148, 0.137, 0.001), (s * 0.151, 0.137, 0.001), 0.023, ice, mode=2, n=10)
-        plate(s * 0.076, 0.144, 0.097, 0.027, 0.047, 0.038, seal, 0.008)
-        plate(s * 0.072, 0.145, 0.118, 0.021, 0.009, 0.007, bronze)
-        pipe(
-            [
-                (s * 0.115, 0.118, 0.038),
-                (s * 0.107, 0.097, 0.078),
-                (s * 0.058, 0.065, 0.086),
-                (s * 0.046, 0.002, 0.077),
-            ],
-            0.01,
-            joint,
-            n=6,
-        )
-    for j in range(4):
-        plate(0, 0.141 + j * 0.009, 0.125, 0.068, 0.006, 0.009, alloy)
-    plate(0, 0.111, 0.126, 0.049, 0.006, 0.006, ice, mode=2)
-    c.finish("headset")
-
-
-def crew(standing):
-    y = 1.02 if standing else 0.551
-    h = y + 0.527
-    loft(
-        [
-            (0, y - 0.11, 0, 0.143, 0.1),
-            (0, y, 0, 0.171, 0.113),
-            (0, y + 0.108, -0.012, 0.144, 0.096),
-            (0, y + 0.217, -0.023, 0.158, 0.093),
-            (0, h - 0.129, -0.046, 0.2, 0.124),
-            (0, h - 0.061, -0.046, 0.23, 0.113),
-            (0, h - 0.023, -0.055, 0.193, 0.107),
-            (0, h + 0.004, -0.06, 0.105, 0.082),
-        ],
-        cloth,
-        16,
-    )
-    for i in (0, 1):
-        z = -0.048
-        loft(
-            [(0, h - 0.014 + i * 0.041, z, 0.135, 0.125), (0, h + 0.024 + i * 0.024, z, 0.132, 0.117)],
-            [joint, silk][i],
-        )
-    loft([(0, y + 0.064, -0.009, 0.168, 0.114), (0, y + 0.121, -0.01, 0.164, 0.108)], joint)
-    for s in signs:
-        pipe(
-            [
-                (s * 0.128, h - 0.021, -0.112),
-                (s * 0.125, h - 0.021, 0.036),
-                (s * 0.101, h - 0.121, 0.071),
-                (s * 0.082, y + 0.1, 0.091),
-            ],
-            0.038,
-            navy,
-        )
-        plate(s * 0.107, h - 0.077, 0.061, 0.045, 0.029, 0.012, band, 0.003)
-        plate(s * 0.163, y + 0.105, 0.02, 0.039, 0.09, 0.081, joint, 0.01)
-        a = s * 0.215
-        elbow = (s * 0.275, y + 0.218, -0.105)
-        wrist = (s * 0.236, y + 0.256 + (s + 1) * 0.016, -0.392)
-        rail((a, h - 0.072, -0.042), elbow, 0.131, cloth, n=10)
-        loft(
-            [
-                (a, h - 0.189, -0.06, 0.072, 0.072),
-                (a, h - 0.058, -0.049, 0.076, 0.084),
-                (s * 0.201, h - 0.033, -0.04, 0.063, 0.062),
-            ],
-            navy,
-        )
-        rail((s * 0.227, h - 0.115, -0.06), (s * 0.231, h - 0.139, -0.063), 0.163, band, n=10)
-        rail(elbow, wrist, 0.107, cloth, n=10)
-        rail(wrist, (s * 0.232, wrist[1], -0.349), 0.11, black, n=10)
-        plate(s * 0.226, wrist[1], -0.446, 0.103, 0.065, 0.152, navy, 0.025, 0.011)
-        plate(s * 0.252, y + 0.226, -0.09, 0.117, 0.109, 0.108, joint, 0.034, 0.009)
-        knee = (s * 0.132, 0.51 if standing else 0.45, -0.027 if standing else -0.374)
-        rail((s * 0.092, y - 0.008, 0), knee, 0.161, navy, n=10)
-        plate(*knee, 0.163, 0.134, 0.149, joint, 0.045, 0.011)
-        z = s * 0.106 if standing else -0.47
-        rail(knee, (s * 0.124, 0.092, z), 0.128, cloth, n=10)
-        plate(s * 0.127, 0.071, z - 0.067, 0.137, 0.134, 0.273, black, 0.04, 0.009)
-        # Joint seals, wrist boxes, glove fingers and boots.
-        plate(s * 0.11, y + 0.084, 0.077, 0.038, 0.048, 0.021, zinc, 0.009)
-        plate(s * 0.134, y + 0.113, 0.058, 0.045, 0.056, 0.052, matt, 0.01, 0.004)
-        plate(s * 0.218, wrist[1] + 0.056, -0.366, 0.073, 0.023, 0.069, alloy, 0.011, 0.004)
-        plate(s * 0.218, wrist[1] + 0.07, -0.366, 0.046, 0.006, 0.04, ice, mode=4)
+        for j in range(3):
+            x = s * (0.423 + j * 0.027)
+            pipe(
+                [
+                    (x, 0.461, -0.553),
+                    (x, 0.603, -0.509),
+                    (x, 0.666, -0.421),
+                    (x, 0.612, -0.388),
+                    (x, 0.459, -0.45),
+                    (x, 0.359, -0.521),
+                ],
+                0.021,
+                copper if j == 1 else black,
+                n=8,
+                mode=detail(0, 2, fine=True),
+            )
+        plate(s * 0.389, 0.428, -0.577, 0.391, 0.301, 0.064, seal, 0.021, 0.008, detail(0, 3))
+        for j in range(8):
+            plate(
+                s * 0.389,
+                0.321 + 0.031 * j,
+                -0.541,
+                0.293,
+                0.021,
+                0.021,
+                alloy,
+                0.006,
+                mode=detail(0, 3, fine=True),
+            )
+        plate(s * 0.423, 0.165, -0.601, 0.357, 0.032, 0.059, black, mode=detail(0, 3))
+        plate(s * 0.423, 0.162, -0.568, 0.27, 0.013, 0.009, lamp, mode=detail(0, 3, 2))
         for j in range(4):
             plate(
-                s * (0.182 + 0.024 * j),
-                wrist[1] - 0.007,
-                -0.518,
-                0.024,
-                0.038,
-                0.069,
-                joint,
-                0.009,
-                0.005,
+                s * 0.691,
+                0.686 + j * 0.009,
+                -0.413,
+                0.047,
+                0.004,
+                0.004,
+                bronze if j == 0 else zinc,
+                mode=detail(0, 3, fine=True),
             )
-        for j in range(3 if standing else 1):
-            plate(s * 0.215, h - 0.089 - 0.018 * j, 0.029, 0.08, 0.009, 0.014, bronze)
-        plate(s * 0.197, h - 0.046, -0.025, 0.107, 0.027, 0.128, alloy, 0.011, 0.004)
-        if standing:
-            plate(s * 0.127, 0.129, z + 0.01, 0.136, 0.057, 0.132, navy, 0.023)
-            plate(s * 0.136, 0.374, z * 0.31, 0.163, 0.056, 0.151, seal, 0.014)
-    plate(0, h - 0.222, 0.079, 0.142, 0.268, 0.056, navy, 0.031, 0.009)
-    plate(0, h - 0.236, 0.107, 0.109, 0.173, 0.022, seal, 0.01, 0.004)
-    plate(0, h - 0.173, 0.12, 0.061, 0.026, 0.009, band)
-    for j in range(4):
-        plate(0, h - 0.286 + j * 0.022, 0.123, 0.081, 0.009, 0.011, alloy)
-    pipe(
-        [
-            (0.033, h - 0.19, 0.103),
-            (0.092, h - 0.136, 0.134),
-            (0.141, h - 0.067, 0.096),
-            (0.154, h - 0.004, 0.021),
-        ],
-        0.015,
-        joint,
-    )
-    if standing:
-        first = len(c.bm.verts)
-        plate(0, 0, -0.023, 0.45, 0.29, 0.046, matt, 0.034, 0.01)
-        plate(0, 0, 0.005, 0.416, 0.253, 0.015, black, 0.015)
-        plate(0, 0, 0.015, 0.384, 0.219, 0.006, ice, 0.011, mode=4)
-        for j in range(5):
-            plate(
-                -0.164 + j * 0.028,
-                -0.12,
-                0.015,
-                0.018,
-                0.006,
-                0.005,
-                (lamp, zinc, ice, milk, zinc)[j],
-                mode=3,
-            )
-        adjust(first, turned((0, y + 0.33, -0.478), pitch=-0.786))
-    c.finish("officer" if standing else "operator")
+    for i in range(7):
+        x = (i - 3) * 0.131
+        plate(x, 1.057, -1.037, 0.122, 0.292, 0.031, alloy, 0.009, mode=detail(0, 3, fine=True))
+        for j in range(3):
+            plate(x, 1.089 + j * 0.042, -1.059, 0.089, 0.024, 0.022, black, mode=detail(fine=True))
+        plate(x, 0.951, -1.056, 0.087, 0.008, 0.011, lamp if i % 3 == 0 else ice, mode=detail(0, 3, 3))
+
+
+def latches():
+    for j in range(8):
+        y = 0.218 + j * 0.236
+        m = detail(0, 3, fine=True)
+        for s in signs:
+            for h in [-0.064, 0.064]:
+                a, b = s * 0.455, y + h
+                rail((a, b, 0.031), (a, b, 0.082), 0.042, zinc, n=8, mode=m)
+                rail((a, b, 0.08), (a, b, 0.093), 0.027, seal, n=6, mode=m)
+        if j % 2:
+            plate(0.31, y, 0.094, 0.117, 0.136, 0.021, bronze, 0.006, mode=m)
+            for k in range(3):
+                plate(0.303, y + 0.033 - k * 0.033, 0.107, 0.081, 0.012, 0.012, seal, mode=m)
+        else:
+            for i in range(3):
+                plate(
+                    0.004 + 0.066 * i,
+                    y + 0.063,
+                    0.089,
+                    0.043,
+                    0.011,
+                    0.004,
+                    (lamp, milk, ice)[i],
+                    mode=detail(0, 3, 3, True),
+                )
+        plate(-0.319, y - 0.062, 0.052, 0.122, 0.018, 0.009, bronze if j % 4 else copper, mode=m)
+    for s in signs:
+        x = s * 0.59
+        pipe(
+            [
+                (x, 2.974, -0.237),
+                (x, 2.879, 0.014),
+                (x, 2.812, 0.099),
+                (x, 2.551, 0.12),
+                (x, 2.29, 0.122),
+                (x, 2.187, 0.033),
+            ],
+            0.036,
+            copper if s > 0 else zinc,
+            n=10,
+            mode=detail(0, 2),
+        )
 
 
 def seat():
+    seat_lock()
     rail((0, 0.02, 0), (0, 0.048, 0), 0.53, seal, n=14)
     rail((0, 0.04, 0), (0, 0.314, 0), 0.194, zinc, n=12)
     rail((0, 0.195, 0), (0, 0.36, 0), 0.251, matt, n=12)
@@ -252,8 +238,8 @@ def seat():
     for j in range(5):
         plate(0, 0.667 + j * 0.034, 0.235, 0.22, 0.013, 0.013, alloy, 0.003)
     for s in signs:
-        rail((s * 0.211, 0.415, 0.119), (s * 0.236, 0.704, -0.058), 0.052, zinc, 0.096)
-        plate(s * 0.256, 0.673, -0.067, 0.103, 0.074, 0.37, black, 0.018, 0.007)
+        rail((s * 0.211, 0.415, 0.119), (s * 0.236, 0.665, -0.058), 0.052, zinc, 0.096)
+        plate(s * 0.256, 0.624, -0.067, 0.103, 0.074, 0.37, black, 0.018, 0.007)
         plate(s * 0.197, 0.701, 0.19, 0.036, 0.357, 0.065, silk, 0.014, 0.004)
         plate(s * 0.082, 0.877, 0.21, 0.092, 0.018, 0.007, bronze)
     plate(0, 0.54, 0.236, 0.118, 0.013, 0.008, ice, mode=2)
@@ -281,6 +267,7 @@ def monitor(x, y, z, width, height, yaw=0, pitch=-0.12):
 
 
 def console():
+    fittings()
     plate(0, 0.073, -0.847, 1.423, 0.129, 0.516, seal, 0.039, 0.009)
     plate(0, 0.333, -0.853, 1.226, 0.524, 0.333, alloy, 0.065, 0.014)
     plate(0, 0.541, -0.729, 1.332, 0.342, 0.311, matt, 0.018, 0.015)
@@ -322,6 +309,7 @@ def console():
 
 
 def compartment():
+    latches()
     # Tall interchangeable avionics cupboards lining the flank galleries.
     plate(0, 1.14, -0.238, 1.27, 2.27, 0.461, matt, 0.095, 0.024)
     for s in signs:
@@ -408,6 +396,62 @@ def compartment():
     c.finish("avionics")
 
 
+def distant_equipment():
+    # The silhouettes across the well retain exposed glass and lamp
+    # circuits. Hide the blind faces of each cabinet's internal drawers.
+    rail((0, 0, 0), (0, 0.39, 0), 0.248, alloy, n=8)
+    plate(0, 0.397, -0.03, 0.49, 0.133, 0.437, black, 0.047)
+    plate(0, 0.696, 0.144, 0.421, 0.563, 0.184, matt, 0.057)
+    plate(0, 0.706, 0.236, 0.291, 0.324, 0.021, black, 0.033)
+    plate(0, 0.57, 0.247, 0.148, 0.015, 0.009, ice, mode=2)
+    for s in signs:
+        plate(s * 0.256, 0.618, -0.061, 0.102, 0.081, 0.384, black, 0.024)
+        rail((s * 0.201, 0.403, 0.117), (s * 0.243, 0.631, -0.043), 0.057, zinc, 0.116)
+    c.finish("seatFar")
+
+    plate(0, 0.077, -0.85, 1.42, 0.145, 0.49, seal, 0.041)
+    plate(0, 0.411, -0.794, 1.296, 0.592, 0.337, alloy, 0.066)
+    plate(0, 0.749, -0.731, 1.514, 0.097, 0.64, black, 0.024)
+    plate(0, 0.973, -0.958, 1.395, 0.467, 0.129, seal, 0.042)
+    plate(0, 0.839, -0.615, 0.39, 0.016, 0.208, ice, mode=4)
+    plate(0, 1.075, -0.88, 0.658, 0.39, 0.071, matt, 0.024)
+    plate(0, 1.075, -0.844, 0.594, 0.351, 0.007, ice, mode=4)
+    for s in signs:
+        first = len(c.bm.verts)
+        plate(0, 0, -0.039, 0.392, 0.369, 0.083, seal, 0.023)
+        plate(0, 0, 0.009, 0.339, 0.31, 0.009, ice, mode=4)
+        adjust(first, turned((s * 0.515, 1.051, -0.769), -0.12, -s * 0.369))
+        plate(s * 0.543, 0.82, -0.624, 0.19, 0.025, 0.193, blue, 0.009)
+        plate(s * 0.552, 0.72, -0.413, 0.214, 0.011, 0.016, lamp, mode=2)
+    for i in range(7):
+        plate((i - 3) * 0.131, 0.951, -1.037, 0.087, 0.014, 0.032, lamp if i % 3 == 0 else ice, mode=3)
+    c.finish("consoleFar")
+
+    plate(0, 1.394, -0.202, 1.271, 2.79, 0.484, matt, 0.081)
+    plate(0.065, 0.998, 0.043, 0.819, 1.869, 0.034, seal)
+    for i in range(8):
+        y = 0.218 + i * 0.236
+        plate(0, y, 0.061, 1.016, 0.213, 0.069, (blue, matt, alloy)[i % 3], 0.016)
+        plate(0.121, y, 0.096, 0.593, 0.142, 0.039, black)
+        plate(-0.281, y, 0.101, 0.173, 0.071, 0.02, lamp if i % 3 == 0 else ice, mode=3 if i % 3 == 0 else 4)
+        plate(0.121, y - 0.009, 0.121, 0.51, 0.031, 0.013, matt)
+    plate(0, 2.049, 0.078, 0.762, 0.039, 0.017, milk, mode=2)
+    plate(0, 2.524, 0.056, 1.094, 0.472, 0.087, seal, 0.043)
+    plate(0.313, 2.561, 0.109, 0.221, 0.148, 0.02, ice, mode=4)
+    for s in signs:
+        rail((s * 0.586, 0.17, 0.071), (s * 0.586, 2.13, 0.071), 0.051, zinc, n=6)
+        for k in range(2):
+            x = s * (0.508 - 0.203 * k)
+            pipe(
+                [(x, 2.73, -0.16), (x, 3.037, 0.014), (x, 3.45, 0.014), (x, 4.04, -0.43)],
+                0.116,
+                alloy if k == 0 else bronze,
+                n=6,
+            )
+            rail((x, 3.15, 0.014), (x, 3.21, 0.014), 0.153, zinc, n=6)
+    c.finish("avionicsFar")
+
+
 if __name__ == "__main__":
     seat()
     console()
@@ -415,9 +459,10 @@ if __name__ == "__main__":
     crew(True)
     headset()
     compartment()
+    distant(False)
+    distant(True)
+    distant_equipment()
     out = (
-        Path(sys.argv[sys.argv.index("--") + 1])
-        if "--" in sys.argv
-        else c.root / "web/media/watchfloor.bin"
+        Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else c.root / "web/media/watchfloor.bin"
     )
     c.pack(out, ray_scale=0.012)

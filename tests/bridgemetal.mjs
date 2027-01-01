@@ -10,8 +10,8 @@ import { fromSeam } from './fieldseat.mjs'
 import { game } from './harness.mjs'
 
 const url = (kind) => new URL('../web/media/bridge' + kind + '.bin', import.meta.url)
-const [data, light] = await Promise.all(
-  ['inlay', 'ambient'].map(async (name) => new Uint8Array(await readFile(url(name))).buffer),
+const [data, light, surfaces] = await Promise.all(
+  ['inlay', 'ambient', 'finish'].map(async (name) => new Uint8Array(await readFile(url(name))).buffer),
 )
 const [frame, lamps] = bridgePartsFrom(data)
 const texture = await bridgeOcclusion(light)
@@ -76,7 +76,9 @@ function draw(width = 1512, height = 984) {
 const fetches = []
 globalThis.fetch = async (path) => {
   fetches.push(path.href)
-  return new Response(path.href === url('inlay').href ? data : light)
+  return new Response(
+    path.href === url('inlay').href ? data : path.href === url('finish').href ? surfaces : light,
+  )
 }
 try {
   draw()
@@ -90,7 +92,7 @@ try {
   globalThis.fetch = prevFetch
 }
 assert.equal(discarded, 4)
-assert.deepEqual(fetches, [url('inlay').href, url('ambient').href])
+assert.deepEqual(fetches, [url('inlay').href, url('finish').href, url('ambient').href])
 assert.deepEqual(
   scene.children.filter((i) => i.isMesh),
   old,
@@ -149,7 +151,10 @@ const distant = lights.portPower.value[2]
 assert(lights.portAxis.value[0] < -0.9)
 assert.equal(lit(5, sweep(50)), 1)
 assert(lights.portAxis.value[2] < -0.99 && lights.portPower.value[2] > 8 * distant)
-assert.equal(lit(6, () => battery.lamp(new T.Vector3(0, 0, 1), null, 0xffffff, 5, 5)), 0)
+assert.equal(
+  lit(6, () => battery.lamp(new T.Vector3(0, 0, 1), null, 0xffffff, 5, 5)),
+  0,
+)
 assert.equal(
   lit(7, () => {
     for (let i = -300; i <= 300; i++) battery.lamp(new T.Vector3(i / 60, 0, -2), null, 0xffddaa, 1, 9)
@@ -221,13 +226,13 @@ await game(
   async (pilot, errors) => {
     for (const damage of [false, true]) {
       const { p, wait, snapshot } = await pilot(1512, 984, damage ? 1 : 0)
-      const pulls = { inlay: 0, ambient: 0 }
+      const pulls = { inlay: 0, ambient: 0, finish: 0 }
       await p.route('**/media/bridge*.bin', async (route) => {
-        const name = /bridge(inlay|ambient)\.bin$/.exec(route.request().url())[1]
+        const name = /bridge(inlay|ambient|finish)\.bin$/.exec(route.request().url())[1]
         pulls[name]++
         if (damage || pulls[name] === 1)
           return route.fulfill({
-            body: Buffer.from((name === 'inlay' ? data : light).slice(0, 57)),
+            body: Buffer.from((name === 'inlay' ? data : name === 'finish' ? surfaces : light).slice(0, 57)),
             contentType: 'application/octet-stream',
           })
         await route.continue()
@@ -253,6 +258,7 @@ await game(
               const installed = renderer.properties.get(mesh.material).uniforms
               if (installed) {
                 probe.ao = installed.cabinAmbient.value.image.width
+                probe.finish = installed.finishAtlas.value.image.width
                 probe.light = installed.solar.value.toArray()
               }
             }
@@ -265,15 +271,16 @@ await game(
       await p.keyboard.press('0')
       await wait(() => watchBridge.coarse > 1)
       if (damage) {
-        for (let attempt = 0; attempt < 70 && pulls.inlay < 3; attempt++) await p.waitForTimeout(100)
-        assert.deepEqual(pulls, { inlay: 3, ambient: 0 })
+        for (let attempt = 0; attempt < 70 && (pulls.inlay < 3 || pulls.finish < 3); attempt++)
+          await p.waitForTimeout(100)
+        assert.deepEqual(pulls, { inlay: 3, ambient: 0, finish: 3 })
         const before = await p.evaluate(() => watchBridge.frames)
         await wait((f) => watchBridge.frames > f + 4, before)
         assert.equal(await p.evaluate(() => watchBridge.detail), undefined)
       } else {
-        await wait(() => watchBridge.ao === 4096)
+        await wait(() => watchBridge.ao === 4096 && watchBridge.finish === 256)
         assert.equal(await p.evaluate(() => watchBridge.detail), frame.index.count / 3)
-        assert.deepEqual(pulls, { inlay: 2, ambient: 2 })
+        assert.deepEqual(pulls, { inlay: 2, ambient: 2, finish: 2 })
       }
       await snapshot(damage ? 'helm-fallback' : 'helm-fitted')
       await p.keyboard.press('h')
@@ -284,9 +291,7 @@ await game(
       await p.keyboard.press('Home')
       await wait(() => watchBridge.fov > 50)
       await p.keyboard.press('0')
-      await wait(
-        () => document.querySelector('[data-act=helmSeat]').getAttribute('aria-pressed') === 'false',
-      )
+      await wait(() => document.querySelector('[data-act=helmSeat]').getAttribute('aria-pressed') === 'false')
       assert.equal(await button.getAttribute('aria-pressed'), 'false')
       await p.close()
     }

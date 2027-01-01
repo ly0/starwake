@@ -28,9 +28,11 @@ const paths={
 function icons(content){
   const fixed=['search','menu','cross','up']
   const symbols=Object.keys(paths).filter(id=>fixed.includes(id)||content.includes('#i-'+id+'"'))
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true"><defs>${symbols.map(id=>
+  // Inline HTML enters the SVG namespace here. Symbols can sit directly
+  // under the hidden SVG, without a second container on every page.
+  return `<svg class="defs" aria-hidden="true">${symbols.map(id=>
     `<symbol id="i-${id}" viewBox="0 0 24 24">${paths[id]}</symbol>`
-  ).join('')}</defs></svg>`
+  ).join('')}</svg>`
 }
 export function shell({title,route='',summary,content,section=0,mode='',image='web/media/regatta.webp'}){
   const description=summary||'星潮中文航行手册。查阅作战行动、星图、配装、制造、舰队与星港，观看游戏实录。'
@@ -49,7 +51,7 @@ export function shell({title,route='',summary,content,section=0,mode='',image='w
 <body class="${mode}">${icons(content)}<a href="#main" class="skip">跳到正文</a>
 <header class="top"><div class="wrap top-row">
 ${anchor(href(''),logo,'brand')}
-<nav id="nav" aria-label="站点目录">${routes.map(([name,key],i)=>`<a ${section===i?'aria-current="page"':''} href="${href(key)}">${name}</a>`).join('')}</nav>
+<nav id="nav" aria-label="站点目录">${routes.map(([name,key],i)=>`<a${section===i?' aria-current="page"':''} href="${href(key)}">${name}</a>`).join('')}</nav>
 <div class="header-tools"><button id="find" class="find" aria-label="搜索手册">${icon('search')}<span>搜索手册</span><kbd>/</kbd></button>
 <a class="github" href="${repo}" target="_blank" rel="noopener">GitHub ${icon('up')}</a>
 <button id="menu" aria-controls="nav" aria-label="菜单" aria-expanded="false">${icon('menu')}</button></div></div>
@@ -219,7 +221,7 @@ export function landing(films){
     <section>${headline('MISSION RECORDS','实飞影像',linkArrow(href('films/'),'全部 '+films.length+' 段'))}
       <div class="cards films">${['gallery-Starwake-164-titans.mp4','gallery-Starwake-165-carriers.mp4','first-order-141.mp4'].map(n=>poster(films.find(v=>v.file===n))).join('')}</div>
     </section>
-    <section class="bar-new"><div><small>v${edition}</small><h2>驾驶泰坦指挥舰队攻城</h2><p>带领 56 艘友舰，在天垒火力下迎击两批援军。用巡航导弹攻城，把「坠星」留给敌方无畏舰。</p></div>${linkArrow(guide('armada-512')+'#驾驶泰坦攻城','查看攻城步骤')}</section>
+    <section class="bar-new"><div><small>v${edition}</small><h2>坐进泰坦舰桥</h2><p>按 0 进入驾驶席，转头看军官传令，抬头看上层廊桥。指挥舰队攻城时，留意舱内灯光和两翼值班席的变化。</p></div>${linkArrow(guide('armada-512')+'#坐进泰坦舰桥','查看驾驶操作')}</section>
   </div>`
   return shell({title:'航行手册',content,mode:'home',image:'docs/armada-512/volley-command.avif'})
 }
